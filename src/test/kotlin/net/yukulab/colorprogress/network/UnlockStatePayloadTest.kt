@@ -1,0 +1,61 @@
+package net.yukulab.colorprogress.network
+
+import io.netty.buffer.Unpooled
+import net.minecraft.SharedConstants
+import net.minecraft.core.RegistryAccess
+import net.minecraft.core.registries.BuiltInRegistries
+import net.minecraft.network.RegistryFriendlyByteBuf
+import net.minecraft.server.Bootstrap
+import net.yukulab.colorprogress.network.payload.UnlockStateS2CPayload
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeAll
+import org.junit.jupiter.api.Test
+
+class UnlockStatePayloadTest {
+    companion object {
+        @BeforeAll
+        @JvmStatic
+        fun beforeAll() {
+            SharedConstants.tryDetectVersion()
+            Bootstrap.bootStrap()
+        }
+
+        // The codec only reads plain varints, so an empty registry access is sufficient here.
+        private fun buffer(): RegistryFriendlyByteBuf = RegistryFriendlyByteBuf(
+            Unpooled.buffer(),
+            RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY),
+        )
+
+        private fun roundtrip(payload: UnlockStateS2CPayload): UnlockStateS2CPayload {
+            val buf = buffer()
+            UnlockStateS2CPayload.CODEC.encode(buf, payload)
+            return UnlockStateS2CPayload.CODEC.decode(buf)
+        }
+    }
+
+    @Test
+    fun `roundtrip preserves a normal payload`() {
+        val payload = UnlockStateS2CPayload(unlockedMask = 0b0000_0010_0100_1001, counts = List(16) { 3 })
+        assertEquals(payload, roundtrip(payload))
+    }
+
+    @Test
+    fun `roundtrip preserves zero mask`() {
+        val payload = UnlockStateS2CPayload(unlockedMask = 0, counts = List(16) { 0 })
+        assertEquals(payload, roundtrip(payload))
+    }
+
+    @Test
+    fun `roundtrip preserves full 0xFFFF mask`() {
+        val payload = UnlockStateS2CPayload(unlockedMask = 0xFFFF, counts = List(16) { 9 })
+        assertEquals(payload, roundtrip(payload))
+    }
+
+    @Test
+    fun `roundtrip preserves counts 0 to 15`() {
+        val payload = UnlockStateS2CPayload(unlockedMask = 1, counts = (0..15).toList())
+        val decoded = roundtrip(payload)
+        assertEquals((0..15).toList(), decoded.counts)
+        assertEquals(16, decoded.counts.size)
+    }
+}
