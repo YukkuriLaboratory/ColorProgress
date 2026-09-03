@@ -3,7 +3,17 @@
 	"package": "net.yukulab.colorprogress.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"mixins": [
-		"ExampleMixin"
+		"ExampleMixin",
+		"BlockStateBaseMixin",
+		"ItemStackToolMixin",
+		"AbstractFurnaceFuelMixin",
+		"PiglinAiMixin",
+		"EnderDragonMixin",
+		"CraftingMenuMixin",
+		"EnchantmentMenuMixin",
+		"AnvilMenuMixin",
+		"MerchantResultSlotMixin",
+		"ArmorSlotMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
