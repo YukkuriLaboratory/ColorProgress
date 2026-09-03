@@ -29,7 +29,7 @@ class WorldGuardGameTest {
         val level = helper.level
         val furnaceState = helper.getBlockState(furnacePos)
         val progress = ColorProgressState.get(level.server)
-        progress.unlocked.remove(ColorLookup.colorOf(furnaceState))
+        progress.removeUnlocked(ColorLookup.colorOf(furnaceState))
         val player: ServerPlayer = helper.makeMockServerPlayerInLevel()
         val hit =
             BlockHitResult(
@@ -61,7 +61,7 @@ class WorldGuardGameTest {
         val fuel = ItemStack(Items.COAL)
         val fuelColor = ColorLookup.colorOf(fuel)
         val progress = ColorProgressState.get(level.server)
-        progress.unlocked.remove(fuelColor)
+        progress.removeUnlocked(fuelColor)
         val furnace = TestFurnaceBlockEntity(BlockPos.ZERO, Blocks.FURNACE.defaultBlockState())
         furnace.setLevel(level)
 
@@ -79,7 +79,7 @@ class WorldGuardGameTest {
         val tool = ItemStack(Items.WOODEN_PICKAXE)
         val toolColor = ColorLookup.colorOf(tool)
         val progress = ColorProgressState.get(level.server)
-        progress.unlocked.remove(toolColor)
+        progress.removeUnlocked(toolColor)
         val stone = Blocks.STONE.defaultBlockState()
 
         helper.assertValueEqual(tool.getDestroySpeed(stone), 1.0f, "locked tool destroy speed")
@@ -111,7 +111,7 @@ class WorldGuardGameTest {
         val gold = ItemStack(Items.GOLD_INGOT)
         val goldColor = ColorLookup.colorOf(gold)
         val progress = ColorProgressState.get(level.server)
-        progress.unlocked.remove(goldColor)
+        progress.removeUnlocked(goldColor)
 
         helper.assertFalse(piglin.wantsToPickUp(level, gold), "piglin must ignore locked currency")
 

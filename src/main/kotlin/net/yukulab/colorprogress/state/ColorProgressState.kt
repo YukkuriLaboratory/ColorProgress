@@ -8,14 +8,31 @@ import net.minecraft.util.datafix.DataFixTypes
 import net.minecraft.world.item.DyeColor
 import net.minecraft.world.level.saveddata.SavedData
 import net.minecraft.world.level.saveddata.SavedDataType
+import java.util.Collections
 import java.util.EnumSet
 
-class ColorProgressState private constructor(val unlocked: EnumSet<DyeColor>, val offered: MutableMap<DyeColor, MutableSet<Identifier>>) :
-    SavedData() {
+class ColorProgressState private constructor(
+    private val unlockedState: EnumSet<DyeColor>,
+    private val offeredState: MutableMap<DyeColor, MutableSet<Identifier>>,
+) : SavedData() {
     constructor() : this(EnumSet.noneOf(DyeColor::class.java), mutableMapOf())
 
+    val unlocked: Set<DyeColor> = Collections.unmodifiableSet(unlockedState)
+    val offered: Map<DyeColor, Set<Identifier>>
+        get() = Collections.unmodifiableMap(
+            offeredState.mapValues { (_, itemIds) -> Collections.unmodifiableSet(itemIds) },
+        )
+
     fun unlock(color: DyeColor): Boolean {
-        val changed = unlocked.add(color)
+        val changed = unlockedState.add(color)
+        if (changed) {
+            setDirty()
+        }
+        return changed
+    }
+
+    fun removeUnlocked(color: DyeColor): Boolean {
+        val changed = unlockedState.remove(color)
         if (changed) {
             setDirty()
         }
@@ -23,16 +40,24 @@ class ColorProgressState private constructor(val unlocked: EnumSet<DyeColor>, va
     }
 
     fun addOffered(color: DyeColor, itemId: Identifier): Boolean {
-        val changed = offered.getOrPut(color) { mutableSetOf() }.add(itemId)
+        val changed = offeredState.getOrPut(color) { mutableSetOf() }.add(itemId)
         if (changed) {
             setDirty()
         }
         return changed
     }
 
-    fun unlockedMask(): Int = unlocked.fold(0) { mask, color -> mask or (1 shl color.ordinal) }
+    fun removeOffered(color: DyeColor): Boolean {
+        val changed = offeredState.remove(color) != null
+        if (changed) {
+            setDirty()
+        }
+        return changed
+    }
 
-    fun counts(): List<Int> = DyeColor.entries.map { color -> offered[color]?.size ?: 0 }
+    fun unlockedMask(): Int = unlockedState.fold(0) { mask, color -> mask or (1 shl color.ordinal) }
+
+    fun counts(): List<Int> = DyeColor.entries.map { color -> offeredState[color]?.size ?: 0 }
 
     companion object {
         private data class OfferedItems(val color: DyeColor, val itemIds: List<Identifier>) {
@@ -50,9 +75,9 @@ class ColorProgressState private constructor(val unlocked: EnumSet<DyeColor>, va
         val CODEC: Codec<ColorProgressState> = RecordCodecBuilder.create { instance ->
             instance
                 .group(
-                    DyeColor.CODEC.listOf().fieldOf("unlocked").forGetter { it.unlocked.toList() },
+                    DyeColor.CODEC.listOf().fieldOf("unlocked").forGetter { it.unlockedState.toList() },
                     OfferedItems.CODEC.listOf().fieldOf("offered").forGetter { state ->
-                        state.offered.map { (color, itemIds) -> OfferedItems(color, itemIds.toList()) }
+                        state.offeredState.map { (color, itemIds) -> OfferedItems(color, itemIds.toList()) }
                     },
                 ).apply(instance, ::fromSerialized)
         }

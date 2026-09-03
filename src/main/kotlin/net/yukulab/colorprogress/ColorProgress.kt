@@ -9,7 +9,9 @@ import kotlinx.coroutines.runBlocking
 import me.shedaniel.autoconfig.AutoConfig
 import me.shedaniel.autoconfig.serializer.Toml4jConfigSerializer
 import net.fabricmc.api.ModInitializer
+import net.fabricmc.fabric.api.event.lifecycle.v1.CommonLifecycleEvents
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents
+import net.yukulab.colorprogress.color.ColorLookup
 import net.yukulab.colorprogress.network.PayloadRegistry
 import net.yukulab.colorprogress.registry.ModBlockEntities
 import net.yukulab.colorprogress.registry.ModBlocks
@@ -31,6 +33,7 @@ object ColorProgress : ModInitializer {
         ModMenus.init()
         PayloadRegistry.registerAll()
         EventHooks.register()
+        CommonLifecycleEvents.TAGS_LOADED.register { _, _ -> ColorLookup.invalidateCache() }
         initCoroutines()
         logger.info("Hello Fabric world!")
     }

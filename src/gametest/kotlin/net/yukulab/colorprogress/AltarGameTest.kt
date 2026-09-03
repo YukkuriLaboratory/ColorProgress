@@ -66,8 +66,8 @@ class AltarGameTest {
         val config = AutoConfig.getConfigHolder(ModConfig::class.java).config
         val previousRequired = config.requiredTypesPerColor[DyeColor.WHITE.getName()]
         val state = ColorProgressState.get(helper.level.server)
-        state.unlocked.remove(DyeColor.WHITE)
-        state.offered.remove(DyeColor.WHITE)
+        state.removeUnlocked(DyeColor.WHITE)
+        state.removeOffered(DyeColor.WHITE)
         config.requiredTypesPerColor[DyeColor.WHITE.getName()] = 2
 
         try {
@@ -80,8 +80,8 @@ class AltarGameTest {
             test(player, altar, state)
             helper.succeed()
         } finally {
-            state.unlocked.remove(DyeColor.WHITE)
-            state.offered.remove(DyeColor.WHITE)
+            state.removeUnlocked(DyeColor.WHITE)
+            state.removeOffered(DyeColor.WHITE)
             if (previousRequired == null) {
                 config.requiredTypesPerColor.remove(DyeColor.WHITE.getName())
             } else {

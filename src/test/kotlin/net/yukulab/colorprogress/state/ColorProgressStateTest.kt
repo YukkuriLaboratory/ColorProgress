@@ -7,6 +7,7 @@ import net.minecraft.resources.Identifier
 import net.minecraft.server.Bootstrap
 import net.minecraft.world.item.DyeColor
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 
@@ -35,5 +36,26 @@ class ColorProgressStateTest {
         assertEquals(state.offered, decoded.offered)
         assertEquals(1 shl DyeColor.BLUE.ordinal, decoded.unlockedMask())
         assertEquals(3, decoded.counts()[DyeColor.RED.ordinal])
+    }
+
+    @Test
+    fun `collection views reject external mutation`() {
+        val state = ColorProgressState()
+        val redWool = Identifier.parse("minecraft:red_wool")
+        state.unlock(DyeColor.BLUE)
+        state.addOffered(DyeColor.RED, redWool)
+
+        assertThrows(UnsupportedOperationException::class.java) {
+            @Suppress("UNCHECKED_CAST")
+            (state.unlocked as MutableSet<DyeColor>).remove(DyeColor.BLUE)
+        }
+        assertThrows(UnsupportedOperationException::class.java) {
+            @Suppress("UNCHECKED_CAST")
+            (state.offered as MutableMap<DyeColor, Set<Identifier>>).remove(DyeColor.RED)
+        }
+        assertThrows(UnsupportedOperationException::class.java) {
+            @Suppress("UNCHECKED_CAST")
+            (state.offered.getValue(DyeColor.RED) as MutableSet<Identifier>).remove(redWool)
+        }
     }
 }

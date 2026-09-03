@@ -8,6 +8,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf
 import net.minecraft.server.Bootstrap
 import net.yukulab.colorprogress.network.payload.UnlockStateS2CPayload
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 
@@ -40,9 +41,19 @@ class UnlockStatePayloadTest {
     }
 
     @Test
-    fun `roundtrip preserves zero mask`() {
+    fun `roundtrip preserves empty state`() {
         val payload = UnlockStateS2CPayload(unlockedMask = 0, counts = List(16) { 0 })
         assertEquals(payload, roundtrip(payload))
+    }
+
+    @Test
+    fun `decode rejects counts without exactly sixteen entries`() {
+        val buf = buffer()
+        UnlockStateS2CPayload.CODEC.encode(buf, UnlockStateS2CPayload(unlockedMask = 0, counts = List(15) { 0 }))
+
+        assertThrows(IllegalArgumentException::class.java) {
+            UnlockStateS2CPayload.CODEC.decode(buf)
+        }
     }
 
     @Test

@@ -16,7 +16,7 @@ class CraftingGuardGameTest {
     fun lockedIngredientsHideResultUntilColorIsUnlocked(helper: GameTestHelper) {
         val state = ColorProgressState.get(helper.level.server)
         val brownWasUnlocked = DyeColor.BROWN in state.unlocked
-        state.unlocked.remove(DyeColor.BROWN)
+        state.removeUnlocked(DyeColor.BROWN)
 
         try {
             val player = helper.mockServerPlayer()
@@ -35,7 +35,7 @@ class CraftingGuardGameTest {
             if (brownWasUnlocked) {
                 state.unlock(DyeColor.BROWN)
             } else {
-                state.unlocked.remove(DyeColor.BROWN)
+                state.removeUnlocked(DyeColor.BROWN)
             }
         }
     }
@@ -45,8 +45,8 @@ class CraftingGuardGameTest {
         val state = ColorProgressState.get(helper.level.server)
         val grayWasUnlocked = DyeColor.GRAY in state.unlocked
         val purpleWasUnlocked = DyeColor.PURPLE in state.unlocked
-        state.unlocked.remove(DyeColor.GRAY)
-        state.unlocked.remove(DyeColor.PURPLE)
+        state.removeUnlocked(DyeColor.GRAY)
+        state.removeUnlocked(DyeColor.PURPLE)
 
         try {
             val player = helper.mockServerPlayer()
@@ -59,8 +59,8 @@ class CraftingGuardGameTest {
             check(!menu.resultSlot.item.isEmpty) { "Exempt colorprogress:altar recipe was hidden" }
             helper.succeed()
         } finally {
-            if (grayWasUnlocked) state.unlock(DyeColor.GRAY) else state.unlocked.remove(DyeColor.GRAY)
-            if (purpleWasUnlocked) state.unlock(DyeColor.PURPLE) else state.unlocked.remove(DyeColor.PURPLE)
+            if (grayWasUnlocked) state.unlock(DyeColor.GRAY) else state.removeUnlocked(DyeColor.GRAY)
+            if (purpleWasUnlocked) state.unlock(DyeColor.PURPLE) else state.removeUnlocked(DyeColor.PURPLE)
         }
     }
 

@@ -18,7 +18,7 @@ class RestrictionEventGameTest {
     fun lockedFoodUseIsRejected(helper: GameTestHelper) {
         val player = helper.makeMockServerPlayerInLevel()
         val stack = ItemStack(Items.BREAD, 2)
-        ColorProgressState.get(helper.level.server).unlocked.remove(ColorLookup.colorOf(stack))
+        ColorProgressState.get(helper.level.server).removeUnlocked(ColorLookup.colorOf(stack))
         player.foodData.foodLevel = 10
         player.setItemInHand(InteractionHand.MAIN_HAND, stack)
 
@@ -37,7 +37,7 @@ class RestrictionEventGameTest {
         val player = helper.makeMockServerPlayerInLevel()
         val target = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, BlockPos(1, 1, 1))
         val stack = ItemStack(Items.STONE_SWORD)
-        ColorProgressState.get(helper.level.server).unlocked.remove(ColorLookup.colorOf(stack))
+        ColorProgressState.get(helper.level.server).removeUnlocked(ColorLookup.colorOf(stack))
         player.setItemInHand(InteractionHand.MAIN_HAND, stack)
 
         val result = AttackEntityCallback.EVENT.invoker().interact(player, helper.level, InteractionHand.MAIN_HAND, target, null)
@@ -55,7 +55,7 @@ class RestrictionEventGameTest {
         val damageSource = level.damageSources().playerAttack(player)
         val initialHealth = wither.health
         val state = ColorProgressState.get(level.server)
-        state.unlocked.remove(DyeColor.BLACK)
+        state.removeUnlocked(DyeColor.BLACK)
 
         wither.hurtServer(level, damageSource, 4.0f)
         helper.assertValueEqual(wither.health, initialHealth, "locked wither health")

@@ -33,7 +33,10 @@ data class UnlockStateS2CPayload(val unlockedMask: Int, val counts: List<Int>) :
                 UnlockStateS2CPayload::unlockedMask,
                 COUNTS,
                 UnlockStateS2CPayload::counts,
-                ::UnlockStateS2CPayload,
+                { unlockedMask, counts ->
+                    require(counts.size == 16) { "Unlock state payload must contain exactly 16 counts" }
+                    UnlockStateS2CPayload(unlockedMask, counts)
+                },
             )
     }
 }

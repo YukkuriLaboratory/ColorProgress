@@ -32,8 +32,8 @@ class ProgressSyncGameTest {
         val limeItemId = Identifier.parse("minecraft:lime_wool")
 
         try {
-            state.unlocked.remove(DyeColor.LIME)
-            state.offered.remove(DyeColor.LIME)
+            state.removeUnlocked(DyeColor.LIME)
+            state.removeOffered(DyeColor.LIME)
             overworld.dataStorage.saveAndJoin()
             check(!state.isDirty) { "baseline save must clear the dirty flag" }
 
@@ -59,8 +59,8 @@ class ProgressSyncGameTest {
                 "lime bit set in reloaded unlock mask",
             )
         } finally {
-            state.unlocked.remove(DyeColor.LIME)
-            state.offered.remove(DyeColor.LIME)
+            state.removeUnlocked(DyeColor.LIME)
+            state.removeOffered(DyeColor.LIME)
         }
         helper.succeed()
     }
@@ -133,8 +133,8 @@ class ProgressSyncGameTest {
         val config = AutoConfig.getConfigHolder(ModConfig::class.java).config
         val previousRequired = config.requiredTypesPerColor[DyeColor.WHITE.getName()]
         val state = ColorProgressState.get(helper.level.server)
-        state.unlocked.remove(DyeColor.WHITE)
-        state.offered.remove(DyeColor.WHITE)
+        state.removeUnlocked(DyeColor.WHITE)
+        state.removeOffered(DyeColor.WHITE)
         config.requiredTypesPerColor[DyeColor.WHITE.getName()] = 2
 
         try {
@@ -147,8 +147,8 @@ class ProgressSyncGameTest {
             test(player, altar, state)
             helper.succeed()
         } finally {
-            state.unlocked.remove(DyeColor.WHITE)
-            state.offered.remove(DyeColor.WHITE)
+            state.removeUnlocked(DyeColor.WHITE)
+            state.removeOffered(DyeColor.WHITE)
             if (previousRequired == null) {
                 config.requiredTypesPerColor.remove(DyeColor.WHITE.getName())
             } else {
