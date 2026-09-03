@@ -12,8 +12,10 @@ class ModConfigDefaultsTest {
 
         assertEquals(DyeColor.entries.map(DyeColor::getName).toSet(), config.requiredTypesPerColor.keys)
         assertTrue(config.requiredTypesPerColor.values.all { it == 16 })
-        assertEquals("black", config.bossColors["minecraft:wither"])
-        assertEquals("purple", config.bossColors["minecraft:ender_dragon"])
+        assertEquals(
+            listOf("minecraft:wither=black", "minecraft:ender_dragon=purple"),
+            config.bossColors,
+        )
         assertEquals(listOf("colorprogress:altar"), config.craftingExemptRecipes)
 
         with(config.restrictions) {
