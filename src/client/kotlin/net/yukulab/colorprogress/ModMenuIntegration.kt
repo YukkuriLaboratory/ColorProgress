@@ -1,4 +1,4 @@
-package net.yukulab.template
+package net.yukulab.colorprogress
 
 import com.terraformersmc.modmenu.api.ConfigScreenFactory
 import com.terraformersmc.modmenu.api.ModMenuApi

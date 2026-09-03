@@ -1,4 +1,4 @@
-package net.yukulab.template
+package net.yukulab.colorprogress
 
 import net.minecraft.SharedConstants
 import net.minecraft.core.component.DataComponentMap

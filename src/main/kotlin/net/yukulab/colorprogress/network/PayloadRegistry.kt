@@ -1,9 +1,9 @@
-package net.yukulab.template.network
+package net.yukulab.colorprogress.network
 
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking
-import net.yukulab.template.network.payload.ExampleC2SPayload
-import net.yukulab.template.network.payload.ExampleS2CPayload
+import net.yukulab.colorprogress.network.payload.ExampleC2SPayload
+import net.yukulab.colorprogress.network.payload.ExampleS2CPayload
 import org.slf4j.LoggerFactory
 
 object PayloadRegistry {

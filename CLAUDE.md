@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Fabric Minecraft Mod (Minecraft 26.2, year-based versioning since 2026) using Kotlin and Java 25. Mod ID: `yukulabtemplate`, package: `net.yukulab.template`. Requires Fabric Loader 0.19.3+, Fabric API 0.159.0+26.2.
+Fabric Minecraft Mod (Minecraft 26.2, year-based versioning since 2026) using Kotlin and Java 25. Mod ID: `colorprogress`, package: `net.yukulab.colorprogress`. Requires Fabric Loader 0.19.3+, Fabric API 0.159.0+26.2.
 
 ## Build Commands
 
@@ -29,21 +29,21 @@ Fabric Minecraft Mod (Minecraft 26.2, year-based versioning since 2026) using Ko
 - **サーバーゲームテスト**: Fabric Game Test API（`net.fabricmc.fabric.api.gametest.v1.GameTest` アノテーション）。`fabric-gametest` エントリポイントの素のクラスに `@GameTest` 付きメソッド（引数は `GameTestHelper`）を定義し、ゲーム内ワールドでブロックやエンティティの検証を行う。`runGameTest` は `check` タスクにも連携されている。
 - **クライアントゲームテスト**: クライアントサイドのゲームテスト。`runClientGameTest` で実行する。
 
-テスト用ソースセットは `build.gradle.kts` の `fabricApi.configureTests` で自動生成される。ゲームテストは独自の `fabric.mod.json`（`src/gametest/resources/`）を持ち、テスト用Mod ID は `yukulabtemplate-test`。`eula = true` により、テスト実行時のMinecraft EULA同意は自動化されている。
+テスト用ソースセットは `build.gradle.kts` の `fabricApi.configureTests` で自動生成される。ゲームテストは独自の `fabric.mod.json`（`src/gametest/resources/`）を持ち、テスト用Mod ID は `colorprogress-test`。`eula = true` により、テスト実行時のMinecraft EULA同意は自動化されている。
 
 ## Architecture
 
 Fabric Loomの **split environment source sets** を使用し、サーバー/クライアントのコードを分離している。
 
-- `src/main/` — サーバーサイド＆共有コード（エントリポイント: `YukulabTemplate.kt`）
-- `src/client/` — クライアント専用コード（エントリポイント: `YukulabTemplateClient.kt`、DataGen: `YukulabTemplateDataGenerator.kt`）
+- `src/main/` — サーバーサイド＆共有コード（エントリポイント: `ColorProgress.kt`）
+- `src/client/` — クライアント専用コード（エントリポイント: `ColorProgressClient.kt`、DataGen: `ColorProgressDataGenerator.kt`）
 
 エントリポイントは `fabric.mod.json` で定義され、全て `adapter: "kotlin"` を使用。
 
 ### Mixin
 
-- `src/main/java/` — サーバーサイドMixin（設定: `yukulabtemplate.mixins.json`）
-- `src/client/java/` — クライアントサイドMixin（設定: `yukulabtemplate.client.mixins.json`）
+- `src/main/java/` — サーバーサイドMixin（設定: `colorprogress.mixins.json`）
+- `src/client/java/` — クライアントサイドMixin（設定: `colorprogress.client.mixins.json`）
 
 MixinはJavaで記述する（Kotlin非対応）。互換レベルはJava 25（JAVA_25）。
 
@@ -51,8 +51,8 @@ MixinはJavaで記述する（Kotlin非対応）。互換レベルはJava 25（J
 
 **Cloth Config Auto Config** + **ModMenu** による設定管理を使用。
 
-- `ModConfig.kt`（`src/main/`） — `@Config` アノテーション付き設定クラス。`ConfigData` を実装し、フィールドを `var` で定義するだけで設定項目になる。シリアライズは TOML（`Toml4jConfigSerializer`）。保存先は `config/yukulabtemplate.toml`。
-- `YukulabTemplate.onInitialize()` で `AutoConfig.register(ModConfig::class.java, ::Toml4jConfigSerializer)` により登録。
+- `ModConfig.kt`（`src/main/`） — `@Config` アノテーション付き設定クラス。`ConfigData` を実装し、フィールドを `var` で定義するだけで設定項目になる。シリアライズは TOML（`Toml4jConfigSerializer`）。保存先は `config/colorprogress.toml`。
+- `ColorProgress.onInitialize()` で `AutoConfig.register(ModConfig::class.java, ::Toml4jConfigSerializer)` により登録。
 - `ModMenuIntegration.kt`（`src/client/`） — `ModMenuApi` を実装し、ModMenu の設定ボタンから Cloth Config の設定画面を開く。`fabric.mod.json` の `modmenu` エントリポイントとして登録。
 
 設定値の取得:

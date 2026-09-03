@@ -1,4 +1,4 @@
-package net.yukulab.template
+package net.yukulab.colorprogress
 
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -10,10 +10,10 @@ import me.shedaniel.autoconfig.AutoConfig
 import me.shedaniel.autoconfig.serializer.Toml4jConfigSerializer
 import net.fabricmc.api.ModInitializer
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents
-import net.yukulab.template.network.PayloadRegistry
+import net.yukulab.colorprogress.network.PayloadRegistry
 import org.slf4j.LoggerFactory
 
-object YukulabTemplate : ModInitializer {
+object ColorProgress : ModInitializer {
     private val logger = LoggerFactory.getLogger(MOD_ID)
     private val job = SupervisorJob()
     val modDispatcher = Dispatchers.Default + job

@@ -1,10 +1,10 @@
-package net.yukulab.template.network.payload
+package net.yukulab.colorprogress.network.payload
 
 import net.minecraft.network.RegistryFriendlyByteBuf
 import net.minecraft.network.codec.ByteBufCodecs
 import net.minecraft.network.codec.StreamCodec
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload
-import net.yukulab.template.id
+import net.yukulab.colorprogress.id
 
 data class ExampleC2SPayload(val action: String) : CustomPacketPayload {
     override fun type(): CustomPacketPayload.Type<out CustomPacketPayload> = TYPE

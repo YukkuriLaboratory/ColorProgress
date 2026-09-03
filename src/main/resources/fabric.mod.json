@@ -1,8 +1,8 @@
 {
 	"schemaVersion": 1,
-	"id": "yukulabtemplate",
+	"id": "colorprogress",
 	"version": "${version}",
-	"name": "YukulabTemplate",
+	"name": "ColorProgress",
 	"description": "This is an example description! Tell everyone what your mod is about!",
 	"authors": [
 		"Me!"
@@ -12,38 +12,38 @@
 		"sources": "https://github.com/FabricMC/fabric-example-mod"
 	},
 	"license": "CC0-1.0",
-	"icon": "assets/yukulabtemplate/icon.png",
+	"icon": "assets/colorprogress/icon.png",
 	"environment": "*",
 	"entrypoints": {
 		"main": [
 			{
-				"value": "net.yukulab.template.YukulabTemplate",
+				"value": "net.yukulab.colorprogress.ColorProgress",
 				"adapter": "kotlin"
 			}
 		],
 		"client": [
 			{
-				"value": "net.yukulab.template.YukulabTemplateClient",
+				"value": "net.yukulab.colorprogress.ColorProgressClient",
 				"adapter": "kotlin"
 			}
 		],
 		"fabric-datagen": [
 			{
-				"value": "net.yukulab.template.YukulabTemplateDataGenerator",
+				"value": "net.yukulab.colorprogress.ColorProgressDataGenerator",
 				"adapter": "kotlin"
 			}
 		],
 		"modmenu": [
 			{
-				"value": "net.yukulab.template.ModMenuIntegration",
+				"value": "net.yukulab.colorprogress.ModMenuIntegration",
 				"adapter": "kotlin"
 			}
 		]
 	},
 	"mixins": [
-		"yukulabtemplate.mixins.json",
+		"colorprogress.mixins.json",
 		{
-			"config": "yukulabtemplate.client.mixins.json",
+			"config": "colorprogress.client.mixins.json",
 			"environment": "client"
 		}
 	],

@@ -1,4 +1,4 @@
-package net.yukulab.template.mixin.client;
+package net.yukulab.colorprogress.mixin.client;
 
 import net.minecraft.client.Minecraft;
 import org.spongepowered.asm.mixin.Mixin;

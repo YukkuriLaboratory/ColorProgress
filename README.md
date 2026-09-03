@@ -1,15 +1,16 @@
-# YukulabTemplate
+# ColorProgress
 
-Minecraft 26.2 向けの Fabric Mod テンプレートです。Kotlin で記述されており、Mod 開発に必要な基盤がセットアップ済みです。
+ブロック全てがグレースケールになってしまった、色彩の失われた世界。祭壇に同色のブロック/アイテムを種類単位で捧げて16色を解放し、色を取り戻しながらボス討伐を目指す Fabric Mod です。
 
-## 特徴
+## 概要
 
-- **Kotlin** — エントリポイント・Mod ロジックは全て Kotlin で記述（Mixin は Java）
-- **Split Environment Source Sets** — サーバーサイドとクライアントサイドのコードを分離
-- **Cloth Config + ModMenu** — TOML ベースの設定システムと ModMenu 統合
-- **Fabric Networking API** — S2C / C2S カスタムペイロードのサンプル付き
-- **テスト基盤** — ユニットテスト・サーバーゲームテスト・クライアントゲームテスト対応
-- **CI** — GitHub Actions による自動ビルド
+- 未解放の色のブロック/アイテムはグレー表示され、入手・設置はできるもののクラフト・ツール使用等には使えません
+- 祭壇に「解放したい色に属するブロック/アイテムを種類単位で捧げる」とその色が解放され、色付きになり使用可能になります
+- 解放対象は羊毛（染料）と同じ全16色。ボスごとに対応色があり（例: ウィザー=黒、エンダードラゴン=紫）、対応色が未解放のボスにはダメージを与えられません
+- 解放状態はワールド単位でホストのワールドセーブに保存し、シングルの LAN 公開によるマルチプレイを想定
+- グレースケール表現は Iris + 専用シェーダーパックを前提としています（Sodium は Iris に同梱）
+
+企画の詳細: [YukkuriLaboratory/idea#1](https://github.com/YukkuriLaboratory/idea/issues/1)
 
 ## 動作要件
 
@@ -18,26 +19,15 @@ Minecraft 26.2 向けの Fabric Mod テンプレートです。Kotlin で記述�
 - Fabric Loader 0.19.3 以上
 - Fabric API 0.159.0+26.2 以上
 
-## セットアップ
+## 開発環境のセットアップ
 
-1. GitHub で「Use this template」からリポジトリを作成
-2. クローンして初期化スクリプトを実行
+Nix + direnv を使用する場合（Java 25 を含む devShell が有効になります）:
 
 ```bash
-git clone <repository-url>
-cd <your-repo-name>
-./init.sh
+direnv allow
 ```
 
-対話的に Mod ID・Mod 名・Maven グループを入力すると、ファイル内容・ファイル名・パッケージ構造が一括で置換されます。
-
-```
-Mod ID (小文字英数字、例: myawesomemod): myawesomemod
-Mod名 PascalCase (例: MyAwesomeMod): MyAwesomeMod
-Mavenグループ (例: com.example.mymod): com.example.mymod
-```
-
-3. ビルドして動作確認
+Java 25 以上が PATH にあれば direnv は不要です。ビルドして動作確認:
 
 ```bash
 ./gradlew build

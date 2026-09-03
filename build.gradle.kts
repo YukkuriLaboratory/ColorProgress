@@ -21,7 +21,7 @@ loom {
     splitEnvironmentSourceSets()
 
     mods {
-        register("yukulabtemplate") {
+        register("colorprogress") {
             sourceSet(sourceSets["main"])
             sourceSet(sourceSets["client"])
         }
@@ -34,7 +34,7 @@ fabricApi {
     }
     configureTests {
         createSourceSet = true
-        modId = "yukulabtemplate-test"
+        modId = "colorprogress-test"
         enableGameTests = true
         eula = true
     }

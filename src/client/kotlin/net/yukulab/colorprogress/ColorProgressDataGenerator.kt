@@ -1,9 +1,9 @@
-package net.yukulab.template
+package net.yukulab.colorprogress
 
 import net.fabricmc.fabric.api.datagen.v1.DataGeneratorEntrypoint
 import net.fabricmc.fabric.api.datagen.v1.FabricDataGenerator
 
-object YukulabTemplateDataGenerator : DataGeneratorEntrypoint {
+object ColorProgressDataGenerator : DataGeneratorEntrypoint {
     override fun onInitializeDataGenerator(fabricDataGenerator: FabricDataGenerator) {
     }
 }

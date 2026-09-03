@@ -1,6 +1,6 @@
 {
 	"required": true,
-	"package": "net.yukulab.template.mixin",
+	"package": "net.yukulab.colorprogress.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"mixins": [
 		"ExampleMixin"

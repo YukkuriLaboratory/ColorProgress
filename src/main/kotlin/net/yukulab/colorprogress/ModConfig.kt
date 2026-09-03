@@ -1,4 +1,4 @@
-package net.yukulab.template
+package net.yukulab.colorprogress
 
 import me.shedaniel.autoconfig.ConfigData
 import me.shedaniel.autoconfig.annotation.Config
