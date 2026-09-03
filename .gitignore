@@ -35,6 +35,10 @@ run/
 logs/
 temp/
 
+# datagen
+
+src/main/generated/.cache/
+
 # java
 
 hs_err_*.log

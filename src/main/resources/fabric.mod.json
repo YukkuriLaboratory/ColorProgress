@@ -3,13 +3,13 @@
 	"id": "colorprogress",
 	"version": "${version}",
 	"name": "ColorProgress",
-	"description": "This is an example description! Tell everyone what your mod is about!",
+	"description": "色彩を失った世界で、祭壇にアイテムを捧げて16色を解放し、世界の色を取り戻すFabric Mod",
 	"authors": [
-		"Me!"
+		"YukkuriLaboratory"
 	],
 	"contact": {
-		"homepage": "https://fabricmc.net/",
-		"sources": "https://github.com/FabricMC/fabric-example-mod"
+		"homepage": "https://github.com/YukkuriLaboratory/ColorProgress",
+		"sources": "https://github.com/YukkuriLaboratory/ColorProgress"
 	},
 	"license": "CC0-1.0",
 	"icon": "assets/colorprogress/icon.png",
