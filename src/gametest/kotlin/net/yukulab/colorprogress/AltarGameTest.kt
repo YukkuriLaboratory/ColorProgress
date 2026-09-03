@@ -1,0 +1,92 @@
+package net.yukulab.colorprogress
+
+import me.shedaniel.autoconfig.AutoConfig
+import net.fabricmc.fabric.api.gametest.v1.GameTest
+import net.minecraft.core.BlockPos
+import net.minecraft.core.registries.BuiltInRegistries
+import net.minecraft.gametest.framework.GameTestHelper
+import net.minecraft.server.level.ServerPlayer
+import net.minecraft.world.item.DyeColor
+import net.minecraft.world.item.ItemStack
+import net.minecraft.world.item.Items
+import net.yukulab.colorprogress.altar.AltarBlockEntity
+import net.yukulab.colorprogress.altar.AltarMenu
+import net.yukulab.colorprogress.registry.ModBlocks
+import net.yukulab.colorprogress.state.ColorProgressState
+
+class AltarGameTest {
+    @GameTest(maxTicks = 100)
+    fun offeringFirstWhiteTypeConsumesStackWithoutUnlocking(helper: GameTestHelper) = withWhiteRequirement(helper) { player, altar, state ->
+        altar.container.setItem(0, ItemStack(Items.SNOW_BLOCK))
+
+        val handled = AltarMenu(1, player.inventory, altar).clickMenuButton(player, 0)
+
+        check(handled)
+        check(altar.container.getItem(0).isEmpty)
+        check(BuiltInRegistries.ITEM.getKey(Items.SNOW_BLOCK) in state.offered.getValue(DyeColor.WHITE))
+        check(DyeColor.WHITE !in state.unlocked)
+    }
+
+    @GameTest(maxTicks = 100)
+    fun offeringSecondWhiteTypeUnlocksWhite(helper: GameTestHelper) = withWhiteRequirement(helper) { player, altar, state ->
+        state.addOffered(DyeColor.WHITE, BuiltInRegistries.ITEM.getKey(Items.SNOW_BLOCK))
+        altar.container.setItem(0, ItemStack(Items.QUARTZ_BLOCK))
+
+        AltarMenu(2, player.inventory, altar).clickMenuButton(player, 0)
+
+        check(altar.container.getItem(0).isEmpty)
+        check(DyeColor.WHITE in state.unlocked)
+    }
+
+    @GameTest(maxTicks = 100)
+    fun duplicateWhiteTypeIsRejectedWithoutConsumption(helper: GameTestHelper) = withWhiteRequirement(helper) { player, altar, state ->
+        val snowBlockId = BuiltInRegistries.ITEM.getKey(Items.SNOW_BLOCK)
+        state.addOffered(DyeColor.WHITE, snowBlockId)
+        altar.container.setItem(0, ItemStack(Items.SNOW_BLOCK, 3))
+
+        AltarMenu(3, player.inventory, altar).clickMenuButton(player, 0)
+
+        check(altar.container.getItem(0).count == 3)
+        check(state.offered.getValue(DyeColor.WHITE) == setOf(snowBlockId))
+        check(DyeColor.WHITE !in state.unlocked)
+    }
+
+    @GameTest(maxTicks = 100)
+    fun alreadyUnlockedWhiteIsRejectedWithoutConsumption(helper: GameTestHelper) = withWhiteRequirement(helper) { player, altar, state ->
+        state.unlock(DyeColor.WHITE)
+        altar.container.setItem(0, ItemStack(Items.SNOW_BLOCK, 2))
+
+        AltarMenu(4, player.inventory, altar).clickMenuButton(player, 0)
+
+        check(altar.container.getItem(0).count == 2)
+        check(state.offered[DyeColor.WHITE].isNullOrEmpty())
+    }
+
+    private fun withWhiteRequirement(helper: GameTestHelper, test: (ServerPlayer, AltarBlockEntity, ColorProgressState) -> Unit) {
+        val config = AutoConfig.getConfigHolder(ModConfig::class.java).config
+        val previousRequired = config.requiredTypesPerColor[DyeColor.WHITE.getName()]
+        val state = ColorProgressState.get(helper.level.server)
+        state.unlocked.remove(DyeColor.WHITE)
+        state.offered.remove(DyeColor.WHITE)
+        config.requiredTypesPerColor[DyeColor.WHITE.getName()] = 2
+
+        try {
+            val position = BlockPos(1, 1, 1)
+            helper.setBlock(position, ModBlocks.ALTAR)
+            val altar = helper.getBlockEntity(position, AltarBlockEntity::class.java)
+
+            @Suppress("DEPRECATION")
+            val player = helper.makeMockServerPlayerInLevel()
+            test(player, altar, state)
+            helper.succeed()
+        } finally {
+            state.unlocked.remove(DyeColor.WHITE)
+            state.offered.remove(DyeColor.WHITE)
+            if (previousRequired == null) {
+                config.requiredTypesPerColor.remove(DyeColor.WHITE.getName())
+            } else {
+                config.requiredTypesPerColor[DyeColor.WHITE.getName()] = previousRequired
+            }
+        }
+    }
+}

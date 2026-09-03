@@ -7,7 +7,8 @@
 	"entrypoints": {
 		"fabric-gametest": [
 			"net.yukulab.colorprogress.ColorProgressGameTest",
-			"net.yukulab.colorprogress.RestrictionEventGameTest"
+			"net.yukulab.colorprogress.RestrictionEventGameTest",
+			"net.yukulab.colorprogress.AltarGameTest"
 		]
 	},
 	"depends": {
