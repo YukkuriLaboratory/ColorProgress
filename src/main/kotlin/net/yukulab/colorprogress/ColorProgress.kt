@@ -11,6 +11,7 @@ import me.shedaniel.autoconfig.serializer.Toml4jConfigSerializer
 import net.fabricmc.api.ModInitializer
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents
 import net.yukulab.colorprogress.network.PayloadRegistry
+import net.yukulab.colorprogress.restriction.EventHooks
 import org.slf4j.LoggerFactory
 
 object ColorProgress : ModInitializer {
@@ -23,6 +24,7 @@ object ColorProgress : ModInitializer {
     override fun onInitialize() {
         AutoConfig.register(ModConfig::class.java, ::Toml4jConfigSerializer)
         PayloadRegistry.registerAll()
+        EventHooks.register()
         initCoroutines()
         logger.info("Hello Fabric world!")
     }

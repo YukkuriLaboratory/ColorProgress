@@ -1,0 +1,12 @@
+{
+  "block.colorprogress.altar": "Altar",
+  "container.colorprogress.altar": "Altar",
+  "screen.colorprogress.altar.offer": "Offer",
+  "screen.colorprogress.altar.already_unlocked": "That color is already unlocked.",
+  "screen.colorprogress.altar.already_offered": "That item type has already been offered.",
+  "message.colorprogress.color_unlocked": "%s has been unlocked!",
+  "message.colorprogress.already_unlocked": "%s is already unlocked.",
+  "message.colorprogress.already_offered": "This item type has already been offered for %s.",
+  "message.colorprogress.accepted_progress": "%s offering accepted: %s/%s",
+  "message.colorprogress.locked_item": "%s is still locked."
+}

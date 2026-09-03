@@ -1,0 +1,12 @@
+{
+  "block.colorprogress.altar": "祭壇",
+  "container.colorprogress.altar": "祭壇",
+  "screen.colorprogress.altar.offer": "捧げる",
+  "screen.colorprogress.altar.already_unlocked": "その色はすでに解放されています。",
+  "screen.colorprogress.altar.already_offered": "その種類はすでに捧げられています。",
+  "message.colorprogress.color_unlocked": "%sを解放しました！",
+  "message.colorprogress.already_unlocked": "%sはすでに解放されています。",
+  "message.colorprogress.already_offered": "この種類は%sへの供物としてすでに捧げられています。",
+  "message.colorprogress.accepted_progress": "%sへの供物を受け取りました: %s/%s",
+  "message.colorprogress.locked_item": "%sはまだ解放されていません。"
+}

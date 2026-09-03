@@ -7,5 +7,6 @@ object ColorProgressClient : ClientModInitializer {
     override fun onInitializeClient() {
         ClientPayloadHandler.registerAll()
         ClientUnlockState.addListener(GrayscaleHook::onUnlockStateChanged)
+        ClientUnlockView.install()
     }
 }
