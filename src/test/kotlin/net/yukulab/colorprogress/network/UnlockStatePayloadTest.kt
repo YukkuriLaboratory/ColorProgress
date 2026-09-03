@@ -58,4 +58,11 @@ class UnlockStatePayloadTest {
         assertEquals((0..15).toList(), decoded.counts)
         assertEquals(16, decoded.counts.size)
     }
+
+    @Test
+    fun `roundtrip preserves mixed counts with empty and multi-byte varint values`() {
+        val mixed = listOf(0, 42, 0, 7, 999, 128, 0, 3, 16, 0, 5, 12345, 2, 0, 64, 1)
+        val payload = UnlockStateS2CPayload(unlockedMask = 0b1010_0101_0101_1010, counts = mixed)
+        assertEquals(payload, roundtrip(payload))
+    }
 }
