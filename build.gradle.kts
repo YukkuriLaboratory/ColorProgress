@@ -59,6 +59,13 @@ dependencies {
     // Client game test runtime only. These do not extend the normal client runtime.
     add("gametestRuntimeOnly", libs.iris)
     add("gametestRuntimeOnly", libs.sodium)
+
+    // Dev-only runtime for runClient so the grayscale world renders out of the box.
+    // Loom 1.17 registers no mod* configurations for unobfuscated MC 26.x; localRuntime
+    // is dev-machine-only, never reaches the production jar metadata, and Loom still
+    // loads mod jars placed on the runtime classpath into dev runs.
+    add("localRuntime", libs.iris)
+    add("localRuntime", libs.sodium)
 }
 
 val clientGameTestRunDirectory = layout.buildDirectory.dir("run/clientGameTest")
@@ -85,8 +92,48 @@ val prepareGrayscaleShaderClientGameTest by tasks.registering(Copy::class) {
     }
 }
 
+val runClientRunDirectory = layout.projectDirectory.dir("run")
+val prepareGrayscaleShaderRunClient by tasks.registering {
+    val shaderpacksDirectory = runClientRunDirectory.dir("shaderpacks/ColorProgress-B1")
+    val irisConfig = runClientRunDirectory.file("config/iris.properties")
+
+    inputs.dir("docs/dev/b1/shaderpack/ColorProgress-B1")
+    outputs.dir(shaderpacksDirectory)
+    outputs.file(irisConfig)
+
+    doLast {
+        copy {
+            from("docs/dev/b1/shaderpack/ColorProgress-B1")
+            into(shaderpacksDirectory)
+        }
+        // Mirrors IrisShaderPackConfig.merge: only seed iris.properties when no shader
+        // pack has been chosen yet; a different user selection is left untouched.
+        val configFile = irisConfig.asFile
+        configFile.parentFile.mkdirs()
+        val lines = configFile.takeIf { it.isFile }?.readText().orEmpty().lines().toMutableList()
+        val currentPack = lines.firstOrNull { it.startsWith("shaderPack=") }?.substringAfter('=')?.trim()
+        if (currentPack.isNullOrEmpty() || currentPack == "null") {
+            fun setKey(key: String, value: String) {
+                val index = lines.indexOfFirst { it.startsWith("$key=") }
+                if (index >= 0) {
+                    lines[index] = "$key=$value"
+                } else {
+                    lines.add("$key=$value")
+                }
+            }
+            setKey("shaderPack", "ColorProgress-B1")
+            setKey("enableShaders", "true")
+            configFile.writeText(lines.joinToString("\n").trimEnd() + "\n")
+        }
+    }
+}
+
 tasks.named("runClientGameTest") {
     dependsOn(prepareGrayscaleShaderClientGameTest)
+}
+
+tasks.named("runClient") {
+    dependsOn(prepareGrayscaleShaderRunClient)
 }
 
 tasks.test {
