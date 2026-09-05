@@ -14,7 +14,8 @@
 			"net.yukulab.colorprogress.ProgressSyncGameTest"
 		],
 		"fabric-client-gametest": [
-			"net.yukulab.colorprogress.AltarScreenClientGameTest"
+			"net.yukulab.colorprogress.AltarScreenClientGameTest",
+			"net.yukulab.colorprogress.GrayscaleShaderClientGameTest"
 		]
 	},
 	"depends": {

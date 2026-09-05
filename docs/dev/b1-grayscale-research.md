@@ -2,7 +2,7 @@
 
 Research date: 2026-09-05. Target: Fabric, Minecraft 26.2.
 
-> **All visual expectations in this document are UNVERIFIED.** This environment is headless and has no display. No `runClient` frame was observed. The deliverable is an evidence-backed design and a statically checked prototype for testing on a real GPU/display.
+> **Terrain pixel correctness still requires a real GPU.** The shader pipeline and sky desaturation were observed under Xvfb with Mesa llvmpipe, but Sodium rendered no chunk geometry in client game-test worlds. Section 6 records the evidence and the gated verification procedure.
 
 ## Executive verdict
 
@@ -179,7 +179,44 @@ Validation performed in this environment:
 - `nix develop -c ./gradlew ktlintFormat build` ran formatting and all ktlint checks, then failed in pre-existing/out-of-scope `src/main/kotlin/net/yukulab/colorprogress/command/AltarCommands.kt:24` because `hasPermission` is unresolved. The B1 hook did not produce a compiler diagnostic before that main-source failure, but a full green build cannot honestly be claimed.
 - Kotlin LSP diagnostics were unavailable because `kotlin-ls` is not installed.
 
-Rendered output, reload stalls, actual Iris compilation after Iris patching, thresholds, visual correctness, FPS, UI ordering, and mob appearance remain **UNVERIFIED** until tested on a real machine.
+Terrain thresholds, FPS, UI ordering, and mob appearance remain **UNVERIFIED** until tested on a real GPU.
+
+## 6. 2026-09-05 client game-test blocker: llvmpipe renders no chunks
+
+### Honest negative result
+
+The automated Iris test could not produce trustworthy terrain pixels in this headless environment. Minecraft 26.2, Iris 1.11.2, and the compatible Sodium 0.9.1 runtime boot successfully on Xvfb using Mesa llvmpipe. Iris loads `ColorProgress-B1`, compiles and activates its pipeline, and `GrayscaleHook` updates `shaders/include/colorprogress_state.glsl` from mask `0` to `16384`. Reflective Iris reloads also complete. The final shader demonstrably affects rendered content: the sky changed from approximately `(112, 140, 212)` to `(115, 115, 115)` while locked, and a hand-written `UNLOCKED_MASK=65535` restored the colored sky.
+
+However, **no block/chunk geometry renders at all** in the client game-test world. Screenshots contain only the sky and lower background hemisphere. Looking straight down produces a uniform untextured surface with no block edges. The server and client levels both contain the expected red wool, green wool, and white concrete at the camera location, and the main camera is at approximately `(0.5, 66.62, -3.5)`. Waiting 100 ticks, forcing chunk waits, moving away and back to reload chunks, and placing blocks server-side instead of client-side did not change the result. Disabling Iris shaders also did not change it: the locked, red-unlocked, and no-shader captures were byte-identical (`md5 603f1bb1`). This rules out the ColorProgress shader as the cause.
+
+### Graphics and renderer evidence
+
+- Renderer: `llvmpipe (LLVM 21.1.8, 256 bits)` on Mesa 26.2.2.
+- Native run reported OpenGL 4.3; forcing `MESA_GL_VERSION_OVERRIDE=4.6` and `MESA_GLSL_VERSION_OVERRIDE=460` produced OpenGL 4.6 with the expected multidraw/buffer extensions, but chunks still did not render.
+- `LIBGL_ALWAYS_SOFTWARE=1`, `MESA_DEBUG=1`, and `LIBGL_DEBUG=verbose` produced no OpenGL error associated with the missing chunk draw.
+- Sodium reported no graphics adapter available through its probe and applied `NO_ERROR_CONTEXT_UNSUPPORTED`; `/dev/dri` is absent in the agent environment, so the host AMD GPU cannot be selected with `DRI_PRIME` or opened through a render node.
+- The `Illegal option value 0 for Anisotropic Filtering` message remains after Sodium regenerates defaults and is not correlated with the missing geometry. Removing stale run data and regenerating configuration did not restore chunks.
+- Current Sodium 0.9.x for Minecraft 26.2 no longer exposes the old selectable “multidraw versus oneshot” chunk-renderer setting. Terrain rendering was moved onto Mojang Blaze3D in Sodium 0.9.0, and the compatible 0.9.1 jar has one OpenGL `GLDrawContext` path rather than a configurable oneshot fallback.
+- The only published Sodium 0.9.2 build for Minecraft 26.2 at the time of testing is `0.9.2-beta.1`. It declares a hard incompatibility with Iris 1.11.2 and Fabric Loader rejects the pair before Minecraft starts. Iris 1.11.2 explicitly targets Sodium 0.9.1, so upgrading only Sodium is not a valid workaround.
+
+The most likely root cause is therefore a Sodium 0.9.1/Blaze3D terrain-rendering incompatibility with llvmpipe or this Xvfb software-GL context, not shader compilation, world synchronization, camera placement, or test timing. There is no supported backend switch left to force a simpler terrain path, and this environment cannot access a hardware render node. A positive pixel assertion here would be fabricated evidence.
+
+### Environment-gated test and real-GPU verification
+
+`GrayscaleShaderClientGameTest` remains a real end-to-end pixel test, but it runs its world and screenshot assertions only when explicitly requested:
+
+```bash
+./gradlew runClientGameTest -Dcolorprogress.shaderTest=requireIrisRender
+```
+
+Without that property it prints a clear `SKIPPED GrayscaleShaderClientGameTest` reason and returns before creating the shader test world. This keeps ordinary client game tests usable in software-rendered CI without treating the llvmpipe background as a shader success. When enabled, the test still requires Iris and Sodium, creates red/green wool geometry, captures `build/shader-all-locked.png` and `build/shader-red-unlocked.png`, and asserts that enough pixels transition from near-grayscale to red-dominant values. It does not contain a fallback or weakened assertion.
+
+Recommended verification on a real GPU:
+
+1. Confirm the JVM log identifies a hardware renderer rather than llvmpipe (`Using graphics device` and `OpenGL Renderer`).
+2. Run the command above with Iris 1.11.2 and Sodium 0.9.1, the pair selected by this project's test runtime.
+3. Require `runClientGameTest` to exit zero and inspect both PNGs in `build/`; the red wool must be desaturated in the locked image and visibly red in the unlocked image.
+4. If the run still shows no chunks, retain the failing screenshots and full log and report it upstream as a Sodium 0.9.1 Minecraft-26.2 client-game-test terrain issue, including GPU, driver, OpenGL version, and whether a normal non-test singleplayer world renders.
 
 ## Sources
 
