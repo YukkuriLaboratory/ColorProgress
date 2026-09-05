@@ -62,6 +62,21 @@ class AltarGameTest {
         check(state.offered[DyeColor.WHITE].isNullOrEmpty())
     }
 
+    @GameTest(maxTicks = 100)
+    fun altarCannotBeMined(helper: GameTestHelper) {
+        val position = BlockPos(1, 1, 1)
+        helper.setBlock(position, ModBlocks.ALTAR)
+
+        @Suppress("DEPRECATION")
+        val player = helper.makeMockServerPlayerInLevel()
+        val state = helper.getBlockState(position)
+
+        val destroySpeed = state.getDestroySpeed(helper.level, position)
+        check(destroySpeed == -1.0F) { "Altar is not configured as unbreakable (destroySpeed=$destroySpeed)" }
+        check(state.getDestroyProgress(player, helper.level, position) == 0.0F) { "Mining progress advanced on the altar" }
+        helper.succeed()
+    }
+
     private fun withWhiteRequirement(helper: GameTestHelper, test: (ServerPlayer, AltarBlockEntity, ColorProgressState) -> Unit) {
         val config = AutoConfig.getConfigHolder(ModConfig::class.java).config
         val previousRequired = config.requiredTypesPerColor[DyeColor.WHITE.getName()]

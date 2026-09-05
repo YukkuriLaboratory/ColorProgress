@@ -16,7 +16,7 @@ class ModConfig : ConfigData {
         DyeColor.entries.associateTo(linkedMapOf()) { color -> color.getName() to 16 }
     var bossColors: MutableList<String> =
         mutableListOf("minecraft:wither=black", "minecraft:ender_dragon=purple")
-    var craftingExemptRecipes: MutableList<String> = mutableListOf("colorprogress:altar")
+    var craftingExemptRecipes: MutableList<String> = mutableListOf()
 
     fun bossColorEntries(): List<Pair<Identifier, DyeColor>> = bossColors.mapNotNull { entry ->
         val separator = entry.indexOf('=')

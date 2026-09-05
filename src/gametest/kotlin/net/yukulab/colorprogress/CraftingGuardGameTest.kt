@@ -1,5 +1,6 @@
 package net.yukulab.colorprogress
 
+import me.shedaniel.autoconfig.AutoConfig
 import net.fabricmc.fabric.api.gametest.v1.GameTest
 import net.minecraft.core.BlockPos
 import net.minecraft.gametest.framework.GameTestHelper
@@ -41,26 +42,29 @@ class CraftingGuardGameTest {
     }
 
     @GameTest(maxTicks = 100)
-    fun configuredAltarRecipeRemainsCraftableWhileIngredientsAreLocked(helper: GameTestHelper) {
+    fun configuredExemptRecipeRemainsCraftableWhileIngredientsAreLocked(helper: GameTestHelper) {
         val state = ColorProgressState.get(helper.level.server)
-        val grayWasUnlocked = DyeColor.GRAY in state.unlocked
-        val purpleWasUnlocked = DyeColor.PURPLE in state.unlocked
-        state.removeUnlocked(DyeColor.GRAY)
-        state.removeUnlocked(DyeColor.PURPLE)
+        val config = AutoConfig.getConfigHolder(ModConfig::class.java).config
+        val previousExemptions = config.craftingExemptRecipes
+        val greenWasUnlocked = DyeColor.GREEN in state.unlocked
+        state.removeUnlocked(DyeColor.GREEN)
+        config.craftingExemptRecipes = mutableListOf("minecraft:stick")
 
         try {
             val player = helper.mockServerPlayer()
             val menu = helper.craftingMenu(player)
-            for (index in menu.getInputGridSlots().indices) {
-                val item = if (index == 4) Items.AMETHYST_SHARD else Items.COBBLESTONE
-                menu.getInputGridSlots()[index].set(ItemStack(item))
-            }
+            menu.getInputGridSlots()[0].set(ItemStack(Items.BAMBOO_PLANKS))
+            menu.getInputGridSlots()[3].set(ItemStack(Items.BAMBOO_PLANKS))
 
-            check(!menu.resultSlot.item.isEmpty) { "Exempt colorprogress:altar recipe was hidden" }
+            check(menu.resultSlot.item.`is`(Items.STICK)) { "Exempt minecraft:stick recipe was hidden" }
             helper.succeed()
         } finally {
-            if (grayWasUnlocked) state.unlock(DyeColor.GRAY) else state.removeUnlocked(DyeColor.GRAY)
-            if (purpleWasUnlocked) state.unlock(DyeColor.PURPLE) else state.removeUnlocked(DyeColor.PURPLE)
+            config.craftingExemptRecipes = previousExemptions
+            if (greenWasUnlocked) {
+                state.unlock(DyeColor.GREEN)
+            } else {
+                state.removeUnlocked(DyeColor.GREEN)
+            }
         }
     }
 

@@ -1,13 +1,11 @@
 package net.yukulab.colorprogress.registry
 
-import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents
 import net.minecraft.core.Registry
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.core.registries.Registries
 import net.minecraft.resources.Identifier
 import net.minecraft.resources.ResourceKey
 import net.minecraft.world.item.BlockItem
-import net.minecraft.world.item.CreativeModeTabs
 import net.minecraft.world.item.Item
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.Blocks
@@ -23,7 +21,10 @@ object ModBlocks {
     val ALTAR: Block = Blocks.register(
         altarKey,
         ::AltarBlock,
-        BlockBehaviour.Properties.ofLegacyCopy(Blocks.OBSIDIAN),
+        // Bedrock-like unbreakable; not craftable/lootable, placed via /colorprogress altar place
+        BlockBehaviour.Properties.ofLegacyCopy(Blocks.OBSIDIAN)
+            .strength(-1.0F, 3600000.0F)
+            .noLootTable(),
     )
 
     val ALTAR_ITEM: Item = Registry.register(
@@ -31,10 +32,4 @@ object ModBlocks {
         altarItemKey,
         BlockItem(ALTAR, Item.Properties().setId(altarItemKey).useBlockDescriptionPrefix()),
     )
-
-    fun init() {
-        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS).register { output ->
-            output.accept(ALTAR_ITEM)
-        }
-    }
 }

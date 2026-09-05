@@ -16,7 +16,7 @@ class ModConfigDefaultsTest {
             listOf("minecraft:wither=black", "minecraft:ender_dragon=purple"),
             config.bossColors,
         )
-        assertEquals(listOf("colorprogress:altar"), config.craftingExemptRecipes)
+        assertTrue(config.craftingExemptRecipes.isEmpty())
 
         with(config.restrictions) {
             assertTrue(crafting)
