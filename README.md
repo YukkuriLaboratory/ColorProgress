@@ -74,11 +74,13 @@ ModMenu の設定ボタン（Cloth Config）から編集できます。保存先
 | `bossColors` | ボスと対応色のマッピング |
 | `craftingExemptRecipes` | クラフト制限の除外レシピ（デフォルトは空） |
 | `restrictions` | 上記の各使用制限の ON/OFF |
+| `autoDeployShaderpack` | Iris がある環境で同梱の B1 シェーダーパックを自動配置・有効化するか（デフォルトは有効） |
 
 ## B1 研究課題（プロトタイプ）
 
 - 未解放色をグレースケール表示する描画統合の実現方法について B1 研究課題として調査を行い、結果を [docs/dev/b1-grayscale-research.md](docs/dev/b1-grayscale-research.md) にまとめています
 - 調査に基づく Iris 用のプロトタイプシェーダーパックを `docs/dev/b1/shaderpack/` に同梱しています。`runClientGameTest` で実描画の自動検証（全ロック時はグレースケール、赤解放時は赤のみ復元）まで通過済みです。なお MC 26.2 の Iris では composite だけのパックでは地形が描画されないため、パックには `gbuffers_terrain` が必須です（詳細は研究ノート参照）
+- Iris が導入された環境では、Mod jar に同梱されたシェーダーパックがゲーム起動時に `<ゲームディレクトリ>/shaderpacks/ColorProgress-B1/` へ自動配置されます。Iris でシェーダーパックを未選択の場合に限り `ColorProgress-B1` を自動選択して有効化し、別のパックが選択済みならその選択を尊重します。自動デプロイは設定 `autoDeployShaderpack` で無効化できます。グレースケール表示には Iris と Sodium の導入が必要です
 - クライアント側の接続ポイントは `GrayscaleHook.onUnlockStateChanged(mask)`（`src/client/kotlin/net/yukulab/colorprogress/GrayscaleHook.kt`）。解放状態の変化時に呼び出されるため、ここに Iris シェーダー連携を実装する想定です
 - 現時点の視覚的な影響はクライアント側の状態スタブ（`ClientUnlockState` / `ClientUnlockView`）のみです
 
