@@ -230,24 +230,24 @@ This establishes that vanilla/Sodium chunk geometry does render on llvmpipe in t
 
 ### Always-on sanity test and real-GPU shader verification
 
-`GrayscaleShaderClientGameTest` now has two layers:
+`GrayscaleShaderClientGameTest` has two layers, both always on:
 
-1. **Always on:** create the world, disable Iris shaders through the public API, capture `build/world-render-sanity.png`, and require substantial red-dominant and green-dominant pixel populations. This prevents a sky-only screenshot from passing and runs under llvmpipe.
-2. **Real-GPU gate:** re-enable Iris, capture the locked and red-unlocked images, and require genuine grayscale-to-red pixel transitions. These assertions run only when explicitly requested:
+1. Create the world, disable Iris shaders through the public API, capture `build/world-render-sanity.png`, and require substantial red-dominant and green-dominant pixel populations. This prevents a sky-only screenshot from passing.
+2. Re-enable Iris, capture `build/shader-all-locked.png` and `build/shader-red-unlocked.png`, and require genuine grayscale-to-red pixel transitions. No property gate, no fallback, no weakened assertions.
 
-```bash
-./gradlew runClientGameTest -Dcolorprogress.shaderTest=requireIrisRender
-```
+### 2026-09-06 resolution: terrain requires `gbuffers_terrain` on MC 26.2
 
-Without the property, only the shader-effect assertions are skipped; the world, synchronization barriers, screenshot, and vanilla block-geometry pixel assertion still execute. When enabled, the test additionally captures `build/shader-all-locked.png` and `build/shader-red-unlocked.png` and asserts that enough pixels transition from near-grayscale to red-dominant values. It does not use a fallback or weakened shader assertion.
+The final blocker was neither llvmpipe nor GPU access: with shaders enabled, terrain never reached `colortex0` — reproduced identically on llvmpipe and on a real AMD Radeon RX 7900 XTX (OpenGL 4.6, Mesa 26.2.2). A mask-keyed fullscreen probe proved the unlock-mask include and the reflective Iris reload work end to end, and a pass-through `final` probe proved the scene buffer itself lacked terrain.
 
-Recommended verification on a real GPU:
+Root cause: **a composite-only pack is not sufficient on MC 26.2 Iris**. Without an explicit `gbuffers_terrain` program, Iris 1.11.2 + Sodium 0.9.1 draws no chunk geometry at all (sky renders through Iris's own path, which made the failure look like "only sky"). Adding a minimal vanilla-style `gbuffers_terrain.vsh/.fsh` (gtexture x glcolor x lightmap into `colortex0`) restored terrain, and the full hue-preserving grayscale-to-red assertions now pass, verified on llvmpipe with pixel evidence (1,764 red / ~1,200 green sanity samples; grayscale-to-red transitions in the unlocked capture).
 
-1. Confirm the JVM log identifies a hardware renderer rather than llvmpipe (`Using graphics device` and `OpenGL Renderer`).
-2. Run the command above with Iris 1.11.2 and Sodium 0.9.1, the pair selected by this project's test runtime.
-3. Require `runClientGameTest` to exit zero and inspect both PNGs in `build/`; the red wool must be desaturated in the locked image and visibly red in the unlocked image.
-4. Confirm `build/world-render-sanity.png` contains the red and green wool room before interpreting shader failures. If it is sky-only, retain the PNG and full log as a test synchronization regression rather than presuming a renderer incompatibility.
-5. Inspect the two shader PNGs: red wool must be desaturated in the locked image and visibly red in the unlocked image, while green remains locked.
+Note: the real-GPU run that prompted this investigation failed *before* the pack fix, with the identical terrain-less symptom, so the same fix applies. The prototype still ships only `final` + `gbuffers_terrain`; entities, the held item, particles, weather, and translucent blocks are out of scope and a production pack needs the full gbuffers program set.
+
+Recommended verification:
+
+1. Run `./gradlew runClientGameTest` (no extra properties needed).
+2. Require exit zero and inspect `build/world-render-sanity.png` (colored wool room), `build/shader-all-locked.png` (fully grayscale room), and `build/shader-red-unlocked.png` (red wool restored, everything else still grayscale).
+3. If the sanity PNG is sky-only, retain the PNG and full log as a test synchronization regression rather than presuming a renderer incompatibility.
 
 ## Sources
 

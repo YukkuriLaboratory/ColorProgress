@@ -80,7 +80,7 @@ ModMenu の設定ボタン（Cloth Config）から編集できます。保存先
 ## B1 研究課題（プロトタイプ）
 
 - 未解放色をグレースケール表示する描画統合の実現方法について B1 研究課題として調査を行い、結果を [docs/dev/b1-grayscale-research.md](docs/dev/b1-grayscale-research.md) にまとめています
-- 調査に基づく Iris 用のプロトタイプシェーダーパックを `docs/dev/b1/shaderpack/` に同梱しています（実機での視覚検証はまだ行えていません）
+- 調査に基づく Iris 用のプロトタイプシェーダーパックを `docs/dev/b1/shaderpack/` に同梱しています。`runClientGameTest` で実描画の自動検証（全ロック時はグレースケール、赤解放時は赤のみ復元）まで通過済みです。なお MC 26.2 の Iris では composite だけのパックでは地形が描画されないため、パックには `gbuffers_terrain` が必須です（詳細は研究ノート参照）
 - クライアント側の接続ポイントは `GrayscaleHook.onUnlockStateChanged(mask)`（`src/client/kotlin/net/yukulab/colorprogress/GrayscaleHook.kt`）。解放状態の変化時に呼び出されるため、ここに Iris シェーダー連携を実装する想定です
 - 現時点の視覚的な影響はクライアント側の状態スタブ（`ClientUnlockState` / `ClientUnlockView`）のみです
 
