@@ -9,6 +9,7 @@
 			"net.yukulab.colorprogress.ColorProgressGameTest",
 			"net.yukulab.colorprogress.RestrictionEventGameTest",
 			"net.yukulab.colorprogress.AltarGameTest",
+			"net.yukulab.colorprogress.AltarSpawnGameTest",
 			"net.yukulab.colorprogress.CraftingGuardGameTest",
 			"net.yukulab.colorprogress.WorldGuardGameTest",
 			"net.yukulab.colorprogress.ProgressSyncGameTest"

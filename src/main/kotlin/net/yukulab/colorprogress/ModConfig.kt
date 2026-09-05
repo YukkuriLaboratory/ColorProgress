@@ -17,6 +17,7 @@ class ModConfig : ConfigData {
     var bossColors: MutableList<String> =
         mutableListOf("minecraft:wither=black", "minecraft:ender_dragon=purple")
     var craftingExemptRecipes: MutableList<String> = mutableListOf()
+    var placeAltarAtSpawn: Boolean = true
 
     fun bossColorEntries(): List<Pair<Identifier, DyeColor>> = bossColors.mapNotNull { entry ->
         val separator = entry.indexOf('=')

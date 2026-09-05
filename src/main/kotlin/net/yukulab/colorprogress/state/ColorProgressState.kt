@@ -14,14 +14,32 @@ import java.util.EnumSet
 class ColorProgressState private constructor(
     private val unlockedState: EnumSet<DyeColor>,
     private val offeredState: MutableMap<DyeColor, MutableSet<Identifier>>,
+    private var altarPlacedState: Boolean,
 ) : SavedData() {
-    constructor() : this(EnumSet.noneOf(DyeColor::class.java), mutableMapOf())
+    constructor() : this(EnumSet.noneOf(DyeColor::class.java), mutableMapOf(), false)
 
     val unlocked: Set<DyeColor> = Collections.unmodifiableSet(unlockedState)
     val offered: Map<DyeColor, Set<Identifier>>
         get() = Collections.unmodifiableMap(
             offeredState.mapValues { (_, itemIds) -> Collections.unmodifiableSet(itemIds) },
         )
+
+    val isAltarPlaced: Boolean
+        get() = altarPlacedState
+
+    fun markAltarPlaced() {
+        if (!altarPlacedState) {
+            altarPlacedState = true
+            setDirty()
+        }
+    }
+
+    fun clearAltarPlaced() {
+        if (altarPlacedState) {
+            altarPlacedState = false
+            setDirty()
+        }
+    }
 
     fun unlock(color: DyeColor): Boolean {
         val changed = unlockedState.add(color)
@@ -79,6 +97,7 @@ class ColorProgressState private constructor(
                     OfferedItems.CODEC.listOf().fieldOf("offered").forGetter { state ->
                         state.offeredState.map { (color, itemIds) -> OfferedItems(color, itemIds.toList()) }
                     },
+                    Codec.BOOL.optionalFieldOf("altar_placed", false).forGetter { it.altarPlacedState },
                 ).apply(instance, ::fromSerialized)
         }
 
@@ -92,9 +111,11 @@ class ColorProgressState private constructor(
 
         fun get(server: MinecraftServer): ColorProgressState = server.overworld().dataStorage.computeIfAbsent(TYPE)
 
-        private fun fromSerialized(unlocked: List<DyeColor>, offered: List<OfferedItems>): ColorProgressState = ColorProgressState(
-            EnumSet.copyOf(unlocked.ifEmpty { EnumSet.noneOf(DyeColor::class.java) }),
-            offered.associateTo(mutableMapOf()) { entry -> entry.color to entry.itemIds.toMutableSet() },
-        )
+        private fun fromSerialized(unlocked: List<DyeColor>, offered: List<OfferedItems>, altarPlaced: Boolean): ColorProgressState =
+            ColorProgressState(
+                EnumSet.copyOf(unlocked.ifEmpty { EnumSet.noneOf(DyeColor::class.java) }),
+                offered.associateTo(mutableMapOf()) { entry -> entry.color to entry.itemIds.toMutableSet() },
+                altarPlaced,
+            )
     }
 }
