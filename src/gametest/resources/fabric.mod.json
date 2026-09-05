@@ -12,6 +12,9 @@
 			"net.yukulab.colorprogress.CraftingGuardGameTest",
 			"net.yukulab.colorprogress.WorldGuardGameTest",
 			"net.yukulab.colorprogress.ProgressSyncGameTest"
+		],
+		"fabric-client-gametest": [
+			"net.yukulab.colorprogress.AltarScreenClientGameTest"
 		]
 	},
 	"depends": {

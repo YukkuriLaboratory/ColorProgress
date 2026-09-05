@@ -4,9 +4,7 @@ import net.minecraft.ChatFormatting
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
-import net.minecraft.client.renderer.RenderPipelines
 import net.minecraft.network.chat.Component
-import net.minecraft.resources.Identifier
 import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.item.DyeColor
 import net.minecraft.world.item.ItemStack
@@ -19,14 +17,12 @@ import net.yukulab.colorprogress.color.ColorLookup
  * 16-color altar overview panel.
  *
  * Layout (coordinates relative to panel top-left):
- * - 4x4 color grid at (8, 18), cells 60x26
- * - color name / warning lines at y=128/138
- * - offer input slot at (119, 150)
- * - offer button at (141, 150)
- * - player inventory at y=166/184/202/220
+ * - 4x4 color grid at (8, 18), cells 76x28
+ * - offer info / input slot / offer button row at y=140
+ * - player inventory label at y=170, slots at y=182/200/218, hotbar at y=236
  *
- * Panel size: 256x239. The background is assembled from vanilla generic_54
- * texture pieces so the result matches the vanilla container look.
+ * Panel size: 320x254. Background is a flat vanilla-style beveled panel drawn
+ * programmatically so it works at any width without texture clamping issues.
  */
 class AltarScreen(menu: AltarMenu, inventory: Inventory, title: Component) :
     AbstractContainerScreen<AltarMenu>(menu, inventory, title, IMAGE_WIDTH, IMAGE_HEIGHT) {
@@ -39,6 +35,7 @@ class AltarScreen(menu: AltarMenu, inventory: Inventory, title: Component) :
         .build()
 
     init {
+        titleLabelY = TITLE_LABEL_Y
         inventoryLabelY = INVENTORY_LABEL_Y
     }
 
@@ -50,49 +47,8 @@ class AltarScreen(menu: AltarMenu, inventory: Inventory, title: Component) :
 
     override fun extractBackground(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {
         super.extractBackground(graphics, mouseX, mouseY, partialTick)
-        val x = leftPos
-        val y = topPos
-
-        graphics.blit(
-            RenderPipelines.GUI_TEXTURED,
-            BACKGROUND_TEXTURE,
-            x,
-            y,
-            0.0f,
-            0.0f,
-            IMAGE_WIDTH,
-            TOP_CAP_HEIGHT,
-            TEXTURE_WIDTH,
-            TEXTURE_HEIGHT,
-        )
-
-        for (row in 0 until MIDDLE_ROWS) {
-            graphics.blit(
-                RenderPipelines.GUI_TEXTURED,
-                BACKGROUND_TEXTURE,
-                x,
-                y + TOP_CAP_HEIGHT + row * ROW_HEIGHT,
-                0.0f,
-                TOP_CAP_HEIGHT.toFloat(),
-                IMAGE_WIDTH,
-                ROW_HEIGHT,
-                TEXTURE_WIDTH,
-                TEXTURE_HEIGHT,
-            )
-        }
-
-        graphics.blit(
-            RenderPipelines.GUI_TEXTURED,
-            BACKGROUND_TEXTURE,
-            x,
-            y + PLAYER_INVENTORY_Y,
-            0.0f,
-            PLAYER_INVENTORY_TEXTURE_Y.toFloat(),
-            IMAGE_WIDTH,
-            PLAYER_INVENTORY_HEIGHT,
-            TEXTURE_WIDTH,
-            TEXTURE_HEIGHT,
-        )
+        renderPanelBackground(graphics, leftPos, topPos, IMAGE_WIDTH, IMAGE_HEIGHT)
+        renderSlotBackings(graphics)
     }
 
     override fun extractLabels(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
@@ -106,6 +62,35 @@ class AltarScreen(menu: AltarMenu, inventory: Inventory, title: Component) :
         val inputStack = menu.getSlot(INPUT_SLOT_INDEX).item
         offerButton.active = !inputStack.isEmpty &&
             !ClientUnlockState.isUnlocked(ColorLookup.colorOf(inputStack))
+    }
+
+    private fun renderPanelBackground(graphics: GuiGraphicsExtractor, x: Int, y: Int, width: Int, height: Int) {
+        graphics.fill(x + 1, y + 1, x + width - 1, y + height - 1, PANEL_BG)
+
+        graphics.fill(x, y, x + width - 1, y + 1, BORDER_DARK)
+        graphics.fill(x, y, x + 1, y + height - 1, BORDER_DARK)
+
+        graphics.fill(x + 1, y + height - 1, x + width, y + height, BORDER_LIGHT)
+        graphics.fill(x + width - 1, y + 1, x + width, y + height, BORDER_LIGHT)
+
+        graphics.fill(x + 1, y + 1, x + width - 2, y + 2, BORDER_LIGHT)
+        graphics.fill(x + 1, y + 1, x + 2, y + height - 2, BORDER_LIGHT)
+
+        graphics.fill(x + 2, y + height - 2, x + width - 1, y + height - 1, BORDER_DARK)
+        graphics.fill(x + width - 2, y + 2, x + width - 1, y + height - 1, BORDER_DARK)
+    }
+
+    private fun renderSlotBackings(graphics: GuiGraphicsExtractor) {
+        for (slot in menu.slots) {
+            if (!slot.isActive) continue
+            graphics.fill(
+                leftPos + slot.x,
+                topPos + slot.y,
+                leftPos + slot.x + SLOT_SIZE,
+                topPos + slot.y + SLOT_SIZE,
+                SLOT_BACKING_COLOR,
+            )
+        }
     }
 
     private fun renderColorGrid(graphics: GuiGraphicsExtractor) {
@@ -127,28 +112,20 @@ class AltarScreen(menu: AltarMenu, inventory: Inventory, title: Component) :
             val wool = Items.WOOL.pick(color)
             graphics.item(ItemStack(wool), cellX + SLOT_PAD, cellY + SLOT_PAD)
 
-            if (ClientUnlockState.isUnlocked(color)) {
-                renderUnlockedLabel(graphics, cellX, cellY)
+            val text = if (ClientUnlockState.isUnlocked(color)) {
+                Component.translatable("screen.colorprogress.altar.unlocked")
+                    .withStyle(ChatFormatting.RED)
             } else {
                 val count = ClientUnlockState.counts.getOrElse(index) { 0 }
                 val required = ClientUnlockState.required.getOrElse(index) { DEFAULT_REQUIRED }
-                val progress = Component.literal("$count/$required")
-                graphics.text(font, progress, cellX + TEXT_OFFSET_X, cellY + TEXT_OFFSET_Y, LABEL_COLOR, false)
+                Component.literal("$count/$required")
             }
-        }
-    }
 
-    private fun renderUnlockedLabel(graphics: GuiGraphicsExtractor, cellX: Int, cellY: Int) {
-        val label = Component.translatable("screen.colorprogress.altar.unlocked")
-            .withStyle(ChatFormatting.RED)
-        val scaledWidth = font.width(label) * UNLOCKED_LABEL_SCALE
-        val textX = cellX + (CELL_WIDTH - scaledWidth) / 2.0f
-        val textY = cellY + (CELL_HEIGHT - FONT_HEIGHT * UNLOCKED_LABEL_SCALE) / 2.0f
-        graphics.pose().pushMatrix()
-        graphics.pose().translate(textX, textY)
-        graphics.pose().scale(UNLOCKED_LABEL_SCALE, UNLOCKED_LABEL_SCALE)
-        graphics.text(font, label, 0, 0, 0xFFFFFF, false)
-        graphics.pose().popMatrix()
+            val textColor = if (ClientUnlockState.isUnlocked(color)) 0xFFFFFFFF.toInt() else LABEL_COLOR
+            val textWidth = font.width(text)
+            val textX = cellX + TEXT_OFFSET_X + (TEXT_AREA_WIDTH - textWidth) / 2
+            graphics.text(font, text, textX, cellY + TEXT_OFFSET_Y, textColor, false)
+        }
     }
 
     private fun renderInputInfo(graphics: GuiGraphicsExtractor) {
@@ -169,46 +146,41 @@ class AltarScreen(menu: AltarMenu, inventory: Inventory, title: Component) :
     }
 
     companion object {
-        private const val IMAGE_WIDTH = 256
-        private const val IMAGE_HEIGHT = 239
-        private const val TEXTURE_WIDTH = 256
-        private const val TEXTURE_HEIGHT = 256
-        private const val TOP_CAP_HEIGHT = 17
-        private const val ROW_HEIGHT = 18
-        private const val MIDDLE_ROWS = 8
-        private const val PLAYER_INVENTORY_Y = 161
-        private const val PLAYER_INVENTORY_TEXTURE_Y = 126
-        private const val PLAYER_INVENTORY_HEIGHT = 78
-        private const val INVENTORY_LABEL_Y = 149
+        private const val IMAGE_WIDTH = 320
+        private const val IMAGE_HEIGHT = 254
+
+        private const val PANEL_BG = 0xFFC6C6C6.toInt()
+        private const val BORDER_DARK = 0xFF373737.toInt()
+        private const val BORDER_LIGHT = 0xFFFFFFFF.toInt()
 
         private const val COLOR_COUNT = 16
         private const val COLUMNS = 4
-        private const val CELL_WIDTH = 60
-        private const val CELL_HEIGHT = 26
+        private const val CELL_WIDTH = 76
+        private const val CELL_HEIGHT = 28
         private const val GRID_X = 8
         private const val GRID_Y = 18
         private const val SLOT_PAD = 4
         private const val SLOT_SIZE = 16
         private const val TEXT_OFFSET_X = 24
-        private const val TEXT_OFFSET_Y = 9
-        private const val FONT_HEIGHT = 8
-        private const val UNLOCKED_LABEL_SCALE = 0.75f
+        private const val TEXT_OFFSET_Y = 10
+        private const val TEXT_AREA_WIDTH = CELL_WIDTH - TEXT_OFFSET_X
 
         private const val INPUT_SLOT_INDEX = 0
         private const val OFFER_BUTTON_ID = 0
         private const val DEFAULT_REQUIRED = 16
 
-        private const val BUTTON_WIDTH = 90
+        private const val BUTTON_WIDTH = 56
         private const val BUTTON_HEIGHT = 20
-        private const val BUTTON_X = 141
-        private const val BUTTON_Y = 150
+        private const val BUTTON_X = 256
+        private const val BUTTON_Y = 140
 
-        private const val INFO_LABEL_X = 8
-        private const val INFO_LABEL_Y = 128
+        private const val INFO_LABEL_X = 12
+        private const val INFO_LABEL_Y = 142
         private const val LINE_HEIGHT = 10
-        private const val LABEL_COLOR = 0x404040
+        private const val LABEL_COLOR = 0xFF404040.toInt()
         private const val SLOT_BACKING_COLOR = 0xFF8B8B8B.toInt()
 
-        private val BACKGROUND_TEXTURE: Identifier = Identifier.withDefaultNamespace("textures/gui/container/generic_54.png")
+        private const val TITLE_LABEL_Y = 8
+        private const val INVENTORY_LABEL_Y = 170
     }
 }
