@@ -12,6 +12,10 @@ object ClientUnlockState {
     var counts: IntArray = IntArray(16)
         private set
 
+    @Volatile
+    var required: IntArray = IntArray(16)
+        private set
+
     private val listeners = mutableListOf<(Int) -> Unit>()
 
     fun addListener(listener: (Int) -> Unit) {
@@ -20,9 +24,10 @@ object ClientUnlockState {
 
     fun isUnlocked(color: DyeColor): Boolean = unlockedMask and (1 shl color.ordinal) != 0
 
-    fun update(mask: Int, counts: List<Int>) {
+    fun update(mask: Int, counts: List<Int>, required: List<Int>) {
         unlockedMask = mask
         this.counts = counts.toIntArray()
+        this.required = required.toIntArray()
     }
 
     fun notify(mask: Int) {

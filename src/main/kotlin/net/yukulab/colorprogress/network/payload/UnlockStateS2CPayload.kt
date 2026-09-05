@@ -17,8 +17,10 @@ import net.yukulab.colorprogress.id
  *   [net.yukulab.colorprogress.state.ColorProgressState.unlockedMask].
  * - [counts] has exactly 16 entries; `counts[i]` is the number of distinct offered item
  *   types for the color at ordinal i.
+ * - [requiredCounts] has exactly 16 entries; `requiredCounts[i]` is the server-configured
+ *   number of distinct item types required to unlock the color at ordinal i.
  */
-data class UnlockStateS2CPayload(val unlockedMask: Int, val counts: List<Int>) : CustomPacketPayload {
+data class UnlockStateS2CPayload(val unlockedMask: Int, val counts: List<Int>, val requiredCounts: List<Int>) : CustomPacketPayload {
     override fun type(): CustomPacketPayload.Type<out CustomPacketPayload> = TYPE
 
     companion object {
@@ -33,9 +35,12 @@ data class UnlockStateS2CPayload(val unlockedMask: Int, val counts: List<Int>) :
                 UnlockStateS2CPayload::unlockedMask,
                 COUNTS,
                 UnlockStateS2CPayload::counts,
-                { unlockedMask, counts ->
+                COUNTS,
+                UnlockStateS2CPayload::requiredCounts,
+                { unlockedMask, counts, requiredCounts ->
                     require(counts.size == 16) { "Unlock state payload must contain exactly 16 counts" }
-                    UnlockStateS2CPayload(unlockedMask, counts)
+                    require(requiredCounts.size == 16) { "Unlock state payload must contain exactly 16 required counts" }
+                    UnlockStateS2CPayload(unlockedMask, counts, requiredCounts)
                 },
             )
     }

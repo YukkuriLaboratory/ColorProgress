@@ -1,20 +1,24 @@
 package net.yukulab.colorprogress.network
 
+import me.shedaniel.autoconfig.AutoConfig
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
+import net.minecraft.world.item.DyeColor
+import net.yukulab.colorprogress.ModConfig
 import net.yukulab.colorprogress.network.payload.UnlockStateS2CPayload
 import net.yukulab.colorprogress.state.ColorProgressState
 
 object UnlockSync {
     fun send(player: ServerPlayer, mask: Int, counts: List<Int>) {
-        ServerPlayNetworking.send(player, UnlockStateS2CPayload(mask, counts))
+        ServerPlayNetworking.send(player, UnlockStateS2CPayload(mask, counts, requiredCounts()))
     }
 
     fun broadcast(server: MinecraftServer, mask: Int, counts: List<Int>) {
+        val payload = UnlockStateS2CPayload(mask, counts, requiredCounts())
         for (player in server.playerList.players) {
-            send(player, mask, counts)
+            ServerPlayNetworking.send(player, payload)
         }
     }
 
@@ -24,4 +28,11 @@ object UnlockSync {
             send(handler.player, state.unlockedMask(), state.counts())
         }
     }
+
+    private fun requiredCounts(): List<Int> {
+        val config = AutoConfig.getConfigHolder(ModConfig::class.java).config
+        return DyeColor.entries.map { config.requiredTypesPerColor[it.getName()] ?: DEFAULT_REQUIRED }
+    }
+
+    private const val DEFAULT_REQUIRED = 16
 }

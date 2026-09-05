@@ -2,11 +2,17 @@
   "block.colorprogress.altar": "Altar",
   "container.colorprogress.altar": "Altar",
   "screen.colorprogress.altar.offer": "Offer",
+  "screen.colorprogress.altar.unlocked": "UNLOCKED",
   "screen.colorprogress.altar.already_unlocked": "That color is already unlocked.",
   "screen.colorprogress.altar.already_offered": "That item type has already been offered.",
   "message.colorprogress.color_unlocked": "%s has been unlocked!",
   "message.colorprogress.already_unlocked": "%s is already unlocked.",
   "message.colorprogress.already_offered": "This item type has already been offered for %s.",
   "message.colorprogress.accepted_progress": "%s offering accepted: %s/%s",
-  "message.colorprogress.locked_item": "%s is still locked."
+  "message.colorprogress.locked_item": "%s is still locked.",
+  "commands.colorprogress.altar.place.success": "Altar placed at %s, %s, %s",
+  "commands.colorprogress.altar.place.blocked": "Cannot place an altar at %s, %s, %s: the position is not replaceable.",
+  "commands.colorprogress.altar.remove.success": "Altar removed from %s, %s, %s",
+  "commands.colorprogress.altar.remove.not_altar": "There is no altar at %s, %s, %s.",
+  "commands.colorprogress.altar.remove.need_pos": "A position is required when the command is not executed by a player."
 }

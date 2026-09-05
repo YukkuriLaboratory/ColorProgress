@@ -36,20 +36,44 @@ class UnlockStatePayloadTest {
 
     @Test
     fun `roundtrip preserves a normal payload`() {
-        val payload = UnlockStateS2CPayload(unlockedMask = 0b0000_0010_0100_1001, counts = List(16) { 3 })
+        val payload = UnlockStateS2CPayload(
+            unlockedMask = 0b0000_0010_0100_1001,
+            counts = List(16) { 3 },
+            requiredCounts = List(16) { 16 },
+        )
         assertEquals(payload, roundtrip(payload))
     }
 
     @Test
     fun `roundtrip preserves empty state`() {
-        val payload = UnlockStateS2CPayload(unlockedMask = 0, counts = List(16) { 0 })
+        val payload = UnlockStateS2CPayload(
+            unlockedMask = 0,
+            counts = List(16) { 0 },
+            requiredCounts = List(16) { 16 },
+        )
         assertEquals(payload, roundtrip(payload))
     }
 
     @Test
     fun `decode rejects counts without exactly sixteen entries`() {
         val buf = buffer()
-        UnlockStateS2CPayload.CODEC.encode(buf, UnlockStateS2CPayload(unlockedMask = 0, counts = List(15) { 0 }))
+        UnlockStateS2CPayload.CODEC.encode(
+            buf,
+            UnlockStateS2CPayload(unlockedMask = 0, counts = List(15) { 0 }, requiredCounts = List(16) { 16 }),
+        )
+
+        assertThrows(IllegalArgumentException::class.java) {
+            UnlockStateS2CPayload.CODEC.decode(buf)
+        }
+    }
+
+    @Test
+    fun `decode rejects required counts without exactly sixteen entries`() {
+        val buf = buffer()
+        UnlockStateS2CPayload.CODEC.encode(
+            buf,
+            UnlockStateS2CPayload(unlockedMask = 0, counts = List(16) { 0 }, requiredCounts = List(15) { 16 }),
+        )
 
         assertThrows(IllegalArgumentException::class.java) {
             UnlockStateS2CPayload.CODEC.decode(buf)
@@ -58,22 +82,35 @@ class UnlockStatePayloadTest {
 
     @Test
     fun `roundtrip preserves full 0xFFFF mask`() {
-        val payload = UnlockStateS2CPayload(unlockedMask = 0xFFFF, counts = List(16) { 9 })
+        val payload = UnlockStateS2CPayload(
+            unlockedMask = 0xFFFF,
+            counts = List(16) { 9 },
+            requiredCounts = List(16) { 16 },
+        )
         assertEquals(payload, roundtrip(payload))
     }
 
     @Test
     fun `roundtrip preserves counts 0 to 15`() {
-        val payload = UnlockStateS2CPayload(unlockedMask = 1, counts = (0..15).toList())
+        val payload = UnlockStateS2CPayload(
+            unlockedMask = 1,
+            counts = (0..15).toList(),
+            requiredCounts = List(16) { 16 },
+        )
         val decoded = roundtrip(payload)
         assertEquals((0..15).toList(), decoded.counts)
         assertEquals(16, decoded.counts.size)
+        assertEquals(List(16) { 16 }, decoded.requiredCounts)
     }
 
     @Test
     fun `roundtrip preserves mixed counts with empty and multi-byte varint values`() {
         val mixed = listOf(0, 42, 0, 7, 999, 128, 0, 3, 16, 0, 5, 12345, 2, 0, 64, 1)
-        val payload = UnlockStateS2CPayload(unlockedMask = 0b1010_0101_0101_1010, counts = mixed)
+        val payload = UnlockStateS2CPayload(
+            unlockedMask = 0b1010_0101_0101_1010,
+            counts = mixed,
+            requiredCounts = List(16) { it + 1 },
+        )
         assertEquals(payload, roundtrip(payload))
     }
 }

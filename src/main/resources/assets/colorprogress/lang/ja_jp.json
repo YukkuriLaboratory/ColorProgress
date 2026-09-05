@@ -1,12 +1,18 @@
 {
   "block.colorprogress.altar": "祭壇",
   "container.colorprogress.altar": "祭壇",
-  "screen.colorprogress.altar.offer": "捧げる",
+  "screen.colorprogress.altar.offer": "色を捧げる",
+  "screen.colorprogress.altar.unlocked": "解放済み",
   "screen.colorprogress.altar.already_unlocked": "その色はすでに解放されています。",
   "screen.colorprogress.altar.already_offered": "その種類はすでに捧げられています。",
   "message.colorprogress.color_unlocked": "%sを解放しました！",
   "message.colorprogress.already_unlocked": "%sはすでに解放されています。",
   "message.colorprogress.already_offered": "この種類は%sへの供物としてすでに捧げられています。",
   "message.colorprogress.accepted_progress": "%sへの供物を受け取りました: %s/%s",
-  "message.colorprogress.locked_item": "%sはまだ解放されていません。"
+  "message.colorprogress.locked_item": "%sはまだ解放されていません。",
+  "commands.colorprogress.altar.place.success": "祭壇を%s, %s, %sに設置しました",
+  "commands.colorprogress.altar.place.blocked": "%s, %s, %sには祭壇を設置できません: 対象の位置が置き換え可能ではありません。",
+  "commands.colorprogress.altar.remove.success": "%s, %s, %sの祭壇を撤去しました",
+  "commands.colorprogress.altar.remove.not_altar": "%s, %s, %sに祭壇はありません。",
+  "commands.colorprogress.altar.remove.need_pos": "プレイヤー以外が実行する場合は位置の指定が必要です。"
 }

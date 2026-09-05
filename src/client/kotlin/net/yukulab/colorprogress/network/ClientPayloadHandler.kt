@@ -10,9 +10,14 @@ object ClientPayloadHandler {
 
     fun registerAll() {
         ClientPlayNetworking.registerGlobalReceiver(UnlockStateS2CPayload.TYPE) { payload, _ ->
-            ClientUnlockState.update(payload.unlockedMask, payload.counts)
+            ClientUnlockState.update(payload.unlockedMask, payload.counts, payload.requiredCounts)
             ClientUnlockState.notify(payload.unlockedMask)
-            logger.debug("Received unlock state: mask={}, counts={}", payload.unlockedMask, payload.counts)
+            logger.debug(
+                "Received unlock state: mask={}, counts={}, required={}",
+                payload.unlockedMask,
+                payload.counts,
+                payload.requiredCounts,
+            )
         }
     }
 }
