@@ -115,7 +115,7 @@ The pass is full-screen and therefore O(window pixels). The prototype performs o
 
 ### Do mobs become grayscale?
 
-**Yes for the baseline visual goal, with the same headless caveat: expected but UNVERIFIED.** Iris documents `final` as the end-of-pipeline backbuffer pass. Mob pixels already composed into `colortex0` are treated exactly like terrain pixels, so locked hues are desaturated. This satisfies “mobs have no color” globally. It does not satisfy semantic or body-part restoration.
+**Yes, verified in the headless Iris client game test.** The test places a stationary red sheep in front of a white concrete panel. With all colors locked the sheep is dark gray; after unlocking red, the same silhouette becomes red. A sheep-only central image region found 2,951 grayscale-to-red samples in the first full-program-set run. Iris documents `final` as the end-of-pipeline backbuffer pass, so entity pixels composed into `colortex0` are treated like terrain pixels. This satisfies “mobs have no color” globally. It does not satisfy semantic or body-part restoration.
 
 ## 4. Mob per-part restoration feasibility
 
@@ -167,8 +167,9 @@ Files:
 
 - `shaders/final.vsh`: documented compatibility-profile fullscreen vertex stage;
 - `shaders/final.fsh`: HSV hue-selective desaturation;
+- 24 explicit gbuffers programs using three shared minimal stages (untextured, textured, and textured plus lightmap): `basic`, `textured`, `textured_lit`, `skybasic`, `skytextured`, `clouds`, `terrain`, `terrain_solid`, `terrain_cutout`, `damagedblock`, `block`, `block_translucent`, `beaconbeam`, `entities`, `entities_translucent`, `armor_glint`, `spidereyes`, `hand`, `hand_water`, `weather`, `water`, `particles`, `particles_translucent`, and `lightning`;
 - `shaders/lib/colorprogress_unlocked.glsl`: generated mask include, initially zero;
-- `shaders/shaders.properties`: minimal valid shader-pack metadata/config file;
+- `shaders/shaders.properties`: selects Iris's mixed opaque/translucent particle ordering;
 - `LICENSE`: CC0 declaration for prototype code;
 - parent `README.md`: install and real-machine smoke-test instructions.
 
@@ -179,7 +180,7 @@ Validation performed in this environment:
 - `nix develop -c ./gradlew ktlintFormat build` ran formatting and all ktlint checks, then failed in pre-existing/out-of-scope `src/main/kotlin/net/yukulab/colorprogress/command/AltarCommands.kt:24` because `hasPermission` is unresolved. The B1 hook did not produce a compiler diagnostic before that main-source failure, but a full green build cannot honestly be claimed.
 - Kotlin LSP diagnostics were unavailable because `kotlin-ls` is not installed.
 
-Terrain thresholds, FPS, UI ordering, and mob appearance remain **UNVERIFIED** until tested on a real GPU.
+The automated suite verifies terrain and one opaque entity under Iris on llvmpipe. FPS, GUI ordering, held items, clouds, weather, water/translucent geometry, particles, block entities, beacon beams, glints, emissive eyes, and lightning have explicit current Iris programs and compile in the complete pipeline, but their individual visual appearance is not separately asserted. Real-GPU performance and driver coverage remain **UNVERIFIED**.
 
 ## 6. Client game-test rendering investigation
 
@@ -241,7 +242,11 @@ The final blocker was neither llvmpipe nor GPU access: with shaders enabled, ter
 
 Root cause: **a composite-only pack is not sufficient on MC 26.2 Iris**. Without an explicit `gbuffers_terrain` program, Iris 1.11.2 + Sodium 0.9.1 draws no chunk geometry at all (sky renders through Iris's own path, which made the failure look like "only sky"). Adding a minimal vanilla-style `gbuffers_terrain.vsh/.fsh` (gtexture x glcolor x lightmap into `colortex0`) restored terrain, and the full hue-preserving grayscale-to-red assertions now pass, verified on llvmpipe with pixel evidence (1,764 red / ~1,200 green sanity samples; grayscale-to-red transitions in the unlocked capture).
 
-Note: the real-GPU run that prompted this investigation failed *before* the pack fix, with the identical terrain-less symptom, so the same fix applies. The prototype still ships only `final` + `gbuffers_terrain`; entities, the held item, particles, weather, and translucent blocks are out of scope and a production pack needs the full gbuffers program set.
+The prototype now ships the complete current Iris gbuffers set needed for normal gameplay rather than relying on fallback behavior that was ineffective for terrain on MC 26.2. The explicit programs cover basic untextured geometry; textured and lit geometry; sky, sun/moon, and clouds; solid, cutout, damaged, and translucent terrain/water; block entities; entities and translucent entities; hand and translucent hand content; particles and translucent particles; weather; beacon beams; armor/item glint; emissive eyes; and lightning/dragon death beams. Each pass preserves vanilla texture, vertex color, lightmap, and alpha as applicable; the final pass remains solely responsible for grayscale/hue restoration.
+
+`gbuffers_line` is deliberately not supplied. A runtime toggle test showed that Iris 1.11.2 patches this program for Minecraft's core-profile line vertex format: an explicit `#version 330 compatibility` line program fails pack compilation with Mesa's “the compatibility profile is not supported”, while omitting it lets the documented `gbuffers_basic` fallback render block outlines/fishing lines and the complete pack load successfully. `gbuffers_entities_glowing` is also omitted because current Iris documentation explicitly says it is an OptiFine program not recognized by Iris. The documented `separateEntityDraws` option is not enabled because current Iris documentation warns that it is broken in newer versions; explicit translucent entity/block programs remain present for supported paths.
+
+The client game test now proves opaque entity rendering with a red sheep isolated against white concrete. On the reference llvmpipe run, the no-shader room contained 698 red-dominant and 446 green-dominant sampled pixels, the whole-scene shader assertion found 698 grayscale-to-red samples, and the sheep-only region found 2,951 grayscale-to-red samples. The retained screenshots are `build/world-render-sanity.png`, `build/shader-all-locked.png`, and `build/shader-red-unlocked.png`.
 
 Recommended verification:
 
