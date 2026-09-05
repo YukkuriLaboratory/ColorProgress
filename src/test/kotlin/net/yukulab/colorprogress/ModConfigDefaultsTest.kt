@@ -17,7 +17,6 @@ class ModConfigDefaultsTest {
             config.bossColors,
         )
         assertTrue(config.craftingExemptRecipes.isEmpty())
-        assertTrue(config.placeAltarAtSpawn)
 
         with(config.restrictions) {
             assertTrue(crafting)

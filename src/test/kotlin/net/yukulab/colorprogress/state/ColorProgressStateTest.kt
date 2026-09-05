@@ -7,7 +7,6 @@ import net.minecraft.resources.Identifier
 import net.minecraft.server.Bootstrap
 import net.minecraft.world.item.DyeColor
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
@@ -29,24 +28,14 @@ class ColorProgressStateTest {
         state.addOffered(DyeColor.RED, Identifier.parse("minecraft:red_wool"))
         state.addOffered(DyeColor.RED, Identifier.parse("minecraft:red_concrete"))
         state.addOffered(DyeColor.RED, Identifier.parse("minecraft:red_terracotta"))
-        state.markAltarPlaced()
 
         val encoded = ColorProgressState.CODEC.encodeStart(NbtOps.INSTANCE, state).getOrThrow() as CompoundTag
         val decoded = ColorProgressState.CODEC.parse(NbtOps.INSTANCE, encoded).getOrThrow()
 
         assertEquals(state.unlocked, decoded.unlocked)
         assertEquals(state.offered, decoded.offered)
-        assertEquals(state.isAltarPlaced, decoded.isAltarPlaced)
         assertEquals(1 shl DyeColor.BLUE.ordinal, decoded.unlockedMask())
         assertEquals(3, decoded.counts()[DyeColor.RED.ordinal])
-    }
-
-    @Test
-    fun `altar placed flag defaults to false and flips once`() {
-        val state = ColorProgressState()
-        assertFalse(state.isAltarPlaced)
-        state.markAltarPlaced()
-        assertEquals(true, state.isAltarPlaced)
     }
 
     @Test
