@@ -78,7 +78,7 @@ val prepareGrayscaleShaderClientGameTest by tasks.registering(Copy::class) {
             """
             shaderPack=ColorProgress-B1
             enableShaders=true
-            enableDebugOptions=true
+            enableDebugOptions=false
             disableUpdateMessage=true
             """.trimIndent() + "\n",
         )
