@@ -27,14 +27,6 @@ loom {
             sourceSet(sourceSets["client"])
         }
     }
-
-    runs {
-        configureEach {
-            if (name == "clientGameTest") {
-                System.getProperty("colorprogress.shaderTest")?.let { vmArg("-Dcolorprogress.shaderTest=$it") }
-            }
-        }
-    }
 }
 
 fabricApi {

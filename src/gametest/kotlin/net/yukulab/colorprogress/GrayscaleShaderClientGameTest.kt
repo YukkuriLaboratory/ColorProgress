@@ -74,14 +74,6 @@ class GrayscaleShaderClientGameTest : FabricClientGameTest {
             val sanityEvidence = assertWorldGeometryVisible(sanityImage)
             println("ColorProgress world-render sanity evidence: $sanityEvidence")
 
-            if (System.getProperty(SHADER_TEST_PROPERTY) != SHADER_TEST_REQUIRED_VALUE) {
-                println(
-                    "SKIPPED GrayscaleShaderClientGameTest shader assertions: real GPU verification is required; " +
-                        "rerun with -D$SHADER_TEST_PROPERTY=$SHADER_TEST_REQUIRED_VALUE",
-                )
-                return@use
-            }
-
             setIrisShadersEnabled(context, true)
             applyMask(context, 0)
             singleplayer.connection.waitForChunksRender(false)
@@ -215,8 +207,6 @@ class GrayscaleShaderClientGameTest : FabricClientGameTest {
     }
 
     private companion object {
-        const val SHADER_TEST_PROPERTY = "colorprogress.shaderTest"
-        const val SHADER_TEST_REQUIRED_VALUE = "requireIrisRender"
         const val SHADER_RELOAD_TICKS = 80
         const val MIN_SCREENSHOT_BYTES = 10_000L
         const val GRAYSCALE_TOLERANCE = 12
