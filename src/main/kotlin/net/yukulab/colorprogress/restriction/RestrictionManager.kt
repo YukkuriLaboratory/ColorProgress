@@ -10,6 +10,7 @@ import net.minecraft.world.level.Level
 import net.minecraft.world.level.block.state.BlockState
 import net.yukulab.colorprogress.ModConfig
 import net.yukulab.colorprogress.color.ColorLookup
+import net.yukulab.colorprogress.registry.ModBlocks
 import net.yukulab.colorprogress.state.ColorProgressState
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -36,7 +37,10 @@ object RestrictionManager {
     )
 
     fun isBlockInteractable(level: Level, state: BlockState): Boolean =
-        !RestrictionCategory.BLOCK_INTERACTION.isEnabled(config()) || isUnlocked(level, colorOf(state))
+        // The altar unlocks colors, so gating it behind an unlocked color would deadlock the game.
+        state.`is`(ModBlocks.ALTAR) ||
+            !RestrictionCategory.BLOCK_INTERACTION.isEnabled(config()) ||
+            isUnlocked(level, colorOf(state))
 
     fun denyFeedback(player: Player, color: DyeColor) {
         val gameTime = player.level().gameTime

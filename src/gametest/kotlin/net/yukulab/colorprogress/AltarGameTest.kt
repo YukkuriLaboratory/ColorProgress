@@ -3,14 +3,19 @@ package net.yukulab.colorprogress
 import me.shedaniel.autoconfig.AutoConfig
 import net.fabricmc.fabric.api.gametest.v1.GameTest
 import net.minecraft.core.BlockPos
+import net.minecraft.core.Direction
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.server.level.ServerPlayer
+import net.minecraft.world.InteractionHand
 import net.minecraft.world.item.DyeColor
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
+import net.minecraft.world.phys.BlockHitResult
+import net.minecraft.world.phys.Vec3
 import net.yukulab.colorprogress.altar.AltarBlockEntity
 import net.yukulab.colorprogress.altar.AltarMenu
+import net.yukulab.colorprogress.color.ColorLookup
 import net.yukulab.colorprogress.registry.ModBlocks
 import net.yukulab.colorprogress.state.ColorProgressState
 
@@ -60,6 +65,41 @@ class AltarGameTest {
 
         check(altar.container.getItem(0).count == 2)
         check(state.offered[DyeColor.WHITE].isNullOrEmpty())
+    }
+
+    @GameTest(maxTicks = 100)
+    fun altarMenuOpensWhileColorsAreLocked(helper: GameTestHelper) {
+        val level = helper.level
+        val position = BlockPos(1, 1, 1)
+        helper.setBlock(position, ModBlocks.ALTAR)
+        val altarState = helper.getBlockState(position)
+        val state = ColorProgressState.get(level.server)
+        state.removeUnlocked(ColorLookup.colorOf(altarState))
+        state.removeUnlocked(ColorLookup.colorOf(ItemStack(Items.COAL)))
+
+        @Suppress("DEPRECATION")
+        val player = helper.makeMockServerPlayerInLevel()
+        val hit =
+            BlockHitResult(
+                Vec3.atCenterOf(helper.absolutePos(position)),
+                Direction.UP,
+                helper.absolutePos(position),
+                false,
+            )
+        val initialMenu = player.containerMenu
+
+        altarState.useWithoutItem(level, player, hit)
+        helper.assertTrue(player.containerMenu !== initialMenu, "altar must open even while its color is locked")
+        player.closeContainer()
+
+        val coal = ItemStack(Items.COAL)
+        player.setItemInHand(InteractionHand.MAIN_HAND, coal)
+        player.gameMode.useItemOn(player, level, coal, InteractionHand.MAIN_HAND, hit)
+        helper.assertTrue(
+            player.containerMenu !== initialMenu,
+            "altar must open even when holding a locked non-block item",
+        )
+        helper.succeed()
     }
 
     @GameTest(maxTicks = 100)

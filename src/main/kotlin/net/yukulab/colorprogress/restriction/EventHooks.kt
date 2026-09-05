@@ -11,6 +11,7 @@ import net.minecraft.world.InteractionResult
 import net.minecraft.world.item.BlockItem
 import net.minecraft.world.item.DyeColor
 import net.yukulab.colorprogress.ModConfig
+import net.yukulab.colorprogress.registry.ModBlocks
 
 object EventHooks {
     private var bossColors: Map<Identifier, DyeColor> = emptyMap()
@@ -30,9 +31,12 @@ object EventHooks {
             }
         }
 
-        UseBlockCallback.EVENT.register { player, level, hand, _ ->
+        UseBlockCallback.EVENT.register { player, level, hand, hitResult ->
             val stack = player.getItemInHand(hand)
-            if (stack.item is BlockItem || RestrictionManager.isUsable(level, stack, RestrictionCategory.BLOCK_INTERACTION)) {
+            val targetingAltar = level.getBlockState(hitResult.blockPos).`is`(ModBlocks.ALTAR)
+            if (targetingAltar || stack.item is BlockItem ||
+                RestrictionManager.isUsable(level, stack, RestrictionCategory.BLOCK_INTERACTION)
+            ) {
                 InteractionResult.PASS
             } else {
                 RestrictionManager.denyFeedback(player, RestrictionManager.colorOf(stack))
