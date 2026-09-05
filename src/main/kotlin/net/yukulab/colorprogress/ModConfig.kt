@@ -18,6 +18,13 @@ class ModConfig : ConfigData {
         mutableListOf("minecraft:wither=black", "minecraft:ender_dragon=purple")
     var craftingExemptRecipes: MutableList<String> = mutableListOf()
 
+    /**
+     * Deploy the bundled B1 prototype shader pack next to Iris on startup and select it
+     * when no shader pack has been chosen yet. A different pack the user selected is
+     * always left untouched.
+     */
+    var autoDeployShaderpack: Boolean = true
+
     fun bossColorEntries(): List<Pair<Identifier, DyeColor>> = bossColors.mapNotNull { entry ->
         val separator = entry.indexOf('=')
         if (separator <= 0 || separator == entry.lastIndex) {

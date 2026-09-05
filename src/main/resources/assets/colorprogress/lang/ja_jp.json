@@ -14,5 +14,7 @@
   "commands.colorprogress.altar.place.blocked": "%s, %s, %sには祭壇を設置できません: 対象の位置が置き換え可能ではありません。",
   "commands.colorprogress.altar.remove.success": "%s, %s, %sの祭壇を撤去しました",
   "commands.colorprogress.altar.remove.not_altar": "%s, %s, %sに祭壇はありません。",
-  "commands.colorprogress.altar.remove.need_pos": "プレイヤー以外が実行する場合は位置の指定が必要です。"
+  "commands.colorprogress.altar.remove.need_pos": "プレイヤー以外が実行する場合は位置の指定が必要です。",
+  "text.autoconfig.colorprogress.option.autoDeployShaderpack": "シェーダーパックの自動デプロイ",
+  "text.autoconfig.colorprogress.option.autoDeployShaderpack.@Tooltip": "Iris 環境で同梱の B1 シェーダーパックを自動デプロイし、未選択の場合のみ有効化します。"
 }

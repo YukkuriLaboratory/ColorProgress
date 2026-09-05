@@ -96,6 +96,12 @@ tasks.test {
 tasks.processResources {
     inputs.property("version", project.version)
 
+    // Bundle the B1 prototype shader pack into the jar so the client can deploy it
+    // next to Iris at runtime. Copies whatever the source directory currently holds.
+    from("docs/dev/b1/shaderpack/ColorProgress-B1") {
+        into("assets/colorprogress/shaderpack")
+    }
+
     filesMatching("fabric.mod.json") {
         expand(mapOf("version" to inputs.properties["version"]))
     }

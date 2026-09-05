@@ -14,5 +14,7 @@
   "commands.colorprogress.altar.place.blocked": "Cannot place an altar at %s, %s, %s: the position is not replaceable.",
   "commands.colorprogress.altar.remove.success": "Altar removed from %s, %s, %s",
   "commands.colorprogress.altar.remove.not_altar": "There is no altar at %s, %s, %s.",
-  "commands.colorprogress.altar.remove.need_pos": "A position is required when the command is not executed by a player."
+  "commands.colorprogress.altar.remove.need_pos": "A position is required when the command is not executed by a player.",
+  "text.autoconfig.colorprogress.option.autoDeployShaderpack": "Auto-deploy shader pack",
+  "text.autoconfig.colorprogress.option.autoDeployShaderpack.@Tooltip": "Deploy the bundled B1 shader pack next to Iris and select it when no shader pack has been chosen yet."
 }
