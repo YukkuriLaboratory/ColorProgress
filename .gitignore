@@ -45,3 +45,6 @@ hs_err_*.log
 replay_*.log
 *.hprof
 *.jfr
+
+# Sodium writes this to the JVM working directory during dev runtime boots
+/config/
