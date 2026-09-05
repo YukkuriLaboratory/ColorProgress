@@ -5,12 +5,10 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext
 import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions
 import net.fabricmc.loader.api.FabricLoader
 import net.minecraft.client.gui.screens.TitleScreen
-import net.minecraft.commands.arguments.EntityAnchorArgument
 import net.minecraft.core.BlockPos
 import net.minecraft.world.item.DyeColor
 import net.minecraft.world.level.GameType
 import net.minecraft.world.level.block.Blocks
-import net.minecraft.world.phys.Vec3
 import org.apache.commons.lang3.function.FailableConsumer
 import java.awt.image.BufferedImage
 import java.nio.file.Path
@@ -19,14 +17,6 @@ import kotlin.math.abs
 
 class GrayscaleShaderClientGameTest : FabricClientGameTest {
     override fun runTest(context: ClientGameTestContext) {
-        if (System.getProperty(SHADER_TEST_PROPERTY) != SHADER_TEST_REQUIRED_VALUE) {
-            println(
-                "SKIPPED GrayscaleShaderClientGameTest: real GPU verification is required; " +
-                    "rerun with -D$SHADER_TEST_PROPERTY=$SHADER_TEST_REQUIRED_VALUE",
-            )
-            return
-        }
-
         check(FabricLoader.getInstance().isModLoaded("iris")) { "Iris is not loaded in the client game test runtime" }
         check(FabricLoader.getInstance().isModLoaded("sodium")) { "Sodium is not loaded in the client game test runtime" }
 
@@ -64,33 +54,45 @@ class GrayscaleShaderClientGameTest : FabricClientGameTest {
                     buildColoredRoom { pos, block -> level.setBlockAndUpdate(pos, block.defaultBlockState()) }
                 },
             )
+            context.waitTick()
             singleplayer.connection.waitForClientboundPackets()
-            singleplayer.connection.waitForChunksRender()
 
             context.runOnClient(
                 FailableConsumer { client ->
                     client.options.fov().set(50)
                     client.options.bobView().set(false)
                     client.options.renderDistance().set(4)
-                    client.player?.apply {
-                        snapTo(0.5, 65.0, -3.5, 0.0F, 0.0F)
-                        lookAt(EntityAnchorArgument.Anchor.EYES, Vec3(0.5, 66.0, 1.5))
-                    }
                 },
             )
+            context.input.lookAt(BlockPos(0, 66, 1))
             singleplayer.connection.waitForChunksRender()
-            context.waitTicks(100)
 
+            setIrisShadersEnabled(context, false)
+            singleplayer.connection.waitForChunksRender(false)
+            val sanityScreenshot = takeScreenshot(context, "world-render-sanity")
+            val sanityImage = readScreenshot(sanityScreenshot)
+            val sanityEvidence = assertWorldGeometryVisible(sanityImage)
+            println("ColorProgress world-render sanity evidence: $sanityEvidence")
+
+            if (System.getProperty(SHADER_TEST_PROPERTY) != SHADER_TEST_REQUIRED_VALUE) {
+                println(
+                    "SKIPPED GrayscaleShaderClientGameTest shader assertions: real GPU verification is required; " +
+                        "rerun with -D$SHADER_TEST_PROPERTY=$SHADER_TEST_REQUIRED_VALUE",
+                )
+                return@use
+            }
+
+            setIrisShadersEnabled(context, true)
             applyMask(context, 0)
+            singleplayer.connection.waitForChunksRender(false)
             val lockedScreenshot = takeScreenshot(context, "shader-all-locked")
 
             applyMask(context, 1 shl DyeColor.RED.ordinal)
+            singleplayer.connection.waitForChunksRender(false)
             val redUnlockedScreenshot = takeScreenshot(context, "shader-red-unlocked")
 
-            val lockedImage = ImageIO.read(lockedScreenshot.toFile())
-                ?: throw AssertionError("Unable to decode screenshot: $lockedScreenshot")
-            val unlockedImage = ImageIO.read(redUnlockedScreenshot.toFile())
-                ?: throw AssertionError("Unable to decode screenshot: $redUnlockedScreenshot")
+            val lockedImage = readScreenshot(lockedScreenshot)
+            val unlockedImage = readScreenshot(redUnlockedScreenshot)
             val evidence = assertShaderEvidence(lockedImage, unlockedImage)
             println("ColorProgress shader screenshot evidence: $evidence")
         }
@@ -108,6 +110,19 @@ class GrayscaleShaderClientGameTest : FabricClientGameTest {
         context.waitTicks(SHADER_RELOAD_TICKS)
     }
 
+    private fun setIrisShadersEnabled(context: ClientGameTestContext, enabled: Boolean) {
+        context.runOnClient(
+            FailableConsumer {
+                val apiClass = Class.forName("net.irisshaders.iris.api.v0.IrisApi")
+                val api = apiClass.getMethod("getInstance").invoke(null)
+                val config = apiClass.getMethod("getConfig").invoke(api)
+                val configClass = Class.forName("net.irisshaders.iris.api.v0.IrisApiConfig")
+                configClass.getMethod("setShadersEnabledAndApply", java.lang.Boolean.TYPE).invoke(config, enabled)
+            },
+        )
+        context.waitTicks(SHADER_RELOAD_TICKS)
+    }
+
     private fun takeScreenshot(context: ClientGameTestContext, name: String): Path {
         val screenshot = context.takeScreenshot(
             TestScreenshotOptions.of(name)
@@ -120,6 +135,31 @@ class GrayscaleShaderClientGameTest : FabricClientGameTest {
             "Screenshot is too small (${file.length()} bytes), likely blank: $screenshot"
         }
         return screenshot
+    }
+
+    private fun readScreenshot(path: Path): BufferedImage = ImageIO.read(path.toFile())
+        ?: throw AssertionError("Unable to decode screenshot: $path")
+
+    private fun assertWorldGeometryVisible(image: BufferedImage): String {
+        val redPixels = mutableListOf<PixelSample>()
+        val greenPixels = mutableListOf<PixelSample>()
+        for (y in image.height / 5 until image.height * 4 / 5 step SAMPLE_STEP) {
+            for (x in image.width / 10 until image.width * 9 / 10 step SAMPLE_STEP) {
+                val pixel = Rgb.fromArgb(image.getRGB(x, y))
+                if (pixel.red - maxOf(pixel.green, pixel.blue) >= WORLD_COLOR_DOMINANCE) {
+                    redPixels += PixelSample(x, y, pixel)
+                }
+                if (pixel.green - maxOf(pixel.red, pixel.blue) >= WORLD_COLOR_DOMINANCE) {
+                    greenPixels += PixelSample(x, y, pixel)
+                }
+            }
+        }
+        check(redPixels.size >= REQUIRED_WORLD_PIXELS && greenPixels.size >= REQUIRED_WORLD_PIXELS) {
+            "World-render sanity did not find both wool colors: red=${redPixels.size}, green=${greenPixels.size}, " +
+                "redExamples=${redPixels.take(6)}, greenExamples=${greenPixels.take(6)}"
+        }
+        return "red pixels=${redPixels.size}, green pixels=${greenPixels.size}, " +
+            "redExamples=${redPixels.take(6)}, greenExamples=${greenPixels.take(6)}"
     }
 
     private fun assertShaderEvidence(locked: BufferedImage, unlocked: BufferedImage): String {
@@ -164,6 +204,8 @@ class GrayscaleShaderClientGameTest : FabricClientGameTest {
 
     private data class PixelEvidence(val x: Int, val y: Int, val before: Rgb, val after: Rgb)
 
+    private data class PixelSample(val x: Int, val y: Int, val color: Rgb)
+
     private data class Rgb(val red: Int, val green: Int, val blue: Int) {
         val channelSpread: Int = maxOf(abs(red - green), abs(red - blue), abs(green - blue))
 
@@ -180,7 +222,9 @@ class GrayscaleShaderClientGameTest : FabricClientGameTest {
         const val GRAYSCALE_TOLERANCE = 12
         const val RED_DOMINANCE = 25
         const val RED_GAIN = 20
+        const val WORLD_COLOR_DOMINANCE = 10
         const val SAMPLE_STEP = 8
+        const val REQUIRED_WORLD_PIXELS = 24
         const val REQUIRED_EVIDENCE_PIXELS = 12
     }
 }
