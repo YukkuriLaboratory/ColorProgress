@@ -2,7 +2,7 @@
 
 Research date: 2026-09-05. Target: Fabric, Minecraft 26.2.
 
-> **Terrain pixel correctness still requires a real GPU.** The shader pipeline and sky desaturation were observed under Xvfb with Mesa llvmpipe, but Sodium rendered no chunk geometry in client game-test worlds. Section 6 records the evidence and the gated verification procedure.
+> **World geometry now has automated software-renderer coverage.** The earlier conclusion that Sodium could not render chunks on llvmpipe was superseded on 2026-09-06: the client game-test harness was not synchronizing a server-authoritative player move and batched block updates correctly. Section 6 keeps the original negative result as history, records the fix, and separates the always-on vanilla render sanity check from real-GPU shader-effect verification.
 
 ## Executive verdict
 
@@ -181,9 +181,11 @@ Validation performed in this environment:
 
 Terrain thresholds, FPS, UI ordering, and mob appearance remain **UNVERIFIED** until tested on a real GPU.
 
-## 6. 2026-09-05 client game-test blocker: llvmpipe renders no chunks
+## 6. Client game-test rendering investigation
 
-### Honest negative result
+### 2026-09-05 negative result (superseded 2026-09-06)
+
+> **Superseded:** the observations below were real, but the diagnosis that llvmpipe/Sodium was the root cause was wrong. A visible, windowed run on a real GPU reproduced the same missing geometry, and correcting the test harness made the same world render under Xvfb/llvmpipe.
 
 The automated Iris test could not produce trustworthy terrain pixels in this headless environment. Minecraft 26.2, Iris 1.11.2, and the compatible Sodium 0.9.1 runtime boot successfully on Xvfb using Mesa llvmpipe. Iris loads `ColorProgress-B1`, compiles and activates its pipeline, and `GrayscaleHook` updates `shaders/include/colorprogress_state.glsl` from mask `0` to `16384`. Reflective Iris reloads also complete. The final shader demonstrably affects rendered content: the sky changed from approximately `(112, 140, 212)` to `(115, 115, 115)` while locked, and a hand-written `UNLOCKED_MASK=65535` restored the colored sky.
 
@@ -199,24 +201,53 @@ However, **no block/chunk geometry renders at all** in the client game-test worl
 - Current Sodium 0.9.x for Minecraft 26.2 no longer exposes the old selectable “multidraw versus oneshot” chunk-renderer setting. Terrain rendering was moved onto Mojang Blaze3D in Sodium 0.9.0, and the compatible 0.9.1 jar has one OpenGL `GLDrawContext` path rather than a configurable oneshot fallback.
 - The only published Sodium 0.9.2 build for Minecraft 26.2 at the time of testing is `0.9.2-beta.1`. It declares a hard incompatibility with Iris 1.11.2 and Fabric Loader rejects the pair before Minecraft starts. Iris 1.11.2 explicitly targets Sodium 0.9.1, so upgrading only Sodium is not a valid workaround.
 
-The most likely root cause is therefore a Sodium 0.9.1/Blaze3D terrain-rendering incompatibility with llvmpipe or this Xvfb software-GL context, not shader compilation, world synchronization, camera placement, or test timing. There is no supported backend switch left to force a simpler terrain path, and this environment cannot access a hardware render node. A positive pixel assertion here would be fabricated evidence.
+At the time, the evidence was interpreted as a Sodium 0.9.1/Blaze3D terrain-rendering incompatibility with llvmpipe or the Xvfb software-GL context. That interpretation is retained here only as investigation history. It was falsified by cross-GPU reproduction and by the corrected harness result below.
 
-### Environment-gated test and real-GPU verification
+### 2026-09-06 root cause and fix
 
-`GrayscaleShaderClientGameTest` remains a real end-to-end pixel test, but it runs its world and screenshot assertions only when explicitly requested:
+Fabric Client GameTest's `TestServerConnection` API documents two synchronization requirements that the test did not follow reliably:
+
+- server-side block changes are batched until a tick, so the test must call `context.waitTick()` before `waitForClientboundPackets()`;
+- `waitForChunksRender()` waits for downloaded chunks around the client chunk-cache view center and for `LevelRenderer.hasRenderedAllSections()`, making it the intended screenshot barrier.
+
+The test also mixed server-authoritative teleportation with a direct client `LocalPlayer.snapTo(...)`. That client-side position overwrite is not an input API and can diverge from the position that drives server chunk delivery. The corrected flow is:
+
+1. teleport the connected `ServerPlayer` to `(0.5, 65.0, -3.5)` on the integrated-server thread;
+2. place the room and wool blocks server-side;
+3. wait one game tick so block-change packets are emitted;
+4. wait for the clientbound packet barrier;
+5. use `context.input.lookAt(...)` to rotate the actual player view instead of moving the main camera or snapping the client player;
+6. call `waitForChunksRender()` before screenshots, and repeat the render-only barrier after Iris pipeline reloads.
+
+Fresh Xvfb/llvmpipe evidence after this change:
+
+- `build/world-render-sanity.png` visibly contains red and green wool walls plus the white concrete floor;
+- the PNG is 121,558 bytes at 854x480;
+- the always-on assertion found 1,764 red-dominant and 1,206 green-dominant sampled pixels in the central world region;
+- `runClientGameTest` exited zero with Iris explicitly disabled for this capture.
+
+This establishes that vanilla/Sodium chunk geometry does render on llvmpipe in the client game-test environment. The prior blank screenshots came from test harness usage, not a graphics-stack incompatibility.
+
+### Always-on sanity test and real-GPU shader verification
+
+`GrayscaleShaderClientGameTest` now has two layers:
+
+1. **Always on:** create the world, disable Iris shaders through the public API, capture `build/world-render-sanity.png`, and require substantial red-dominant and green-dominant pixel populations. This prevents a sky-only screenshot from passing and runs under llvmpipe.
+2. **Real-GPU gate:** re-enable Iris, capture the locked and red-unlocked images, and require genuine grayscale-to-red pixel transitions. These assertions run only when explicitly requested:
 
 ```bash
 ./gradlew runClientGameTest -Dcolorprogress.shaderTest=requireIrisRender
 ```
 
-Without that property it prints a clear `SKIPPED GrayscaleShaderClientGameTest` reason and returns before creating the shader test world. This keeps ordinary client game tests usable in software-rendered CI without treating the llvmpipe background as a shader success. When enabled, the test still requires Iris and Sodium, creates red/green wool geometry, captures `build/shader-all-locked.png` and `build/shader-red-unlocked.png`, and asserts that enough pixels transition from near-grayscale to red-dominant values. It does not contain a fallback or weakened assertion.
+Without the property, only the shader-effect assertions are skipped; the world, synchronization barriers, screenshot, and vanilla block-geometry pixel assertion still execute. When enabled, the test additionally captures `build/shader-all-locked.png` and `build/shader-red-unlocked.png` and asserts that enough pixels transition from near-grayscale to red-dominant values. It does not use a fallback or weakened shader assertion.
 
 Recommended verification on a real GPU:
 
 1. Confirm the JVM log identifies a hardware renderer rather than llvmpipe (`Using graphics device` and `OpenGL Renderer`).
 2. Run the command above with Iris 1.11.2 and Sodium 0.9.1, the pair selected by this project's test runtime.
 3. Require `runClientGameTest` to exit zero and inspect both PNGs in `build/`; the red wool must be desaturated in the locked image and visibly red in the unlocked image.
-4. If the run still shows no chunks, retain the failing screenshots and full log and report it upstream as a Sodium 0.9.1 Minecraft-26.2 client-game-test terrain issue, including GPU, driver, OpenGL version, and whether a normal non-test singleplayer world renders.
+4. Confirm `build/world-render-sanity.png` contains the red and green wool room before interpreting shader failures. If it is sky-only, retain the PNG and full log as a test synchronization regression rather than presuming a renderer incompatibility.
+5. Inspect the two shader PNGs: red wool must be desaturated in the locked image and visibly red in the unlocked image, while green remains locked.
 
 ## Sources
 
@@ -231,3 +262,4 @@ Recommended verification on a real GPU:
 - 26.2 compatibility issue example: <https://github.com/IrisShaders/Iris/issues/3176>
 - Original ColorProgress idea issue: <https://github.com/YukkuriLaboratory/idea/issues/1>
 - Minecraft 26.2 loom sources inspected locally: `Minecraft#reloadResourcePacks`, `LivingEntityRenderer#submit`, `EntityRenderer#extractRenderState`, and `DyeColor`.
+- Fabric Client GameTest API 6.0.1 source: `TestServerConnection` and `TestServerConnectionImpl` (`waitForClientboundPackets`, `waitForChunksRender`), plus `TestInput#lookAt`.
