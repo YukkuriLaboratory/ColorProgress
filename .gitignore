@@ -30,9 +30,14 @@ bin/
 
 # fabric
 
+.fabric/
 run/
 logs/
 temp/
+
+# datagen
+
+src/main/generated/.cache/
 
 # java
 

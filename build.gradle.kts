@@ -1,5 +1,5 @@
 plugins {
-    alias(libs.plugins.fabric.loom.remap)
+    alias(libs.plugins.fabric.loom)
     id("maven-publish")
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.ktlint)
@@ -21,7 +21,7 @@ loom {
     splitEnvironmentSourceSets()
 
     mods {
-        register("yukulabtemplate") {
+        register("colorprogress") {
             sourceSet(sourceSets["main"])
             sourceSet(sourceSets["client"])
         }
@@ -34,25 +34,23 @@ fabricApi {
     }
     configureTests {
         createSourceSet = true
-        modId = "yukulabtemplate-test"
+        modId = "colorprogress-test"
         enableGameTests = true
-        enableClientGameTests = true
         eula = true
     }
 }
 
 dependencies {
     minecraft(libs.minecraft)
-    mappings(loom.officialMojangMappings())
-    modImplementation(libs.fabric.loader)
+    implementation(libs.fabric.loader)
 
     // Fabric API. This is technically optional, but you probably want it anyway.
-    modImplementation(libs.fabric.api)
-    modImplementation(libs.fabric.language.kotlin)
-    modApi(libs.cloth.config) {
+    implementation(libs.fabric.api)
+    implementation(libs.fabric.language.kotlin)
+    api(libs.cloth.config) {
         exclude(group = "net.fabricmc.fabric-api")
     }
-    modImplementation(libs.modmenu)
+    implementation(libs.modmenu)
 
     // Unit test
     testImplementation(libs.fabric.loader.junit)
@@ -71,12 +69,12 @@ tasks.processResources {
 }
 
 tasks.withType<JavaCompile>().configureEach {
-    options.release.set(21)
+    options.release.set(25)
 }
 
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
     compilerOptions {
-        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_25)
     }
 }
 
@@ -86,8 +84,8 @@ java {
     // If you remove this line, sources will not be generated.
     withSourcesJar()
 
-    sourceCompatibility = JavaVersion.VERSION_21
-    targetCompatibility = JavaVersion.VERSION_21
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
 }
 
 tasks.jar {

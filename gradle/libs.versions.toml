@@ -1,12 +1,12 @@
 [versions]
-minecraft = "1.21.11"
-fabric-loader = "0.18.4"
-fabric-api = "0.141.3+1.21.11"
-fabric-kotlin = "1.13.9+kotlin.2.3.10"
-cloth-config = "21.11.153"
-fabric-loom = "1.15-SNAPSHOT"
-kotlin = "2.3.10"
-modmenu = "17.0.0-beta.2"
+minecraft = "26.2"
+fabric-loader = "0.19.3"
+fabric-api = "0.159.0+26.2"
+fabric-kotlin = "1.13.13+kotlin.2.4.10"
+cloth-config = "26.2.155"
+fabric-loom = "1.17.20"
+kotlin = "2.4.10"
+modmenu = "20.0.1"
 ktlint = "1.8.0"
 ktlint-gradle = "14.0.1"
 
@@ -20,6 +20,6 @@ cloth-config = { module = "me.shedaniel.cloth:cloth-config-fabric", version.ref 
 modmenu = { module = "com.terraformersmc:modmenu", version.ref = "modmenu" }
 
 [plugins]
-fabric-loom-remap = { id = "net.fabricmc.fabric-loom-remap", version.ref = "fabric-loom" }
+fabric-loom = { id = "net.fabricmc.fabric-loom", version.ref = "fabric-loom" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlint-gradle" }

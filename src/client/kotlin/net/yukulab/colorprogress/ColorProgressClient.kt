@@ -1,0 +1,16 @@
+package net.yukulab.colorprogress
+
+import net.fabricmc.api.ClientModInitializer
+import net.minecraft.client.gui.screens.MenuScreens
+import net.yukulab.colorprogress.client.screen.AltarScreen
+import net.yukulab.colorprogress.network.ClientPayloadHandler
+import net.yukulab.colorprogress.registry.ModMenus
+
+object ColorProgressClient : ClientModInitializer {
+    override fun onInitializeClient() {
+        ClientPayloadHandler.registerAll()
+        ClientUnlockState.addListener(GrayscaleHook::onUnlockStateChanged)
+        ClientUnlockView.install()
+        MenuScreens.register(ModMenus.ALTAR, ::AltarScreen)
+    }
+}

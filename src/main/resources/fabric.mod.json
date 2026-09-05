@@ -1,59 +1,59 @@
 {
 	"schemaVersion": 1,
-	"id": "yukulabtemplate",
+	"id": "colorprogress",
 	"version": "${version}",
-	"name": "YukulabTemplate",
-	"description": "This is an example description! Tell everyone what your mod is about!",
+	"name": "ColorProgress",
+	"description": "色彩を失った世界で、祭壇にアイテムを捧げて16色を解放し、世界の色を取り戻すFabric Mod",
 	"authors": [
-		"Me!"
+		"YukkuriLaboratory"
 	],
 	"contact": {
-		"homepage": "https://fabricmc.net/",
-		"sources": "https://github.com/FabricMC/fabric-example-mod"
+		"homepage": "https://github.com/YukkuriLaboratory/ColorProgress",
+		"sources": "https://github.com/YukkuriLaboratory/ColorProgress"
 	},
 	"license": "CC0-1.0",
-	"icon": "assets/yukulabtemplate/icon.png",
+	"icon": "assets/colorprogress/icon.png",
 	"environment": "*",
 	"entrypoints": {
 		"main": [
 			{
-				"value": "net.yukulab.template.YukulabTemplate",
+				"value": "net.yukulab.colorprogress.ColorProgress",
 				"adapter": "kotlin"
 			}
 		],
 		"client": [
 			{
-				"value": "net.yukulab.template.YukulabTemplateClient",
+				"value": "net.yukulab.colorprogress.ColorProgressClient",
 				"adapter": "kotlin"
 			}
 		],
 		"fabric-datagen": [
 			{
-				"value": "net.yukulab.template.YukulabTemplateDataGenerator",
+				"value": "net.yukulab.colorprogress.ColorProgressDataGenerator",
 				"adapter": "kotlin"
 			}
 		],
 		"modmenu": [
 			{
-				"value": "net.yukulab.template.ModMenuIntegration",
+				"value": "net.yukulab.colorprogress.ModMenuIntegration",
 				"adapter": "kotlin"
 			}
 		]
 	},
 	"mixins": [
-		"yukulabtemplate.mixins.json",
+		"colorprogress.mixins.json",
 		{
-			"config": "yukulabtemplate.client.mixins.json",
+			"config": "colorprogress.client.mixins.json",
 			"environment": "client"
 		}
 	],
 	"depends": {
-		"fabricloader": ">=0.18.4",
-		"minecraft": "~1.21.11",
-		"java": ">=21",
-		"fabric-api": "*",
+		"fabricloader": ">=0.19.3",
+		"minecraft": "~26.2",
+		"java": ">=25",
+		"fabric-api": ">=0.159.0+26.2",
 		"fabric-language-kotlin": "*",
-		"cloth-config": ">=21.11.153"
+		"cloth-config": ">=26.2.155"
 	},
 	"suggests": {
 		"modmenu": "*"

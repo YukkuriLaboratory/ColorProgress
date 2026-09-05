@@ -1,0 +1,120 @@
+package net.yukulab.colorprogress.altar
+
+import me.shedaniel.autoconfig.AutoConfig
+import net.minecraft.core.registries.BuiltInRegistries
+import net.minecraft.network.chat.Component
+import net.minecraft.server.level.ServerPlayer
+import net.minecraft.world.Container
+import net.minecraft.world.SimpleContainer
+import net.minecraft.world.entity.player.Inventory
+import net.minecraft.world.entity.player.Player
+import net.minecraft.world.inventory.AbstractContainerMenu
+import net.minecraft.world.inventory.Slot
+import net.minecraft.world.item.ItemStack
+import net.yukulab.colorprogress.ModConfig
+import net.yukulab.colorprogress.color.ColorLookup
+import net.yukulab.colorprogress.network.UnlockSync
+import net.yukulab.colorprogress.registry.ModMenus
+import net.yukulab.colorprogress.state.ColorProgressState
+import net.yukulab.colorprogress.state.OfferResult
+import net.yukulab.colorprogress.state.UnlockManager
+
+class AltarMenu(containerId: Int, playerInventory: Inventory, private val blockEntity: AltarBlockEntity?) :
+    AbstractContainerMenu(ModMenus.ALTAR, containerId) {
+    private val input: Container = blockEntity?.container ?: SimpleContainer(1)
+
+    constructor(containerId: Int, playerInventory: Inventory) : this(containerId, playerInventory, null)
+
+    init {
+        checkContainerSize(input, 1)
+        input.startOpen(playerInventory.player)
+        addSlot(Slot(input, INPUT_SLOT, 80, 35))
+        for (row in 0 until 3) {
+            for (column in 0 until 9) {
+                addSlot(Slot(playerInventory, column + row * 9 + 9, 8 + column * 18, 84 + row * 18))
+            }
+        }
+        for (column in 0 until 9) {
+            addSlot(Slot(playerInventory, column, 8 + column * 18, 142))
+        }
+    }
+
+    override fun stillValid(player: Player): Boolean = input.stillValid(player)
+
+    override fun removed(player: Player) {
+        super.removed(player)
+        input.stopOpen(player)
+    }
+
+    override fun clickMenuButton(player: Player, buttonId: Int): Boolean {
+        if (buttonId != OFFER_BUTTON || player !is ServerPlayer) return false
+        val stack = input.getItem(INPUT_SLOT)
+        if (stack.isEmpty) return true
+
+        val color = ColorLookup.colorOf(stack)
+        val required = AutoConfig
+            .getConfigHolder(ModConfig::class.java)
+            .config.requiredTypesPerColor[color.getName()] ?: DEFAULT_REQUIRED
+        val server = player.level().server
+        val state = ColorProgressState.get(server)
+        val result = UnlockManager.offer(
+            state,
+            player,
+            BuiltInRegistries.ITEM.getKey(stack.item),
+            color,
+            required,
+        )
+        val colorName = Component.translatable("color.minecraft.${color.getName()}")
+
+        when (result) {
+            is OfferResult.Accepted -> {
+                consumeOffering()
+                UnlockSync.broadcast(server, state.unlockedMask(), state.counts())
+                player.sendOverlayMessage(
+                    Component.translatable("message.colorprogress.accepted_progress", colorName, result.count, result.required),
+                )
+            }
+
+            is OfferResult.Unlocked -> {
+                consumeOffering()
+                UnlockSync.broadcast(server, state.unlockedMask(), state.counts())
+                player.sendOverlayMessage(Component.translatable("message.colorprogress.color_unlocked", colorName))
+            }
+
+            is OfferResult.AlreadyUnlocked ->
+                player.sendOverlayMessage(Component.translatable("message.colorprogress.already_unlocked", colorName))
+
+            is OfferResult.AlreadyOffered ->
+                player.sendOverlayMessage(Component.translatable("message.colorprogress.already_offered", colorName))
+        }
+        return true
+    }
+
+    override fun quickMoveStack(player: Player, slotIndex: Int): ItemStack {
+        val slot = slots.getOrNull(slotIndex) ?: return ItemStack.EMPTY
+        if (!slot.hasItem()) return ItemStack.EMPTY
+        val stack = slot.item
+        val original = stack.copy()
+        val moved = if (slotIndex == INPUT_SLOT) {
+            moveItemStackTo(stack, PLAYER_INVENTORY_START, slots.size, true)
+        } else {
+            moveItemStackTo(stack, INPUT_SLOT, PLAYER_INVENTORY_START, false)
+        }
+        if (!moved) return ItemStack.EMPTY
+        if (stack.isEmpty) slot.setByPlayer(ItemStack.EMPTY) else slot.setChanged()
+        slot.onTake(player, stack)
+        return original
+    }
+
+    private fun consumeOffering() {
+        input.setItem(INPUT_SLOT, ItemStack.EMPTY)
+        blockEntity?.setChanged()
+    }
+
+    companion object {
+        private const val INPUT_SLOT = 0
+        private const val PLAYER_INVENTORY_START = 1
+        private const val OFFER_BUTTON = 0
+        private const val DEFAULT_REQUIRED = 16
+    }
+}
