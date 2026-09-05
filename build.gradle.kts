@@ -15,6 +15,7 @@ base {
 repositories {
     maven { url = uri("https://maven.shedaniel.me/") }
     maven { url = uri("https://maven.terraformersmc.com/releases/") }
+    maven { url = uri("https://api.modrinth.com/maven") }
 }
 
 loom {
@@ -54,6 +55,38 @@ dependencies {
 
     // Unit test
     testImplementation(libs.fabric.loader.junit)
+
+    // Client game test runtime only. These do not extend the normal client runtime.
+    add("gametestRuntimeOnly", libs.iris)
+    add("gametestRuntimeOnly", libs.sodium)
+}
+
+val clientGameTestRunDirectory = layout.buildDirectory.dir("run/clientGameTest")
+val prepareGrayscaleShaderClientGameTest by tasks.registering(Copy::class) {
+    val irisConfig = clientGameTestRunDirectory.map { it.file("config/iris.properties") }
+
+    from("docs/dev/b1/shaderpack/ColorProgress-B1") {
+        into("shaderpacks/ColorProgress-B1")
+    }
+    into(clientGameTestRunDirectory)
+    outputs.file(irisConfig)
+
+    doLast {
+        val configFile = irisConfig.get().asFile
+        configFile.parentFile.mkdirs()
+        configFile.writeText(
+            """
+            shaderPack=ColorProgress-B1
+            enableShaders=true
+            enableDebugOptions=true
+            disableUpdateMessage=true
+            """.trimIndent() + "\n",
+        )
+    }
+}
+
+tasks.named("runClientGameTest") {
+    dependsOn(prepareGrayscaleShaderClientGameTest)
 }
 
 tasks.test {

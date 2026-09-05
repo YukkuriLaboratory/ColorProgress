@@ -9,6 +9,8 @@ kotlin = "2.4.10"
 modmenu = "20.0.1"
 ktlint = "1.8.0"
 ktlint-gradle = "14.0.1"
+iris = "1.11.2+26.2-fabric"
+sodium = "mc26.2-0.9.1-fabric"
 
 [libraries]
 minecraft = { module = "com.mojang:minecraft", version.ref = "minecraft" }
@@ -18,6 +20,8 @@ fabric-api = { module = "net.fabricmc.fabric-api:fabric-api", version.ref = "fab
 fabric-language-kotlin = { module = "net.fabricmc:fabric-language-kotlin", version.ref = "fabric-kotlin" }
 cloth-config = { module = "me.shedaniel.cloth:cloth-config-fabric", version.ref = "cloth-config" }
 modmenu = { module = "com.terraformersmc:modmenu", version.ref = "modmenu" }
+iris = { module = "maven.modrinth:iris", version.ref = "iris" }
+sodium = { module = "maven.modrinth:sodium", version.ref = "sodium" }
 
 [plugins]
 fabric-loom = { id = "net.fabricmc.fabric-loom", version.ref = "fabric-loom" }
