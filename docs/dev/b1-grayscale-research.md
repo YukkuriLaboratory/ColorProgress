@@ -1,0 +1,196 @@
+# B1 experiment: grayscale world and mob color restoration
+
+Research date: 2026-09-05. Target: Fabric, Minecraft 26.2.
+
+> **All visual expectations in this document are UNVERIFIED.** This environment is headless and has no display. No `runClient` frame was observed. The deliverable is an evidence-backed design and a statically checked prototype for testing on a real GPU/display.
+
+## Executive verdict
+
+Iris is available for Minecraft 26.2. The recommended B1 route is an Iris shader pack with a `final` fullscreen pass plus a generated GLSL include containing the 16-bit unlock mask. `GrayscaleHook` updates that include and, when Iris is present, reflectively calls the public Iris configuration API to re-apply the current enabled state. This avoids a compile/runtime dependency on Iris and preserves a no-op path when Iris or the prototype pack is absent.
+
+The final pass is sufficient for the baseline requirement that the world and mobs lose color together. It is not sufficient for semantic classification or body-part restoration: it sees final pixels, not ColorProgress tags, entity types, UV regions, or model-part names. Per-part mobs require authored mask textures and a geometry-pass shader/resource pipeline, or renderer-specific Fabric code. That should be treated as a separate high-effort content project after the global effect is visually accepted.
+
+## 1. Iris status for Minecraft 26.2
+
+### Compatible release
+
+The Modrinth API lists official Fabric releases for 26.2:
+
+- **Iris 1.11.2+26.2-fabric**, published 2026-07-08. Its changelog says it updates to Sodium 0.9.1.
+- Iris 1.11.1 and 1.11.0 also list 26.2; 1.11.0 is the first release whose changelog says “Adds support for Minecraft 26.2” and notes that Vulkan is unsupported.
+
+Therefore the experiment does not need a vanilla core-shader fallback. The prototype targets Iris 1.11.2 and OpenGL. There were real 26.2 launch/render regressions around early 1.11.x/Sodium combinations (for example Iris issue #3176 and subsequent 26.2 fixes), so a real-machine test must use the exact Sodium version required by the selected Iris release rather than mixing arbitrary betas.
+
+### Shader-pack format
+
+Iris describes itself as compatible with existing OptiFine shader packs. Current Iris documentation defines named pipeline programs under a top-level `shaders/` directory. The relevant program is `final`:
+
+- files: `shaders/final.vsh` and `shaders/final.fsh`;
+- required stages: vertex and fragment;
+- exactly one unsuffixed `final` program;
+- it renders one fullscreen quad at the Minecraft window resolution;
+- it writes to the backbuffer/screen output.
+
+The prototype uses `#version 330 compatibility`, matching Iris's current first-shader guide and Base-330 recommendation. It uses the documented absolute include syntax `#include "/lib/colorprogress_unlocked.glsl"`.
+
+There is no `pack_format` integer or shader-pack manifest version analogous to a resource pack. “Format” here means the OptiFine-compatible named-program layout implemented by Iris, with Iris-specific extensions where used. This prototype needs only the common program/include features and GLSL 3.30 compatibility profile.
+
+## 2. Dynamic unlock-state mechanism
+
+### Can ColorProgress push a custom uniform through the public Iris API?
+
+**Verdict: not practically through public API v0.**
+
+Inspection of Iris's 26.2 branch shows public API v0 revision 3. `IrisApi` exposes shader-in-use checks, the shader screen, configuration, text rendering, sun-path rotation, and render-pipeline assignment. It exposes no custom-uniform registration or arbitrary uniform setter. `IrisApiConfig` only exposes:
+
+- `areShadersEnabled()`;
+- `setShadersEnabledAndApply(boolean)`.
+
+Iris's documented “custom uniforms” are expressions declared by the **shader pack** in `shaders.properties`. They can use Iris-provided uniforms, literals, variables, and supported expression functions. They do not provide a public bridge for an unrelated Fabric mod's `ClientUnlockState.unlockedMask`.
+
+Internal Iris classes do have richer uniform machinery, but binding ColorProgress to those internals would be version-fragile and would violate the requirement not to add Iris as a dependency. A mixin or compatibility module could eventually add a true per-frame uniform, but that is no longer a small B1 prototype.
+
+### Chosen fallback: generated include + Iris reload
+
+The implemented fallback writes this file inside an **unpacked** shader-pack directory:
+
+`shaderpacks/ColorProgress-B1/shaders/lib/colorprogress_unlocked.glsl`
+
+Its complete state is one preprocessor definition:
+
+```glsl
+#define UNLOCKED_MASK 16384
+```
+
+The hook masks the incoming integer with `0xFFFF`, writes only when content changed, and uses an atomic replace where supported. Shader code tests each DyeColor ID with `(UNLOCKED_MASK & (1 << dyeId)) != 0`.
+
+After writing, the hook reflectively invokes the public methods:
+
+```java
+IrisApi.getInstance().getConfig().setShadersEnabledAndApply(
+    IrisApi.getInstance().getConfig().areShadersEnabled()
+);
+```
+
+In Iris 1.11.2's 26.2 source, `IrisApiV0ConfigImpl#setShadersEnabledAndApply` saves the unchanged enabled value and calls internal `Iris.reload()`. `Iris.reload()` reinitializes config, destroys allocated shader resources, reloads the selected shader pack, and immediately recreates the pipeline when a level exists. This is an exact current API path, although using an “apply” call with an unchanged value as a reload operation is an API compatibility workaround rather than a purpose-built contract.
+
+Iris also implements a reload key bound to **R**, but its 26.2 source consumes it only while Iris debug options are enabled. There is no `/iris reload` command in the inspected 26.2 tree. For manual testing, enable debug options and press R, or re-apply the pack in Iris's shader screen.
+
+### Why this route
+
+- No Gradle dependency or direct Iris class reference.
+- Clean no-op when mod ID `iris` is absent.
+- Clean no-op when the exact unpacked prototype path is absent.
+- State changes are rare, so a full shader reload is acceptable for an experiment despite compilation delay/stutter.
+- The generated file is easy to inspect and manually override.
+
+It is not production-perfect. A future Iris-supported custom-uniform extension would be better because it would avoid disk writes and recompilation. Until such a public API exists, the generated include is less invasive than depending on Iris internals.
+
+## 3. Shader approach
+
+### Algorithm
+
+The prototype's `final.fsh` samples `colortex0`, converts the final RGB pixel to HSV, and compares its hue with the 16 vanilla `DyeColor#getTextureDiffuseColor` constants in ID order. For every unlocked chromatic target it computes:
+
+1. circular hue distance (so red wraps correctly across hue 0/1);
+2. a soft hue match: full at distance <= 0.035, zero at >= 0.070;
+3. a broad saturation-similarity weight to reduce obviously unrelated pixels;
+4. a chroma/value guard so unstable hue from near-gray or nearly black pixels is ignored.
+
+The output interpolates between Rec.709 luminance grayscale and the original pixel. The soft transition avoids hard posterized borders at hue thresholds.
+
+### Important edge cases
+
+- **Red wrap:** handled by `min(abs(a-b), 1-abs(a-b))`.
+- **Brown versus orange/wood/dirt:** fundamentally ambiguous in a final image. Brown is dark orange in HSV. Unlocking either band will restore many wooden, dirt, skin, fire-lit, and orange/brown pixels that do not semantically belong to that DyeColor. Tight thresholds reduce but cannot solve this.
+- **White, light gray, gray, black:** achromatic pixels have no meaningful hue. Their source RGB is already close to its grayscale result, so there is little or no visible transition to restore. The prototype deliberately excludes low-saturation target hues from hue matching. A semantic implementation would need material/tag IDs before the final pass.
+- **Near-gray vanilla textures:** hue becomes numerically unstable as saturation approaches zero. `MIN_SATURATION` and a smooth chroma weight keep such pixels grayscale, even if they happen to calculate near an unlocked hue.
+- **Lighting/fog/biome tint:** matching occurs after these effects. Colored light may make a neutral material pass a hue test; fog may suppress a real material hue. This is a pixel effect, not authoritative color classification.
+- **Transparency/emissive/glint/particles:** if present in `colortex0` before `final`, they are processed. Content rendered after the world pipeline (notably some GUI paths) is outside the guarantee.
+- **All colors unlocked:** the prototype has an explicit `UNLOCKED_MASK == 65535` bypass, so the sampled scene is returned unchanged. Before all 16 bits are set, pixels between target hue bands or excluded for saturation/value can remain partly desaturated.
+
+### Performance
+
+The pass is full-screen and therefore O(window pixels). The prototype performs one texture sample, RGB-to-HSV conversion, and a fixed 16-iteration loop with branches and HSV conversion for constants. Drivers may fold constant target conversion, but this has not been profiled. At 1920x1080 it is likely modest relative to a complex shader pack; at 4K or on integrated GPUs the 16 comparisons are material. Production optimization options are precomputed target HSV constants, bit-group early exits, and an all-unlocked bypass. **Performance is UNVERIFIED.**
+
+### Do mobs become grayscale?
+
+**Yes for the baseline visual goal, with the same headless caveat: expected but UNVERIFIED.** Iris documents `final` as the end-of-pipeline backbuffer pass. Mob pixels already composed into `colortex0` are treated exactly like terrain pixels, so locked hues are desaturated. This satisfies “mobs have no color” globally. It does not satisfy semantic or body-part restoration.
+
+## 4. Mob per-part restoration feasibility
+
+The original issue asks for examples such as zombie green skin, blue shirt, and brown trousers returning independently.
+
+### (i) Pure shader pack
+
+**Entity type: possible in geometry passes. Body part: not generally available.**
+
+Iris supports `shaders/entity.properties`, mapping entity identifiers to 16-bit IDs exposed as the `entityId` uniform in gbuffers and shadow shaders. Thus a `gbuffers_entities` program can distinguish a zombie from a skeleton. A `final` pass cannot: it has only screen buffers/uniforms and no direct geometry attributes.
+
+Neither the reviewed Iris interface nor vanilla's submitted entity draw provides a generic semantic `head/torso/leg` ID. Minecraft 26.2's `LivingEntityRenderer` submits one base `EntityModel`, then separately submits optional renderer layers (armor, eyes, held items, etc.). Model vertices carry positions/UVs, not stable semantic body-part labels available to an arbitrary shader pack.
+
+A pure shader solution is possible only with **authored knowledge**: per-entity texture/UV masks, exact texture atlases, or extra mask data written into a gbuffer while `entityId` is known. This is fragile across resource packs, model changes, emissive/overlay layers, baby variants, armor, and modded mobs. Estimate for a narrow vanilla proof (zombie only): 2–5 developer days plus art/testing. Estimate for robust vanilla mobs: several weeks of mask authoring and compatibility QA. Modded mobs are open-ended.
+
+### (ii) Resource-pack texture swap and resource reload
+
+The mod can generate/select grayscale and progressively recolored entity textures, then call Minecraft 26.2's public `Minecraft.reloadResourcePacks()`, which reloads the resource repository and resource manager. This provides exact texel/part control if every texture variant or mask is authored.
+
+Costs and risks:
+
+- up to many combinations per entity if variants are pre-rendered (16 independent colors is combinatorial);
+- dynamic generation avoids combinations but requires robust image processing, mask assets, pack injection, and cache lifecycle;
+- a full resource reload is much heavier and more disruptive than a shader reload;
+- conflicts with user resource packs and model/texture replacements;
+- multiplayer clients each need generated local assets.
+
+Estimate: zombie-only prototype 3–7 days; a maintainable vanilla set 3–8 weeks including masks and resource-pack compatibility. Recommendation: not the first implementation, but viable for a curated mob list where exact art direction matters.
+
+### (iii) Fabric rendering tint/layer approaches
+
+Vanilla's renderer offers useful seams but no universal “desaturate this textured model part” switch. `LivingEntityRenderer#getModelTint` applies one ARGB tint to the base model, and renderer `RenderLayer`s can submit additional geometry such as armor or eyes. Fabric events/mixins can register or wrap renderers, copy model parts, or replace textures/render types.
+
+Tint alone cannot convert arbitrary RGB textures to luminance; multiplicative tint can darken/color but cannot accurately grayscale. A custom render pipeline/shader could grayscale selected draws, while custom layers could redraw selected model parts, but the implementation becomes renderer/model-specific. It also risks double rendering, depth/outline/glowing interactions, armor and feature-layer ordering, and Sodium/Iris pipeline compatibility.
+
+Estimate: one known humanoid family 1–2 weeks; broad vanilla coverage 1–2 months or more, with continuing maintenance. This is the most code-heavy option but can carry explicit model-part identity when exact per-part behavior is mandatory.
+
+### Recommendation
+
+1. Ship/test the global final-pass prototype first. It already makes mobs colorless with the world and restores approximate unlocked hues everywhere.
+2. If false positives are unacceptable, move semantic world/entity classification into gbuffers using `block.properties`, `item.properties`, and `entity.properties`, writing a color-category buffer before `final`. This still does not solve body parts but improves whole-object correctness.
+3. Treat per-part mobs as a curated asset feature. Use entity-specific mask textures sampled in `gbuffers_entities`, keyed by `entityId`, and support a deliberately small list (zombie first). Fall back to whole-mob/final-pass behavior for unsupported entities and resource-pack replacements.
+
+## 5. Prototype contents and validation status
+
+Location: `docs/dev/b1/shaderpack/ColorProgress-B1/`.
+
+Files:
+
+- `shaders/final.vsh`: documented compatibility-profile fullscreen vertex stage;
+- `shaders/final.fsh`: HSV hue-selective desaturation;
+- `shaders/lib/colorprogress_unlocked.glsl`: generated mask include, initially zero;
+- `shaders/shaders.properties`: minimal valid shader-pack metadata/config file;
+- `LICENSE`: CC0 declaration for prototype code;
+- parent `README.md`: install and real-machine smoke-test instructions.
+
+Validation performed in this environment:
+
+- `glslangValidator` 16.4.0 accepted both stages after expanding the Iris-style include into the fragment source.
+- A structural script confirmed the required pack paths, version directive, include, initial mask, and all-unlocked bypass.
+- `nix develop -c ./gradlew ktlintFormat build` ran formatting and all ktlint checks, then failed in pre-existing/out-of-scope `src/main/kotlin/net/yukulab/colorprogress/command/AltarCommands.kt:24` because `hasPermission` is unresolved. The B1 hook did not produce a compiler diagnostic before that main-source failure, but a full green build cannot honestly be claimed.
+- Kotlin LSP diagnostics were unavailable because `kotlin-ls` is not installed.
+
+Rendered output, reload stalls, actual Iris compilation after Iris patching, thresholds, visual correctness, FPS, UI ordering, and mob appearance remain **UNVERIFIED** until tested on a real machine.
+
+## Sources
+
+- Modrinth API, Iris versions filtered for Fabric/26.2: <https://api.modrinth.com/v2/project/YL57xq9U/version?game_versions=%5B%2226.2%22%5D&loaders=%5B%22fabric%22%5D>
+- Iris 1.11.2 version record: <https://api.modrinth.com/v2/version/oaD6KQls>
+- Iris `final` program documentation: <https://shaders.properties/current/reference/programs/final/>
+- Iris program overview: <https://shaders.properties/current/reference/programs/overview/>
+- Iris first shader-pack guide/Base-330 structure: <https://shaders.properties/current/guides/your-first-shaderpack/1_composite/>
+- Iris custom uniforms: <https://shaders.properties/current/reference/shadersproperties/custom_uniforms/>
+- Iris entity IDs and `entity.properties`: <https://shaders.properties/current/reference/miscellaneous/entity_properties/> and <https://shaders.properties/current/reference/uniforms/id/>
+- Iris 26.2 source (`IrisApi`, `IrisApiConfig`, `IrisApiV0ConfigImpl`, `Iris#reload`): <https://github.com/IrisShaders/Iris/tree/26.2>
+- 26.2 compatibility issue example: <https://github.com/IrisShaders/Iris/issues/3176>
+- Original ColorProgress idea issue: <https://github.com/YukkuriLaboratory/idea/issues/1>
+- Minecraft 26.2 loom sources inspected locally: `Minecraft#reloadResourcePacks`, `LivingEntityRenderer#submit`, `EntityRenderer#extractRenderState`, and `DyeColor`.

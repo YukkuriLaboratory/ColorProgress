@@ -1,0 +1,88 @@
+#version 330 compatibility
+
+#include "/lib/colorprogress_unlocked.glsl"
+
+uniform sampler2D colortex0;
+
+in vec2 texcoord;
+
+layout(location = 0) out vec4 color;
+
+const int DYE_COLOR_COUNT = 16;
+const float MIN_SATURATION = 0.12;
+const float MIN_VALUE = 0.08;
+const float HUE_FULL_MATCH = 0.035;
+const float HUE_NO_MATCH = 0.070;
+
+// Minecraft 26.2 DyeColor#getTextureDiffuseColor, in DyeColor id order.
+const vec3 DYE_COLORS[DYE_COLOR_COUNT] = vec3[](
+    vec3(0.9765, 1.0000, 0.9961), // white
+    vec3(0.9765, 0.5020, 0.1137), // orange
+    vec3(0.7804, 0.3059, 0.7412), // magenta
+    vec3(0.2275, 0.7020, 0.8549), // light blue
+    vec3(0.9961, 0.8471, 0.2392), // yellow
+    vec3(0.5020, 0.7804, 0.1216), // lime
+    vec3(0.9529, 0.5451, 0.6667), // pink
+    vec3(0.2784, 0.3098, 0.3216), // gray
+    vec3(0.6157, 0.6157, 0.5922), // light gray
+    vec3(0.0863, 0.6118, 0.6118), // cyan
+    vec3(0.5373, 0.1961, 0.7216), // purple
+    vec3(0.2353, 0.2667, 0.6667), // blue
+    vec3(0.5137, 0.3294, 0.1961), // brown
+    vec3(0.3686, 0.4863, 0.0863), // green
+    vec3(0.6902, 0.1804, 0.1490), // red
+    vec3(0.1137, 0.1137, 0.1294)  // black
+);
+
+vec3 rgbToHsv(vec3 rgb) {
+    vec4 p = mix(vec4(rgb.bg, -1.0, 2.0 / 3.0), vec4(rgb.gb, 0.0, -1.0 / 3.0), step(rgb.b, rgb.g));
+    vec4 q = mix(vec4(p.xyw, rgb.r), vec4(rgb.r, p.yzx), step(p.x, rgb.r));
+    float delta = q.x - min(q.w, q.y);
+    float epsilon = 1.0e-10;
+    return vec3(abs(q.z + (q.w - q.y) / (6.0 * delta + epsilon)), delta / (q.x + epsilon), q.x);
+}
+
+float circularHueDistance(float firstHue, float secondHue) {
+    float directDistance = abs(firstHue - secondHue);
+    return min(directDistance, 1.0 - directDistance);
+}
+
+bool isUnlocked(int dyeId) {
+    return (UNLOCKED_MASK & (1 << dyeId)) != 0;
+}
+
+float unlockedHueWeight(vec3 hsv) {
+    float weight = 0.0;
+    for (int dyeId = 0; dyeId < DYE_COLOR_COUNT; ++dyeId) {
+        if (!isUnlocked(dyeId)) {
+            continue;
+        }
+
+        vec3 dyeHsv = rgbToHsv(DYE_COLORS[dyeId]);
+        if (dyeHsv.y < MIN_SATURATION) {
+            continue;
+        }
+
+        float hueDistance = circularHueDistance(hsv.x, dyeHsv.x);
+        float hueWeight = 1.0 - smoothstep(HUE_FULL_MATCH, HUE_NO_MATCH, hueDistance);
+        float saturationSimilarity = 1.0 - smoothstep(0.35, 0.85, abs(hsv.y - dyeHsv.y));
+        weight = max(weight, hueWeight * saturationSimilarity);
+    }
+    return weight;
+}
+
+void main() {
+    vec4 scene = texture(colortex0, texcoord);
+    if (UNLOCKED_MASK == 65535) {
+        color = scene;
+        return;
+    }
+
+    vec3 hsv = rgbToHsv(scene.rgb);
+    float chromaWeight = smoothstep(MIN_SATURATION, MIN_SATURATION + 0.08, hsv.y)
+        * smoothstep(MIN_VALUE, MIN_VALUE + 0.08, hsv.z);
+    float keepWeight = unlockedHueWeight(hsv) * chromaWeight;
+    float luminance = dot(scene.rgb, vec3(0.2126, 0.7152, 0.0722));
+
+    color = vec4(mix(vec3(luminance), scene.rgb, keepWeight), scene.a);
+}
