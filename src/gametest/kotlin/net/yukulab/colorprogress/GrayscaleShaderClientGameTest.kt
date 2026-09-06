@@ -126,6 +126,32 @@ class GrayscaleShaderClientGameTest : FabricClientGameTest {
             )
             println("ColorProgress altar shader screenshot evidence: $altarEvidence")
 
+            val exemptionFailures = mutableListOf<String>()
+            skyExemptionEvidence(readScreenshot(altarSanityScreenshot), readScreenshot(altarLockedScreenshot))
+                ?.let { exemptionFailures += it }
+            singleplayer.server.runOnServer(
+                FailableConsumer { server ->
+                    for (x in -3..-1) {
+                        for (y in 65..68) {
+                            server.overworld().setBlockAndUpdate(
+                                BlockPos(x, y, -1),
+                                Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true),
+                            )
+                        }
+                    }
+                },
+            )
+            singleplayer.connection.waitForClientboundPackets()
+            setIrisShadersEnabled(context, false)
+            singleplayer.connection.waitForChunksRender(false)
+            val leavesSanity = readScreenshot(takeScreenshot(context, "altar-through-leaves-sanity"))
+            setIrisShadersEnabled(context, true)
+            applyMask(context, 0)
+            singleplayer.connection.waitForChunksRender(false)
+            val leavesLocked = readScreenshot(takeScreenshot(context, "altar-through-leaves-locked"))
+            leafExemptionEvidence(readScreenshot(altarSanityScreenshot), leavesSanity, leavesLocked)
+                ?.let { exemptionFailures += it }
+
             singleplayer.server.runOnServer(
                 FailableConsumer { server ->
                     val level = server.overworld()
@@ -194,6 +220,7 @@ class GrayscaleShaderClientGameTest : FabricClientGameTest {
                 if (failure != null) foliageFailures += failure
             }
             check(foliageFailures.isEmpty()) { foliageFailures.joinToString("; ") }
+            check(exemptionFailures.isEmpty()) { exemptionFailures.joinToString("; ") }
         }
 
         context.waitForScreen(TitleScreen::class.java)
@@ -456,6 +483,47 @@ class GrayscaleShaderClientGameTest : FabricClientGameTest {
         } else {
             "$name foliage: samples=${samples.size}, gray=$desaturated, restored=$restored, leaks=$leaks"
         }
+    }
+
+    private fun skyExemptionEvidence(original: BufferedImage, locked: BufferedImage): String? {
+        val samples = mutableListOf<PixelEvidence>()
+        for (y in 10 until original.height / 8 step 2) {
+            for (x in original.width / 4 until original.width * 3 / 4 step 2) {
+                val before = Rgb.fromArgb(original.getRGB(x, y))
+                samples += PixelEvidence(x, y, before, Rgb.fromArgb(locked.getRGB(x, y)))
+            }
+        }
+        val leaks = samples.filter { it.after.channelSpread > 2 }
+        val evidence = "sky mask=0: samples=${samples.size}, leaks=${leaks.size}, examples=${samples.take(6)}"
+        println("ColorProgress $evidence")
+        return if (samples.count { it.before.channelSpread > 2 } >= 100 && leaks.isEmpty()) null else evidence
+    }
+
+    private fun leafExemptionEvidence(direct: BufferedImage, original: BufferedImage, locked: BufferedImage): String? {
+        val leaves = mutableListOf<PixelEvidence>()
+        val holes = mutableListOf<PixelEvidence>()
+        for (y in ALTAR_REGION_TOP until ALTAR_REGION_BOTTOM) {
+            for (x in ALTAR_REGION_LEFT until ALTAR_REGION_RIGHT) {
+                val altar = Rgb.fromArgb(direct.getRGB(x, y))
+                // Restrict to non-green gem texels in the unobstructed reference: green now means covering leaves.
+                if (altar.channelSpread < ALTAR_MIN_CHANNEL_SPREAD || altar.green - maxOf(altar.red, altar.blue) >= 10) continue
+                val before = Rgb.fromArgb(original.getRGB(x, y))
+                val after = Rgb.fromArgb(locked.getRGB(x, y))
+                if (before.green - maxOf(before.red, before.blue) >= 10) {
+                    leaves += PixelEvidence(x, y, before, after)
+                } else if (before.maxChannelDifference(altar) <= 8 && before.channelSpread >= ALTAR_MIN_CHANNEL_SPREAD) {
+                    holes += PixelEvidence(x, y, before, after)
+                }
+            }
+        }
+        val leaks = leaves.filter { it.after.channelSpread > 2 }
+        val retainedHoles = holes.count {
+            it.after.channelSpread >= ALTAR_MIN_CHANNEL_SPREAD && it.before.maxChannelDifference(it.after) <= ALTAR_MAX_COLOR_DIFFERENCE
+        }
+        val evidence = "leaves over altar mask=0: leaves=${leaves.size}, leaks=${leaks.size}, " +
+            "holes=${holes.size}, retained=$retainedHoles, leafExamples=${leaves.take(6)}, holeExamples=${holes.take(6)}"
+        println("ColorProgress $evidence")
+        return if (leaves.size >= 24 && leaks.isEmpty() && holes.size >= 8 && retainedHoles == holes.size) null else evidence
     }
 
     private fun buildColoredRoom(setBlock: (BlockPos, net.minecraft.world.level.block.Block) -> Unit) {

@@ -326,3 +326,68 @@ Verification passed: `/tmp/run-clienttest-headless.sh runClientGameTest`,
 Existing red wool, sheep, altar exemption, lily-pad block and water-leak assertions
 remain unchanged and pass. Kotlin LSP is unavailable; Gradle compilation and
 ktlint provide the source checks.
+
+## 2026-09-06: prevent altar exemption leaking into sky and covering leaves
+
+The marker introduced by `4856a17` was only written by terrain/terrain_solid.
+All other gbuffers programs wrote scene color without replacing the marker.
+The sky cause is more specific than uninitialized GPU memory: inspection of the
+cached `iris-1.11.2+26.2-fabric.jar` with Java 25 `javap -c -p` shows
+`net.irisshaders.iris.targets.ClearPassCreator.lambda$createClearPasses$0`
+initializes buffer 1 to `(1,1,1,1)` (legacy gdepth), then uses
+`RenderTargetSettings.getClearColor().orElse(defaultColor)`. That white value
+passes the final shader's `altarFlag > 0.5` exemption test.
+`PackRenderTargetDirectives.acceptBufferDirectives` registers a const-vec4
+directive and stores it in `RenderTargetSettings.clearColor`.
+
+All three shared fragment bodies now declare `DRAWBUFFERS:01` and output a
+zero marker with alpha 1 after the existing alpha discard. This covers basic
+and textured sky, entities, hand, water, weather, particles, and damaged blocks
+through their existing includes, without duplicating the output in each wrapper.
+The lit include defaults to zero unless `COLORPROGRESS_TERRAIN` is defined;
+terrain, terrain_solid, and terrain_cutout use `mc_Entity.x == 10001` instead.
+Opaque leaf texels therefore replace the underlying altar marker with zero;
+discarded holes leave the visible altar's marker untouched.
+
+`final.fsh` explicitly enables per-frame clearing and sets
+`colortex1ClearColor = vec4(0.0, 0.0, 0.0, 0.0)`. **Four arguments are required**:
+the first verification exposed Iris 1.11.2's `DispatchingDirectiveHolder`
+rejecting the valid GLSL shorthand `vec4(0.0)` with
+`expected 4 arguments to a vec4 constructor, got 1`, followed by
+`ArrayIndexOutOfBoundsException`. Expanding this single constant fixed pack loading.
+
+One pre-fix instrumented client run captured both scenes. The initial sky
+selector assumed strong blue and found zero samples; inspecting the PNG revealed
+the unobstructed upper sky was pale `(181,181,191)`. The corrected assertion was
+evaluated against that same saved pre-fix PNG using ImageIO (no extra client run):
+5,350 samples, 5,350 failures at channel spread >2. The regression now samples
+the fixed upper rectangle and also requires at least 100 chromatic reference
+pixels, preventing an already-gray reference from making the test vacuous.
+
+The leaf fixture adds persistent oak leaves at x=-3..-1, y=65..68, z=-1 in front
+of the existing altar scene, without moving the camera. Within the existing altar
+ROI, non-green saturated gem pixels from the unobstructed shaders-off image
+identify the background. Green pixels at those coordinates in the leaf-covered
+shaders-off image identify actual leaf texels; unchanged saturated gem pixels
+identify holes. Both groups have minimum sample counts and separate assertions.
+
+| Pixel evidence | Before fix | After fix |
+|---|---:|---:|
+| Sky samples / colored leaks | 5350 / 5350 | 5350 / 0 |
+| Covering leaf samples / colored leaks | 687 / 687 | 687 / 0 |
+| Hole samples / retained altar color | 80 / 80 | 80 / 80 |
+| Direct saturated altar samples | 1128 | 1128 |
+| Desaturated neighboring wool samples | 31421 | 31421 |
+
+Representative locked RGBs: sky `(181,181,191)` -> `(182,182,182)`;
+leaf at (483,179) `(38,55,19)` -> `(49,49,49)`; gem through a hole at
+(594,181) stays `(52,78,175)`. PNGs are retained under `build/` as
+`altar-{sanity,all-locked}.png` and `altar-through-leaves-{sanity,locked}.png`.
+Existing red wool/sheep, direct altar, lily/water, oak/grass/cherry, and GUI
+assertions were not changed and all pass.
+
+Verification: `/tmp/run-clienttest-headless.sh runClientGameTest` passed;
+`nix develop -c ./gradlew ktlintFormat test build runGameTest` passed (32 unit
+tests, 21 required server tests); `nix develop -c ./gradlew runGameTest --rerun-tasks`
+passed all 21 required tests again. Kotlin LSP remains unavailable; actual Kotlin
+compilation, ktlint and Iris runtime compilation supplied the validation.
