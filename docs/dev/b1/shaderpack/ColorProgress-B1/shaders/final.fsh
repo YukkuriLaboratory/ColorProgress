@@ -5,6 +5,10 @@
 uniform sampler2D colortex0;
 uniform sampler2D colortex1;
 
+// Iris defaults colortex1 (legacy gdepth) to white, which would exempt unwritten pixels.
+const bool colortex1Clear = true;
+const vec4 colortex1ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
+
 in vec2 texcoord;
 
 layout(location = 0) out vec4 color;
