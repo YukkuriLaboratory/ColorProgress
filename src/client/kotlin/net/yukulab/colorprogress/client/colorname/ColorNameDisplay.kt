@@ -6,10 +6,12 @@ import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.network.chat.Component
+import net.minecraft.network.chat.Style
 import net.minecraft.resources.Identifier
 import net.minecraft.world.item.DyeColor
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.HitResult
+import net.yukulab.colorprogress.ClientUnlockState
 import net.yukulab.colorprogress.color.ColorLookup
 
 /**
@@ -46,6 +48,12 @@ object ColorNameDisplay {
         graphics.textWithBackdrop(font, name, x, y, font.width(name), TEXT_COLOR)
     }
 
-    private fun colorName(color: DyeColor): Component = Component.translatable("color.minecraft.${color.getName()}")
-        .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC)
+    private fun colorName(color: DyeColor): Component {
+        val component = Component.translatable("color.minecraft.${color.getName()}")
+        return if (ClientUnlockState.isUnlocked(color)) {
+            component.withStyle(Style.EMPTY.withColor(color.getTextColor()))
+        } else {
+            component.withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC)
+        }
+    }
 }
