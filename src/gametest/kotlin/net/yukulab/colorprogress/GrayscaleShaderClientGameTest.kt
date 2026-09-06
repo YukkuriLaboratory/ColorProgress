@@ -13,6 +13,7 @@ import net.minecraft.world.level.GameType
 import net.minecraft.world.level.block.Blocks
 import org.apache.commons.lang3.function.FailableConsumer
 import java.awt.image.BufferedImage
+import java.nio.file.Files
 import java.nio.file.Path
 import javax.imageio.ImageIO
 import kotlin.math.abs
@@ -93,6 +94,40 @@ class GrayscaleShaderClientGameTest : FabricClientGameTest {
             println("ColorProgress shader screenshot evidence: $evidence")
             val entityEvidence = assertEntityShaderEvidence(lockedImage, unlockedImage)
             println("ColorProgress entity shader screenshot evidence: $entityEvidence")
+
+            singleplayer.server.runOnServer(
+                FailableConsumer { server ->
+                    val level = server.overworld()
+                    val player = singleplayer.connection.serverPlayer
+                    player.teleportTo(level, 0.5, 69.0, -4.5, emptySet(), 0.0F, 25.0F, false)
+                    buildLilyPadPool { pos, block -> level.setBlockAndUpdate(pos, block.defaultBlockState()) }
+                },
+            )
+            context.waitTick()
+            singleplayer.connection.waitForClientboundPackets()
+            context.input.lookAt(BlockPos(0, 64, 1))
+            singleplayer.connection.waitForChunksRender()
+
+            setIrisShadersEnabled(context, false)
+            singleplayer.connection.waitForChunksRender(false)
+            val lilySanityScreenshot = takeScreenshot(context, "lily-pad-sanity")
+            val lilySanityImage = readScreenshot(lilySanityScreenshot)
+
+            setIrisShadersEnabled(context, true)
+            applyMask(context, 0)
+            singleplayer.connection.waitForChunksRender(false)
+            val lilyLockedScreenshot = takeScreenshot(context, "lily-pad-all-locked")
+
+            applyMask(context, 1 shl DyeColor.GREEN.ordinal)
+            singleplayer.connection.waitForChunksRender(false)
+            val lilyGreenUnlockedScreenshot = takeScreenshot(context, "lily-pad-green-unlocked")
+
+            val lilyEvidence = assertLilyPadShaderEvidence(
+                lilySanityImage,
+                readScreenshot(lilyLockedScreenshot),
+                readScreenshot(lilyGreenUnlockedScreenshot),
+            )
+            println("ColorProgress lily-pad shader screenshot evidence: $lilyEvidence")
         }
 
         context.waitForScreen(TitleScreen::class.java)
@@ -111,6 +146,7 @@ class GrayscaleShaderClientGameTest : FabricClientGameTest {
     private fun setIrisShadersEnabled(context: ClientGameTestContext, enabled: Boolean) {
         context.runOnClient(
             FailableConsumer {
+                Files.createDirectories(FabricLoader.getInstance().gameDir.resolve("config"))
                 val apiClass = Class.forName("net.irisshaders.iris.api.v0.IrisApi")
                 val api = apiClass.getMethod("getInstance").invoke(null)
                 val config = apiClass.getMethod("getConfig").invoke(api)
@@ -206,6 +242,67 @@ class GrayscaleShaderClientGameTest : FabricClientGameTest {
         return "matching pixels=${evidence.size}, examples=${evidence.take(12)}"
     }
 
+    private fun assertLilyPadShaderEvidence(sanity: BufferedImage, locked: BufferedImage, greenUnlocked: BufferedImage): String {
+        check(
+            sanity.width == locked.width && sanity.height == locked.height &&
+                locked.width == greenUnlocked.width && locked.height == greenUnlocked.height,
+        ) {
+            "Lily-pad screenshot dimensions differ"
+        }
+
+        val samples = mutableListOf<LilyPadPixelEvidence>()
+        val waterSamples = mutableListOf<WaterPixelEvidence>()
+        for (y in sanity.height / 3 until sanity.height * 4 / 5 step LILY_PAD_SAMPLE_STEP) {
+            for (x in sanity.width / 4 until sanity.width * 3 / 4 step LILY_PAD_SAMPLE_STEP) {
+                val original = Rgb.fromArgb(sanity.getRGB(x, y))
+                if (original.blue - maxOf(original.red, original.green) >= WATER_BLUE_DOMINANCE) {
+                    waterSamples += WaterPixelEvidence(
+                        x,
+                        y,
+                        original,
+                        Rgb.fromArgb(locked.getRGB(x, y)),
+                        Rgb.fromArgb(greenUnlocked.getRGB(x, y)),
+                    )
+                }
+                if (original.green - maxOf(original.red, original.blue) < LILY_PAD_GREEN_DOMINANCE) {
+                    continue
+                }
+                samples += LilyPadPixelEvidence(
+                    x,
+                    y,
+                    original,
+                    Rgb.fromArgb(locked.getRGB(x, y)),
+                    Rgb.fromArgb(greenUnlocked.getRGB(x, y)),
+                )
+            }
+        }
+        println("ColorProgress lily-pad sampled RGBs: count=${samples.size}, examples=${samples.take(24)}")
+        println("ColorProgress water sampled RGBs: count=${waterSamples.size}, examples=${waterSamples.take(12)}")
+
+        val transitions = samples.filter { sample ->
+            sample.locked.channelSpread <= GRAYSCALE_TOLERANCE &&
+                sample.greenUnlocked.green - maxOf(sample.greenUnlocked.red, sample.greenUnlocked.blue) >=
+                LILY_PAD_GREEN_DOMINANCE &&
+                sample.greenUnlocked.green - sample.locked.green >= LILY_PAD_GREEN_GAIN
+        }
+        val waterLeaks = waterSamples.filter { sample ->
+            sample.greenUnlocked.green - maxOf(sample.greenUnlocked.red, sample.greenUnlocked.blue) >=
+                LILY_PAD_GREEN_DOMINANCE
+        }
+        check(samples.size >= REQUIRED_LILY_PAD_SAMPLES) {
+            "Did not find enough shaders-off lily-pad pixels: ${samples.size}, first=${samples.take(24)}"
+        }
+        check(transitions.size >= REQUIRED_LILY_PAD_TRANSITIONS) {
+            "Did not find enough lily-pad grayscale-to-green pixels: ${transitions.size}, " +
+                "samples=${samples.take(24)}"
+        }
+        check(waterLeaks.isEmpty()) {
+            "GREEN unlock restored sampled water pixels: count=${waterLeaks.size}, first=${waterLeaks.take(12)}"
+        }
+        return "sampled pixels=${samples.size}, matching transitions=${transitions.size}, " +
+            "water samples=${waterSamples.size}, water leaks=${waterLeaks.size}, examples=${transitions.take(12)}"
+    }
+
     private fun buildColoredRoom(setBlock: (BlockPos, net.minecraft.world.level.block.Block) -> Unit) {
         for (y in 64..72) {
             for (x in -6..6) {
@@ -221,9 +318,32 @@ class GrayscaleShaderClientGameTest : FabricClientGameTest {
         }
     }
 
+    private fun buildLilyPadPool(setBlock: (BlockPos, net.minecraft.world.level.block.Block) -> Unit) {
+        for (x in -10..10) {
+            for (y in 60..75) {
+                for (z in -10..10) {
+                    setBlock(BlockPos(x, y, z), Blocks.AIR)
+                }
+            }
+        }
+        for (x in -6..6) {
+            for (z in -1..7) {
+                setBlock(BlockPos(x, 63, z), Blocks.CONCRETE.white())
+                setBlock(BlockPos(x, 64, z), Blocks.WATER)
+                if (x in -4..4 && z in 0..6 && (x + z) % 2 == 0) {
+                    setBlock(BlockPos(x, 65, z), Blocks.LILY_PAD)
+                }
+            }
+        }
+    }
+
     private data class PixelEvidence(val x: Int, val y: Int, val before: Rgb, val after: Rgb)
 
     private data class PixelSample(val x: Int, val y: Int, val color: Rgb)
+
+    private data class LilyPadPixelEvidence(val x: Int, val y: Int, val original: Rgb, val locked: Rgb, val greenUnlocked: Rgb)
+
+    private data class WaterPixelEvidence(val x: Int, val y: Int, val original: Rgb, val locked: Rgb, val greenUnlocked: Rgb)
 
     private data class Rgb(val red: Int, val green: Int, val blue: Int) {
         val channelSpread: Int = maxOf(abs(red - green), abs(red - blue), abs(green - blue))
@@ -242,8 +362,14 @@ class GrayscaleShaderClientGameTest : FabricClientGameTest {
         const val WORLD_COLOR_DOMINANCE = 10
         const val SAMPLE_STEP = 8
         const val ENTITY_SAMPLE_STEP = 2
+        const val LILY_PAD_SAMPLE_STEP = 2
+        const val LILY_PAD_GREEN_DOMINANCE = 10
+        const val LILY_PAD_GREEN_GAIN = 8
+        const val WATER_BLUE_DOMINANCE = 20
         const val REQUIRED_WORLD_PIXELS = 24
         const val REQUIRED_EVIDENCE_PIXELS = 12
         const val REQUIRED_ENTITY_EVIDENCE_PIXELS = 24
+        const val REQUIRED_LILY_PAD_SAMPLES = 24
+        const val REQUIRED_LILY_PAD_TRANSITIONS = 12
     }
 }

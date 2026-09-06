@@ -13,6 +13,8 @@ const float MIN_SATURATION = 0.12;
 const float MIN_VALUE = 0.08;
 const float HUE_FULL_MATCH = 0.035;
 const float HUE_NO_MATCH = 0.070;
+const int GREEN_DYE_ID = 13;
+const vec3 LILY_PAD_COLOR = vec3(0.1255, 0.5020, 0.1882);
 
 // Minecraft 26.2 DyeColor#getTextureDiffuseColor, in DyeColor id order.
 const vec3 DYE_COLORS[DYE_COLOR_COUNT] = vec3[](
@@ -65,6 +67,14 @@ float unlockedHueWeight(vec3 hsv) {
 
         float hueDistance = circularHueDistance(hsv.x, dyeHsv.x);
         float hueWeight = 1.0 - smoothstep(HUE_FULL_MATCH, HUE_NO_MATCH, hueDistance);
+        if (dyeId == GREEN_DYE_ID) {
+            float lilyPadHue = rgbToHsv(LILY_PAD_COLOR).x;
+            float lilyPadHueDistance = circularHueDistance(hsv.x, lilyPadHue);
+            hueWeight = max(
+                hueWeight,
+                1.0 - smoothstep(HUE_FULL_MATCH, HUE_NO_MATCH, lilyPadHueDistance)
+            );
+        }
         float saturationSimilarity = 1.0 - smoothstep(0.35, 0.85, abs(hsv.y - dyeHsv.y));
         weight = max(weight, hueWeight * saturationSimilarity);
     }
