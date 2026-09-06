@@ -256,6 +256,8 @@ object CuratedColorMap {
         curated(DyeColor.GREEN, "turtle_scute")
         curated(DyeColor.GREEN, "turtle_helmet")
 
+        curated(DyeColor.GRAY, "pale_oak_leaves")
+
         // ice
         curated(DyeColor.LIGHT_BLUE, "ice")
 
