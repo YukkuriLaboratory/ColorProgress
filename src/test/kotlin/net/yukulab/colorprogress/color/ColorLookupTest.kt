@@ -32,6 +32,18 @@ class ColorLookupTest {
     }
 
     @Test
+    fun `classifies cherry plants and pink petals as pink`() {
+        assertEquals(DyeColor.PINK, ColorLookup.colorOf(Items.CHERRY_LEAVES))
+        assertEquals(DyeColor.PINK, ColorLookup.colorOf(Items.CHERRY_SAPLING))
+        assertEquals(DyeColor.PINK, ColorLookup.colorOf(Items.PINK_PETALS))
+        assertEquals(DyeColor.PINK, ColorLookup.colorOf(Blocks.CHERRY_LEAVES.defaultBlockState()))
+        assertEquals(DyeColor.PINK, ColorLookup.colorOf(Blocks.CHERRY_SAPLING.defaultBlockState()))
+        assertEquals(DyeColor.PINK, ColorLookup.colorOf(Blocks.POTTED_CHERRY_SAPLING.defaultBlockState()))
+        assertEquals(DyeColor.BROWN, ColorLookup.colorOf(Items.CHERRY_LOG))
+        assertEquals(DyeColor.BROWN, ColorLookup.colorOf(Items.CHERRY_PLANKS))
+    }
+
+    @Test
     fun `defines one item and block tag for every dye color`() {
         assertEquals(DyeColor.VALUES.toSet(), ColorTags.itemTags.keys)
         assertEquals(DyeColor.VALUES.toSet(), ColorTags.blockTags.keys)

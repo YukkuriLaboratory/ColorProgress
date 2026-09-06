@@ -308,7 +308,10 @@ object CuratedColorMap {
         curated(DyeColor.ORANGE, "oxidized_lightning_rod")
         curated(DyeColor.ORANGE, "waxed_oxidized_lightning_rod")
 
-        // brain coral, peony, spore blossom, pearlescent froglight
+        curated(DyeColor.PINK, "cherry_leaves")
+        curated(DyeColor.PINK, "cherry_sapling")
+        curated(DyeColor.PINK, "potted_cherry_sapling")
+        curated(DyeColor.PINK, "pink_petals")
         curated(DyeColor.PINK, "brain_coral")
         curated(DyeColor.PINK, "brain_coral_fan")
         curated(DyeColor.PINK, "brain_coral_block")
