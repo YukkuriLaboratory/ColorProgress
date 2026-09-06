@@ -3,6 +3,7 @@
 #include "/lib/colorprogress_unlocked.glsl"
 
 uniform sampler2D colortex0;
+uniform sampler2D colortex1;
 
 in vec2 texcoord;
 
@@ -83,7 +84,8 @@ float unlockedHueWeight(vec3 hsv) {
 
 void main() {
     vec4 scene = texture(colortex0, texcoord);
-    if (UNLOCKED_MASK == 65535) {
+    float altarFlag = texture(colortex1, texcoord).r;
+    if (altarFlag > 0.5 || UNLOCKED_MASK == 65535) {
         color = scene;
         return;
     }
