@@ -221,6 +221,46 @@ class GrayscaleShaderClientGameTest : FabricClientGameTest {
             }
             check(foliageFailures.isEmpty()) { foliageFailures.joinToString("; ") }
             check(exemptionFailures.isEmpty()) { exemptionFailures.joinToString("; ") }
+            val isolationFailures = mutableListOf<String>()
+            val isolationCases = listOf(
+                Triple("lime", Blocks.WOOL.pick(DyeColor.LIME), DyeColor.LIME to DyeColor.GREEN),
+                Triple("red", Blocks.WOOL.red(), DyeColor.RED to DyeColor.PINK),
+                Triple("pink", Blocks.WOOL.pick(DyeColor.PINK), DyeColor.PINK to DyeColor.RED),
+                Triple("blue", Blocks.WOOL.pick(DyeColor.BLUE), DyeColor.BLUE to DyeColor.LIGHT_BLUE),
+                Triple("light-blue", Blocks.WOOL.pick(DyeColor.LIGHT_BLUE), DyeColor.LIGHT_BLUE to DyeColor.BLUE),
+                Triple("pale-oak", Blocks.PALE_OAK_LEAVES, DyeColor.GRAY to DyeColor.GREEN),
+            )
+            for ((name, block, colors) in isolationCases) {
+                singleplayer.server.runOnServer(
+                    FailableConsumer { server ->
+                        for (x in -6..6) {
+                            for (z in -1..7) {
+                                val state = block.defaultBlockState()
+                                server.overworld().setBlockAndUpdate(
+                                    BlockPos(x, 65, z),
+                                    if (block is LeavesBlock) state.setValue(LeavesBlock.PERSISTENT, true) else state,
+                                )
+                            }
+                        }
+                    },
+                )
+                context.waitTick()
+                singleplayer.connection.waitForClientboundPackets()
+                applyMask(context, 65535)
+                singleplayer.connection.waitForChunksRender(false)
+                val original = readScreenshot(takeScreenshot(context, "isolation-$name-original"))
+                applyMask(context, 0)
+                singleplayer.connection.waitForChunksRender(false)
+                val locked = readScreenshot(takeScreenshot(context, "isolation-$name-locked"))
+                applyMask(context, 1 shl colors.first.ordinal)
+                singleplayer.connection.waitForChunksRender(false)
+                val own = readScreenshot(takeScreenshot(context, "isolation-$name-own"))
+                applyMask(context, 1 shl colors.second.ordinal)
+                singleplayer.connection.waitForChunksRender(false)
+                val other = readScreenshot(takeScreenshot(context, "isolation-$name-other"))
+                isolationEvidence(name, original, locked, own, other)?.let { isolationFailures += it }
+            }
+            check(isolationFailures.isEmpty()) { isolationFailures.joinToString("; ") }
         }
 
         context.waitForScreen(TitleScreen::class.java)
@@ -483,6 +523,44 @@ class GrayscaleShaderClientGameTest : FabricClientGameTest {
         } else {
             "$name foliage: samples=${samples.size}, gray=$desaturated, restored=$restored, leaks=$leaks"
         }
+    }
+
+    private fun isolationEvidence(
+        name: String,
+        original: BufferedImage,
+        locked: BufferedImage,
+        own: BufferedImage,
+        other: BufferedImage,
+    ): String? {
+        val samples = mutableListOf<PixelEvidence>()
+        var gray = 0
+        var restored = 0
+        var leaks = 0
+        for (y in original.height / 2 until original.height * 3 / 5) {
+            for (x in original.width * 2 / 5 until original.width * 3 / 5) {
+                val rgb = Rgb.fromArgb(original.getRGB(x, y))
+                if (name == "pale-oak") {
+                    if (rgb.channelSpread > 12 || rgb.red !in 40..160) continue
+                } else if (rgb.channelSpread < 30) {
+                    continue
+                }
+                val before = Rgb.fromArgb(locked.getRGB(x, y))
+                val after = Rgb.fromArgb(own.getRGB(x, y))
+                samples += PixelEvidence(x, y, rgb, after)
+                if (before.channelSpread <= 2) gray++
+                if (name == "pale-oak") {
+                    if (after.channelSpread <= 2 && before.maxChannelDifference(after) <= 2) restored++
+                } else if (after.channelSpread >= rgb.channelSpread * 0.8) {
+                    restored++
+                }
+                if (Rgb.fromArgb(other.getRGB(x, y)).channelSpread > 2) leaks++
+            }
+        }
+        val evidence = "$name world isolation: samples=${samples.size}, gray=$gray, restored=$restored, leaks=$leaks, RGB=${samples.take(
+            8,
+        )}"
+        println("ColorProgress $evidence")
+        return if (samples.size >= 24 && gray == samples.size && restored >= samples.size * 0.95 && leaks == 0) null else evidence
     }
 
     private fun skyExemptionEvidence(original: BufferedImage, locked: BufferedImage): String? {

@@ -24,6 +24,7 @@ class GrayscaleGuiClientGameTest : FabricClientGameTest {
         context.worldBuilder().create().use {
             configureGui(context)
             verifyInventoryDesaturation(context)
+            verifyColorIsolation(context)
             verifyGreenItems(context)
             verifyAltarExemption(context)
             context.setScreen { null }
@@ -63,6 +64,53 @@ class GrayscaleGuiClientGameTest : FabricClientGameTest {
             "Inventory red wool did not transition from grayscale to red: count=${evidence.size}, examples=${evidence.take(12)}"
         }
         println("ColorProgress inventory GUI evidence: count=${evidence.size}, examples=${evidence.take(12)}")
+    }
+
+    private fun verifyColorIsolation(context: ClientGameTestContext) {
+        val cases = listOf(
+            Triple("lime", Items.WOOL.pick(DyeColor.LIME), DyeColor.LIME to DyeColor.GREEN),
+            Triple("red", Items.WOOL.pick(DyeColor.RED), DyeColor.RED to DyeColor.PINK),
+            Triple("pink", Items.WOOL.pick(DyeColor.PINK), DyeColor.PINK to DyeColor.RED),
+            Triple("blue", Items.WOOL.pick(DyeColor.BLUE), DyeColor.BLUE to DyeColor.LIGHT_BLUE),
+            Triple("light-blue", Items.WOOL.pick(DyeColor.LIGHT_BLUE), DyeColor.LIGHT_BLUE to DyeColor.BLUE),
+            Triple("pale-oak", Items.PALE_OAK_LEAVES, DyeColor.GRAY to DyeColor.GREEN),
+        )
+        val failures = mutableListOf<String>()
+        for ((name, item, colors) in cases) {
+            context.setScreen {
+                val player = checkNotNull(Minecraft.getInstance().player)
+                player.inventoryMenu.getSlot(INVENTORY_MENU_SLOT).set(ItemStack(item))
+                InventoryScreen(player)
+            }
+            context.waitForScreen(InventoryScreen::class.java)
+            applyMask(context, 65535)
+            val original = readScreenshot(takeScreenshot(context, "gui-isolation-$name-original"))
+            applyMask(context, 0)
+            val locked = readScreenshot(takeScreenshot(context, "gui-isolation-$name-locked"))
+            applyMask(context, 1 shl colors.first.ordinal)
+            val own = readScreenshot(takeScreenshot(context, "gui-isolation-$name-own"))
+            applyMask(context, 1 shl colors.second.ordinal)
+            val other = readScreenshot(takeScreenshot(context, "gui-isolation-$name-other"))
+            val samples = pixelEvidence(original, locked, inventoryIconRegion(original)) { rgb, _ ->
+                if (name == "pale-oak") rgb.channelSpread in 1..12 && rgb.red in 40..160 else rgb.channelSpread >= 30
+            }
+            val gray = samples.count { it.after.channelSpread <= 2 }
+            val restored = samples.count {
+                val after = Rgb.fromArgb(own.getRGB(it.x, it.y))
+                if (name == "pale-oak") {
+                    after.channelSpread <= 2 && abs(after.red - it.after.red) <= 2
+                } else {
+                    after.channelSpread >= it.before.channelSpread * 0.8
+                }
+            }
+            val leaks = samples.count { Rgb.fromArgb(other.getRGB(it.x, it.y)).channelSpread > 2 }
+            val evidence = "$name GUI isolation: samples=${samples.size}, gray=$gray, restored=$restored, leaks=$leaks, RGB=${samples.take(
+                8,
+            )}"
+            println("ColorProgress $evidence")
+            if (samples.size < 8 || gray != samples.size || restored < samples.size * 0.95 || leaks != 0) failures += evidence
+        }
+        check(failures.isEmpty()) { failures.joinToString("; ") }
     }
 
     private fun verifyGreenItems(context: ClientGameTestContext) {

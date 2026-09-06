@@ -391,3 +391,127 @@ Verification: `/tmp/run-clienttest-headless.sh runClientGameTest` passed;
 tests, 21 required server tests); `nix develop -c ./gradlew runGameTest --rerun-tasks`
 passed all 21 required tests again. Kotlin LSP remains unavailable; actual Kotlin
 compilation, ktlint and Iris runtime compilation supplied the validation.
+
+## 2026-09-06: exclusive nearest-anchor ownership
+
+The former loop skipped locked colors and took the maximum of every unlocked
+anchor window. A pixel could therefore return under multiple unrelated masks.
+The failing-first world screenshots found 8208/8208 lime pixels restored by GREEN
+and 8208/8208 red pixels restored by PINK. Blue/light-blue already happened to be
+isolated in these fixtures, but their windows overlap elsewhere.
+
+### Complete anchor audit
+
+Calculated from the actual GLSL RGB table, before client execution (degrees):
+
+| Dye | Base hue | Saturation | Supplemental ownership anchors (H, S) |
+|---|---:|---:|---|
+| WHITE | 170.043 | .0235 | excluded by saturation |
+| ORANGE | 27.003 | .8836 | - |
+| MAGENTA | 304.957 | .6080 | - |
+| LIGHT_BLUE | 194.622 | .7339 | - |
+| YELLOW | 48.189 | .7599 | - |
+| LIME | 85.355 | .8442 | - |
+| PINK | 342.109 | .4280 | (287,.40), (307,.40), new (311,.54) |
+| GRAY | 196.389 | .1343 | - |
+| LIGHT_GRAY | 60.000 | .0382 | excluded by saturation |
+| CYAN | 180.000 | .8589 | - |
+| PURPLE | 278.957 | .7282 | - |
+| BLUE | 235.633 | .6471 | - |
+| BROWN | 25.183 | .6183 | - |
+| GREEN | 77.655 | .8225 | (89,.64), (94,.40), lily (129.992,.75), new inventory (102,.87) |
+| RED | 3.481 | .7841 | - |
+| BLACK | 240.000 | .1213 | - |
+
+LIME is **85.36 degrees**, not 95-100. Lily's actual anchor is 129.99 degrees;
+138.5 was the lit-world observation. GRAY and BLACK narrowly exceed the .12
+target gate, so pure hue nearest-neighbor would incorrectly steal blue pixels.
+
+Adjacent different-owner anchors, clockwise, with pure-hue midpoint reference:
+
+| Neighboring anchors | Midpoint degrees |
+|---|---:|
+| RED / BROWN | 14.332 |
+| BROWN / ORANGE | 26.093 |
+| ORANGE / YELLOW | 37.596 |
+| YELLOW / GREEN | 62.922 |
+| GREEN / LIME | 81.505 |
+| LIME / GREEN foliage | 87.178 |
+| GREEN lily / CYAN | 154.996 |
+| CYAN / LIGHT_BLUE | 187.311 |
+| LIGHT_BLUE / GRAY | 195.506 |
+| GRAY / BLUE | 216.011 |
+| BLUE / BLACK | 237.816 |
+| BLACK / PURPLE | 259.479 |
+| PURPLE / PINK shade | 282.979 |
+| PINK shade / MAGENTA | 295.978 |
+| MAGENTA / PINK cherry | 305.978 |
+| PINK / RED (wrap) | 352.795 |
+
+Every listed neighbor overlaps the old 25.2-degree-radius support. Non-neighbor
+overlaps also include red/orange, red/yellow, brown/yellow, orange/green,
+yellow/lime, yellow/green-foliage/grass, green/lime versus other green anchors,
+cyan/gray, light-blue/blue/black, gray/black, blue/purple, purple/magenta,
+purple/pink-cherry, and magenta/pink-base/warm. More generally any two anchors
+at circular separation <50.4 degrees have overlapping hue support. Same-owner
+midpoints (foliage/grass 91.5, grass/item 98, item/lily 115.996,
+pink-cherry/warm 309, warm/base 326.554) cannot cause cross-color leakage.
+
+Both shaders now select exactly one owner over **all** eligible anchors,
+independently of the unlock mask. Selection minimizes
+`circularHueDistance^2 + (0.25 * saturationDifference)^2` (equivalently argmax
+of negative distance). Strict `<` gives deterministic first-anchor tie breaking.
+The table's hue midpoints are references, not unconditional runtime boundaries:
+in normalized H/S coordinates the pairwise boundary is
+`H=(Ha+Hb)/2 + .0625*((S-Sb)^2-(S-Sa)^2)/(2*(Hb-Ha))`, locally unwrapped.
+This saturation term is necessary to preserve oak/grass/cherry while separating
+the neighboring dyes. A plateaued smoothstep-weight argmax alone is not nearest
+assignment: many anchors simultaneously score 1 and would depend on ID order.
+
+Only the chosen owner's unlock bit is consulted. Its original maximum anchor
+weight still determines restoration strength; all chroma/value gates and the
+all-unlocked/altar bypasses are unchanged. Two extra **ownership-only** anchors
+preserve previously verified ranges: oak inventory 100-102 degrees already
+recorded above, and warm cherry RGB(164,75,148), H=310.8/S=.543. They do not widen
+the old restoration windows. Pale oak receives no shader anchor.
+
+This guarantees exclusive pixel ownership, not perfect semantic material
+recognition: equal final H/S pixels from different materials remain ambiguous,
+particularly orange/brown and biome/lighting-shifted foliage.
+
+### Pixel and data evidence
+
+| New case | World samples / restored or unchanged / wrong-mask leaks | GUI samples / restored or unchanged / leaks |
+|---|---|---|
+| LIME, wrong GREEN | 8208 / 8208 / 0 | 176 / 176 / 0 |
+| RED, wrong PINK | 8208 / 8208 / 0 | 176 / 176 / 0 |
+| PINK, wrong RED | 8208 / 8208 / 0 | 171 / 171 / 0 |
+| BLUE, wrong LIGHT_BLUE | 8208 / 8208 / 0 | 176 / 176 / 0 |
+| LIGHT_BLUE, wrong BLUE | 8208 / 8208 / 0 | 176 / 176 / 0 |
+| Pale oak, GRAY and GREEN | 1033 / 1033 / 0 | 131 / 131 / 0 |
+
+New wool cases require >=80% original channel spread on >=95% selected pixels,
+and <=2 spread for **every** locked/wrong-mask sample. This preserves the existing
+light-blue soft fade (e.g. (27,100,175) -> (37,98,161)); full RGB equality was
+already false before this fix. Existing assertions were not weakened.
+World oak/grass remain 5548/5548 and 5425/5425 restored. Cherry remains 5233
+restored of 5486 selected (small animated-pixel count drift, still >95%).
+Lily retains 2684 transitions and zero water leaks; altar 1128, neighboring wool
+31421, sky 5350/0 leaks, covering leaves 687/0 leaks, altar holes 80/80.
+GUI lily/oak/grass retain 150/150, 98/98, 72/72. PNGs: `build/isolation-*` and
+`build/gui-isolation-*`, alongside the existing regression screenshots.
+
+`CuratedColorMap` and both item/block green+gray tags move only pale_oak_leaves
+to GRAY. Pale wood is pale cream/tan rather than the reported gray foliage;
+logs/planks and other pale-oak entries are deliberately unchanged. GUI leaf RGB
+(88,93,87), S=.065, remains (92,92,92) with GRAY unlocked, as intended by the
+.12 saturation gate. Lit world leaves can be bluer, e.g. (43,45,53), but likewise
+remain (45,45,45) under GRAY. The test asserts unchanged grayscale rather than
+claiming every lit pixel has saturation below .12. GUI neutral slot-background
+pixels are excluded from leaf evidence.
+
+Gates passed: `/tmp/run-clienttest-headless.sh runClientGameTest` and
+`nix develop -c ./gradlew ktlintFormat test build runGameTest --rerun-tasks`
+(39 tasks actually executed; all 20 required server tests passed after the
+parallel Example cleanup). LSP daemon was unreachable; Kotlin compilation,
+ktlint, unit tests and real Iris/GUI shader execution supplied validation.
