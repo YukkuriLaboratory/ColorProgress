@@ -272,3 +272,57 @@ Recommended verification:
 - Minecraft 26.2 loom sources inspected locally: `Minecraft#reloadResourcePacks`, `LivingEntityRenderer#submit`, `EntityRenderer#extractRenderState`, and `DyeColor`.
 - Fabric Client GameTest API 6.0.1 source: `TestServerConnection` and `TestServerConnectionImpl` (`waitForClientboundPackets`, `waitForChunksRender`), plus `TestInput#lookAt`.
 - Installed Iris 1.11.2 jar inspected locally: `IdMap` loads `block.properties`; `SodiumCoreTransformer`/`SodiumTransformer` replace compatibility `mc_Entity` with the packed Sodium terrain material ID; `ProgramDirectives` parses `DRAWBUFFERS` from fragment shader comments.
+
+## 2026-09-06: synchronized foliage and GUI hue coverage
+
+The world `final.fsh` and GUI `gui_grayscale.fsh` now contain the same dye palette,
+supplemental anchors, and per-anchor hue/saturation weighting. GREEN includes the
+existing lily-pad tint plus measured foliage (89 degrees, saturation 0.64) and
+grass (94 degrees, saturation 0.40). PINK includes cherry shade/petal anchors at
+287 and 307 degrees (saturation 0.40). Every anchor retains the original
+0.035/0.070 full/no-match window; MIN_SATURATION and MIN_VALUE are unchanged.
+Supplemental anchors compare saturation against their own reference, not the green dye.
+
+Measurements came from one instrumented shaders-OFF capture per block, using
+`Color.RGBtoHSB` on the central top-face region. Transparent leaf holes exposing
+water/lily pads are excluded by RGB dominance, not mistaken for leaf colors.
+The first capture gave oak 86.00–91.58 degrees (median 88.97), grass 92.73–96.00
+(median 94.05), and cherry petals 275.17–319.02 (median 289.18). Representative
+RGBs are oak (51,73,26), grass (56,73,43), and cherry (173,130,192).
+The cherry range requires two narrow anchors rather than widening a global window.
+Leaf fixtures are persistent to prevent decay between captures; each Iris reload
+waits for chunk rendering. Do not run another client/datagen deployment against
+the shared runtime while these captures execute (an initial run lost its pack).
+
+Final headless pixel evidence (`build/{oak,grass,cherry}-{sanity,locked,green,pink}.png`):
+
+| Surface | Selected samples | Gray at mask=0 | Restored within 8 RGB levels | Wrong-color leaks |
+|---|---:|---:|---:|---:|
+| Oak, GREEN | 5548 | 5548 | 5548 | 0 under PINK |
+| Grass, GREEN | 5425 | 5425 | 5425 | 0 under PINK |
+| Cherry petals, PINK | 5482 | 5482 | 5233 | 0 under GREEN |
+
+The per-scene restoration gate is at least 95%; cherry is 95.46%, not a claim of
+bit-identical restoration for every shaded/animated pixel. This is hue grading,
+not tag-based material recoloring: genuine green texels/background visible through
+cherry leaves can still follow GREEN. Data-side cherry classification is separate.
+
+Inventory captures (`build/gui-{lily-pad,oak,grass}-{original,locked,green}.png`)
+restore 150/150 lily-pad, 98/98 oak, and 72/72 grass selected pixels. GUI full-color
+references use mask=65535. The GUI lily-pad hue is actually 107.03–108.57 degrees,
+not the world fixed tint's 138.5; oak icons are 100.00–102.16 degrees. The synchronized
+supplemental anchors cover these too. Full-restoration selection excludes V<0.16,
+where the existing dark-pixel fade intentionally suppresses chroma (e.g. oak
+RGB(12,28,4)); this fade has not been weakened.
+
+Scope is the default test-world foliage/grass tint and inventory defaults.
+Swamp and dark-forest biome tints are out of scope. Added pink anchors overlap
+some purple/magenta hues; a final pixel classifier cannot distinguish identical
+hues belonging to different materials.
+
+Verification passed: `/tmp/run-clienttest-headless.sh runClientGameTest`,
+`nix develop -c ./gradlew ktlintFormat test build runGameTest`, and
+`nix develop -c ./gradlew runGameTest --rerun-tasks` (21/21 required server tests).
+Existing red wool, sheep, altar exemption, lily-pad block and water-leak assertions
+remain unchanged and pass. Kotlin LSP is unavailable; Gradle compilation and
+ktlint provide the source checks.

@@ -24,6 +24,7 @@ class GrayscaleGuiClientGameTest : FabricClientGameTest {
         context.worldBuilder().create().use {
             configureGui(context)
             verifyInventoryDesaturation(context)
+            verifyGreenItems(context)
             verifyAltarExemption(context)
             context.setScreen { null }
             context.waitForScreen(null)
@@ -62,6 +63,36 @@ class GrayscaleGuiClientGameTest : FabricClientGameTest {
             "Inventory red wool did not transition from grayscale to red: count=${evidence.size}, examples=${evidence.take(12)}"
         }
         println("ColorProgress inventory GUI evidence: count=${evidence.size}, examples=${evidence.take(12)}")
+    }
+
+    private fun verifyGreenItems(context: ClientGameTestContext) {
+        for ((name, item) in listOf("lily-pad" to Items.LILY_PAD, "oak" to Items.OAK_LEAVES, "grass" to Items.GRASS_BLOCK)) {
+            context.setScreen {
+                val player = checkNotNull(Minecraft.getInstance().player)
+                player.inventoryMenu.getSlot(INVENTORY_MENU_SLOT).set(ItemStack(item))
+                InventoryScreen(player)
+            }
+            context.waitForScreen(InventoryScreen::class.java)
+            applyMask(context, 65535)
+            val original = readScreenshot(takeScreenshot(context, "gui-$name-original"))
+            applyMask(context, 0)
+            val locked = readScreenshot(takeScreenshot(context, "gui-$name-locked"))
+            applyMask(context, 1 shl DyeColor.GREEN.ordinal)
+            val green = readScreenshot(takeScreenshot(context, "gui-$name-green"))
+            val region = inventoryIconRegion(original)
+            val samples = pixelEvidence(original, locked, region) { color, gray ->
+                color.green - maxOf(color.red, color.blue) >= 10 && color.green >= 41 &&
+                    gray.channelSpread <= GRAYSCALE_TOLERANCE
+            }
+            val restored = samples.count {
+                val after = Rgb.fromArgb(green.getRGB(it.x, it.y))
+                maxOf(abs(it.before.red - after.red), abs(it.before.green - after.green), abs(it.before.blue - after.blue)) <= 8
+            }
+            println("ColorProgress $name GUI evidence: samples=${samples.size}, restored=$restored, RGB=${samples.take(8)}")
+            check(samples.size >= REQUIRED_ICON_PIXELS && restored >= samples.size * 0.95) {
+                "$name icon did not fully restore: samples=${samples.size}, restored=$restored"
+            }
+        }
     }
 
     private fun verifyAltarExemption(context: ClientGameTestContext) {

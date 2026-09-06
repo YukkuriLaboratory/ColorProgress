@@ -11,6 +11,7 @@ import net.minecraft.world.entity.EntityTypes
 import net.minecraft.world.item.DyeColor
 import net.minecraft.world.level.GameType
 import net.minecraft.world.level.block.Blocks
+import net.minecraft.world.level.block.LeavesBlock
 import net.yukulab.colorprogress.registry.ModBlocks
 import org.apache.commons.lang3.function.FailableConsumer
 import java.awt.image.BufferedImage
@@ -158,6 +159,41 @@ class GrayscaleShaderClientGameTest : FabricClientGameTest {
                 readScreenshot(lilyGreenUnlockedScreenshot),
             )
             println("ColorProgress lily-pad shader screenshot evidence: $lilyEvidence")
+
+            val foliageFailures = mutableListOf<String>()
+            for ((name, block) in listOf("oak" to Blocks.OAK_LEAVES, "grass" to Blocks.GRASS_BLOCK, "cherry" to Blocks.CHERRY_LEAVES)) {
+                singleplayer.server.runOnServer(
+                    FailableConsumer { server ->
+                        val level = server.overworld()
+                        for (x in -6..6) {
+                            for (z in -1..7) {
+                                val state = block.defaultBlockState()
+                                level.setBlockAndUpdate(
+                                    BlockPos(x, 65, z),
+                                    if (block is LeavesBlock) state.setValue(LeavesBlock.PERSISTENT, true) else state,
+                                )
+                            }
+                        }
+                    },
+                )
+                singleplayer.connection.waitForClientboundPackets()
+                setIrisShadersEnabled(context, false)
+                singleplayer.connection.waitForChunksRender(false)
+                val original = readScreenshot(takeScreenshot(context, "$name-sanity"))
+                setIrisShadersEnabled(context, true)
+                applyMask(context, 0)
+                singleplayer.connection.waitForChunksRender(false)
+                val locked = readScreenshot(takeScreenshot(context, "$name-locked"))
+                applyMask(context, 1 shl DyeColor.GREEN.ordinal)
+                singleplayer.connection.waitForChunksRender(false)
+                val green = readScreenshot(takeScreenshot(context, "$name-green"))
+                applyMask(context, 1 shl DyeColor.PINK.ordinal)
+                singleplayer.connection.waitForChunksRender(false)
+                val pink = readScreenshot(takeScreenshot(context, "$name-pink"))
+                val failure = foliageEvidence(name, original, locked, green, pink)
+                if (failure != null) foliageFailures += failure
+            }
+            check(foliageFailures.isEmpty()) { foliageFailures.joinToString("; ") }
         }
 
         context.waitForScreen(TitleScreen::class.java)
@@ -376,6 +412,50 @@ class GrayscaleShaderClientGameTest : FabricClientGameTest {
         }
         return "sampled pixels=${samples.size}, matching transitions=${transitions.size}, " +
             "water samples=${waterSamples.size}, water leaks=${waterLeaks.size}, examples=${transitions.take(12)}"
+    }
+
+    private fun foliageEvidence(
+        name: String,
+        original: BufferedImage,
+        locked: BufferedImage,
+        green: BufferedImage,
+        pink: BufferedImage,
+    ): String? {
+        val samples = mutableListOf<Rgb>()
+        var desaturated = 0
+        var restored = 0
+        var leaks = 0
+        for (y in original.height / 2 until original.height * 3 / 5) {
+            for (x in original.width * 2 / 5 until original.width * 3 / 5) {
+                val rgb = Rgb.fromArgb(original.getRGB(x, y))
+                if (rgb.channelSpread < 30) continue
+                // Exclude water and lily pads visible through transparent leaf texels.
+                if (name == "cherry") {
+                    if (rgb.red - rgb.green < 20 || rgb.blue - rgb.green < 20) continue
+                } else if (rgb.green - maxOf(rgb.red, rgb.blue) < 10) {
+                    continue
+                }
+                samples += rgb
+                val before = Rgb.fromArgb(locked.getRGB(x, y))
+                val after = Rgb.fromArgb((if (name == "cherry") pink else green).getRGB(x, y))
+                val other = Rgb.fromArgb((if (name == "cherry") green else pink).getRGB(x, y))
+                if (before.channelSpread <= GRAYSCALE_TOLERANCE) desaturated++
+                if (before.channelSpread <= GRAYSCALE_TOLERANCE && rgb.maxChannelDifference(after) <= 8) restored++
+                if (other.channelSpread > GRAYSCALE_TOLERANCE) leaks++
+            }
+        }
+        val hues = samples.map { java.awt.Color.RGBtoHSB(it.red, it.green, it.blue, null)[0] * 360 }.sorted()
+        println(
+            "ColorProgress $name foliage evidence: samples=${samples.size}, gray=$desaturated, restored=$restored, leaks=$leaks, " +
+                "hueRange=${hues.firstOrNull()}..${hues.lastOrNull()}, median=${hues.getOrNull(
+                    hues.size / 2,
+                )}, RGB=${samples.distinct().take(24)}",
+        )
+        return if (samples.size >= 24 && desaturated == samples.size && restored >= samples.size * 0.95 && leaks == 0) {
+            null
+        } else {
+            "$name foliage: samples=${samples.size}, gray=$desaturated, restored=$restored, leaks=$leaks"
+        }
     }
 
     private fun buildColoredRoom(setBlock: (BlockPos, net.minecraft.world.level.block.Block) -> Unit) {
