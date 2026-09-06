@@ -3,7 +3,9 @@
 	"package": "net.yukulab.colorprogress.mixin.client",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
-		"ExampleClientMixin"
+		"ExampleClientMixin",
+		"GameRendererGrayscaleMixin",
+		"GuiRendererGrayscaleMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

@@ -46,6 +46,9 @@ class AltarScreen(menu: AltarMenu, inventory: Inventory, title: Component) :
     }
 
     override fun extractBackground(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {
+        // Marks the GUI stratum boundary so the grayscale pass runs after the world and
+        // HUD are drawn but before this screen's contents, keeping the altar UI colored.
+        graphics.blurBeforeThisStratum()
         super.extractBackground(graphics, mouseX, mouseY, partialTick)
         renderPanelBackground(graphics, leftPos, topPos, IMAGE_WIDTH, IMAGE_HEIGHT)
         renderSlotBackings(graphics)
