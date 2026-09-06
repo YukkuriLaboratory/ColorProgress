@@ -29,7 +29,8 @@ public abstract class GuiRendererGrayscaleMixin {
 		Minecraft minecraft = Minecraft.getInstance();
 		if (minecraft.isGameLoadFinished() && minecraft.gui.screen() instanceof AltarScreen) {
 			GuiGrayscalePass.process();
+		} else {
+			gameRenderer.processBlurEffect();
 		}
-		gameRenderer.processBlurEffect();
 	}
 }

@@ -49,7 +49,9 @@ class AltarScreen(menu: AltarMenu, inventory: Inventory, title: Component) :
         // Marks the GUI stratum boundary so the grayscale pass runs after the world and
         // HUD are drawn but before this screen's contents, keeping the altar UI colored.
         graphics.blurBeforeThisStratum()
-        super.extractBackground(graphics, mouseX, mouseY, partialTick)
+        // Skipping super here is deliberate: its fullscreen dimming gradient would cover
+        // the desaturated world and HUD that must stay visible behind the altar panel.
+        minecraft.gui.hud.extractDeferredSubtitles()
         renderPanelBackground(graphics, leftPos, topPos, IMAGE_WIDTH, IMAGE_HEIGHT)
         renderSlotBackings(graphics)
     }
