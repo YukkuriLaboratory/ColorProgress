@@ -80,5 +80,5 @@ GitHub Actions（`.github/workflows/build.yml`）がpush/PRで `./gradlew build`
 描画・シェーダー系のバグ報告は、必ずクライアントゲームテストの画像検証ケースとして再現してから修正し、修正後もそのケースで回帰を固定する。
 
 - パターン: `GrayscaleShaderClientGameTest` / `GrayscaleGuiClientGameTest` / `AltarScreenClientGameTest`（FabricClientGameTest + `takeScreenshot` + ImageIOピクセルアサーション）に従う。
-- ヘッドレス実行は `/tmp/run-clienttest-headless.sh`（Xvfb :99）経由。消失時は再生成する。
+- ヘッドレス実行はリポジトリ内の `scripts/run-clienttest-headless.sh`（Xvfb :99）経由。`COLORPROGRESS_DISPLAY` で表示番号を変更できる。
 - 「目視で直った」は未検証扱い。PNG上の画素証拠（遷移数・代表RGB）を出力に残すこと。

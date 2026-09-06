@@ -131,6 +131,7 @@ Java 25 以上が PATH にあれば direnv は不要です。
 ```
 
 - カラータグの再生成は `./gradlew runDatagen`。ヘッドレス環境では 26.2 のクライアント datagen が OpenGL を起動するため、GL ライブラリを `LD_LIBRARY_PATH` に指定する必要があります
+- ヘッドレス環境では `scripts/run-clienttest-headless.sh runClientGameTest` を使用します（Xvfb 経由）。
 - 描画・シェーダー系のバグ修正は、クライアントゲームテストの画像検証ケース（`takeScreenshot` + ピクセルアサーション）で再現・回帰固定する方針です
 
 ### プロジェクト構成

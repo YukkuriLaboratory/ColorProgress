@@ -320,7 +320,7 @@ Swamp and dark-forest biome tints are out of scope. Added pink anchors overlap
 some purple/magenta hues; a final pixel classifier cannot distinguish identical
 hues belonging to different materials.
 
-Verification passed: `/tmp/run-clienttest-headless.sh runClientGameTest`,
+Verification passed: `scripts/run-clienttest-headless.sh runClientGameTest` (旧 `/tmp/run-clienttest-headless.sh` コピーから移行),
 `nix develop -c ./gradlew ktlintFormat test build runGameTest`, and
 `nix develop -c ./gradlew runGameTest --rerun-tasks` (21/21 required server tests).
 Existing red wool, sheep, altar exemption, lily-pad block and water-leak assertions
@@ -386,7 +386,7 @@ leaf at (483,179) `(38,55,19)` -> `(49,49,49)`; gem through a hole at
 Existing red wool/sheep, direct altar, lily/water, oak/grass/cherry, and GUI
 assertions were not changed and all pass.
 
-Verification: `/tmp/run-clienttest-headless.sh runClientGameTest` passed;
+Verification: `scripts/run-clienttest-headless.sh runClientGameTest` passed (旧 `/tmp/run-clienttest-headless.sh` コピーから移行);
 `nix develop -c ./gradlew ktlintFormat test build runGameTest` passed (32 unit
 tests, 21 required server tests); `nix develop -c ./gradlew runGameTest --rerun-tasks`
 passed all 21 required tests again. Kotlin LSP remains unavailable; actual Kotlin
@@ -510,7 +510,7 @@ remain (45,45,45) under GRAY. The test asserts unchanged grayscale rather than
 claiming every lit pixel has saturation below .12. GUI neutral slot-background
 pixels are excluded from leaf evidence.
 
-Gates passed: `/tmp/run-clienttest-headless.sh runClientGameTest` and
+Gates passed: `scripts/run-clienttest-headless.sh runClientGameTest` and
 `nix develop -c ./gradlew ktlintFormat test build runGameTest --rerun-tasks`
 (39 tasks actually executed; all 20 required server tests passed after the
 parallel Example cleanup). LSP daemon was unreachable; Kotlin compilation,
