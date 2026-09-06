@@ -109,6 +109,7 @@ The output interpolates between Rec.709 luminance grayscale and the original pix
 - **Lily pads:** their fixed block tint `0x208030` is much bluer than vanilla GREEN dye. In the client game test, shaders-off lit pixels such as `(15, 54, 27)` had hue about 138.5 degrees, while GREEN dye's classifier anchor is about 77.7 degrees; the previous 25.2-degree no-match radius therefore left lily pads in an unclassified band. GREEN now has a second hue anchor at the vanilla lily-pad tint, using the same narrow soft thresholds. Sampled water remained blue-dominant and far outside this added band.
 - **Transparency/emissive/glint/particles:** if present in `colortex0` before `final`, they are processed. Content rendered after the world pipeline (notably some GUI paths) is outside the guarantee.
 - **All colors unlocked:** the prototype has an explicit `UNLOCKED_MASK == 65535` bypass, so the sampled scene is returned unchanged. Before all 16 bits are set, pixels between target hue bands or excluded for saturation/value can remain partly desaturated.
+- **Altar is always colored:** Iris 1.11.2 loads `shaders/block.properties` and maps `block.10001=colorprogress:altar` into the OptiFine-compatible terrain material attribute `mc_Entity`. The opaque altar renders through the terrain/terrain-solid path. Those two vertex programs compare `mc_Entity.x` with `10001`, and their fragment programs use `/* DRAWBUFFERS:01 */` to write the marker into `colortex1`. `final.fsh` samples that marker and returns the original scene pixel before hue classification. Other terrain writes zero, so the rest of the world still desaturates normally. The marker was kept out of shared gbuffers includes to avoid exempting entities, hands, block entities, or particles. `gbuffers_damagedblock` remains unmarked by design.
 
 ### Performance
 
@@ -168,6 +169,7 @@ Files:
 
 - `shaders/final.vsh`: documented compatibility-profile fullscreen vertex stage;
 - `shaders/final.fsh`: HSV hue-selective desaturation;
+- `shaders/block.properties`: maps `colorprogress:altar` to terrain material ID `10001`;
 - 24 explicit gbuffers programs using three shared minimal stages (untextured, textured, and textured plus lightmap): `basic`, `textured`, `textured_lit`, `skybasic`, `skytextured`, `clouds`, `terrain`, `terrain_solid`, `terrain_cutout`, `damagedblock`, `block`, `block_translucent`, `beaconbeam`, `entities`, `entities_translucent`, `armor_glint`, `spidereyes`, `hand`, `hand_water`, `weather`, `water`, `particles`, `particles_translucent`, and `lightning`;
 - `shaders/lib/colorprogress_unlocked.glsl`: generated mask include, initially zero;
 - `shaders/shaders.properties`: selects Iris's mixed opaque/translucent particle ordering;
@@ -181,7 +183,7 @@ Validation performed in this environment:
 - `nix develop -c ./gradlew ktlintFormat build` ran formatting and all ktlint checks, then failed in pre-existing/out-of-scope `src/main/kotlin/net/yukulab/colorprogress/command/AltarCommands.kt:24` because `hasPermission` is unresolved. The B1 hook did not produce a compiler diagnostic before that main-source failure, but a full green build cannot honestly be claimed.
 - Kotlin LSP diagnostics were unavailable because `kotlin-ls` is not installed.
 
-The automated suite verifies terrain and one opaque entity under Iris on llvmpipe. FPS, GUI ordering, held items, clouds, weather, water/translucent geometry, particles, block entities, beacon beams, glints, emissive eyes, and lightning have explicit current Iris programs and compile in the complete pipeline, but their individual visual appearance is not separately asserted. Real-GPU performance and driver coverage remain **UNVERIFIED**.
+The automated suite verifies terrain, one opaque entity, lily pads, and the altar exemption under Iris on llvmpipe. The altar scene compares a shaders-off reference with mask `0`, requires saturated gem pixels in the altar screen region to remain colored, and independently requires neighboring red wool to become grayscale. FPS, GUI ordering, held items, clouds, weather, water/translucent geometry, particles, block entities, beacon beams, glints, emissive eyes, and lightning have explicit current Iris programs and compile in the complete pipeline, but their individual visual appearance is not separately asserted. Real-GPU performance and driver coverage remain **UNVERIFIED**.
 
 ## 6. Client game-test rendering investigation
 
@@ -269,3 +271,4 @@ Recommended verification:
 - Original ColorProgress idea issue: <https://github.com/YukkuriLaboratory/idea/issues/1>
 - Minecraft 26.2 loom sources inspected locally: `Minecraft#reloadResourcePacks`, `LivingEntityRenderer#submit`, `EntityRenderer#extractRenderState`, and `DyeColor`.
 - Fabric Client GameTest API 6.0.1 source: `TestServerConnection` and `TestServerConnectionImpl` (`waitForClientboundPackets`, `waitForChunksRender`), plus `TestInput#lookAt`.
+- Installed Iris 1.11.2 jar inspected locally: `IdMap` loads `block.properties`; `SodiumCoreTransformer`/`SodiumTransformer` replace compatibility `mc_Entity` with the packed Sodium terrain material ID; `ProgramDirectives` parses `DRAWBUFFERS` from fragment shader comments.

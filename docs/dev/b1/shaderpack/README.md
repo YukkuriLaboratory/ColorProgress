@@ -1,6 +1,6 @@
 # ColorProgress B1 shader-pack prototype
 
-> **Visual status: UNVERIFIED (headless environment).** The pack structure and source were checked statically, but no rendered frame was observed.
+> **Visual status: verified headlessly with Iris 1.11.2, Sodium 0.9.1, and Mesa llvmpipe.** Client game tests retain PNG evidence under `build/`.
 
 ## Requirements
 
@@ -23,9 +23,10 @@
 
 For a manual smoke test without the mod, edit `UNLOCKED_MASK` in the include and use Iris's reload key. Iris 1.11.2 registers **R** as the reload key only when Iris debug options are enabled; otherwise re-apply the pack in the shader-pack screen. Useful masks are `0` (nothing), `1` (white), `2` (orange), `16384` (red), and `65535` (all 16 bits).
 
-## Expected behavior — UNVERIFIED
+## Expected behavior
 
 - With mask `0`, the rendered world scene should be grayscale.
+- `colorprogress:altar` remains in its original color at every mask, including mask `0`.
 - Unlocking a chromatic DyeColor should restore pixels near that target hue, with a soft threshold.
 - Terrain, entities, particles, weather, hand-held objects, and other content already present in `colortex0` at the `final` pass should be affected together.
 - GUI rendering after the shader pipeline may remain colored; this prototype targets the world backbuffer, not menu/UI assets.
@@ -39,5 +40,9 @@ For a manual smoke test without the mod, edit `UNLOCKED_MASK` in the include and
 - Classification is based on the final lit pixel, not block/item tags. Lighting, fog, biome tint, transparency, emissive effects, and post-processing can move a pixel into or out of a hue band.
 - A final pass cannot identify a mob type or model part. Mobs become grayscale globally, but per-body-part restoration is not implemented.
 - The hook intentionally does nothing if Iris is absent or this exact unpacked directory is absent. A zip pack cannot be edited in place by this prototype.
+
+## Altar exemption mechanism
+
+`shaders/block.properties` assigns `colorprogress:altar` material ID `10001`. Iris exposes that ID to Sodium terrain vertex shaders through the OptiFine-compatible `mc_Entity` attribute. Only `gbuffers_terrain` and `gbuffers_terrain_solid` compare that attribute and write an altar marker into `colortex1` using `/* DRAWBUFFERS:01 */`; shared entity, hand, block-entity, and particle includes remain unchanged. `final.fsh` samples `colortex1` and returns the original `colortex0` pixel whenever the marker is set, while every unmarked pixel follows the existing hue-classified desaturation. Iris parses the additional render target from the shader directive; no `shaders.properties` target declaration is required.
 
 See `../../b1-grayscale-research.md` for evidence, API details, and the per-part mob feasibility assessment.

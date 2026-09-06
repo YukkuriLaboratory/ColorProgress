@@ -11,6 +11,7 @@ import net.minecraft.world.entity.EntityTypes
 import net.minecraft.world.item.DyeColor
 import net.minecraft.world.level.GameType
 import net.minecraft.world.level.block.Blocks
+import net.yukulab.colorprogress.registry.ModBlocks
 import org.apache.commons.lang3.function.FailableConsumer
 import java.awt.image.BufferedImage
 import java.nio.file.Files
@@ -94,6 +95,35 @@ class GrayscaleShaderClientGameTest : FabricClientGameTest {
             println("ColorProgress shader screenshot evidence: $evidence")
             val entityEvidence = assertEntityShaderEvidence(lockedImage, unlockedImage)
             println("ColorProgress entity shader screenshot evidence: $entityEvidence")
+
+            singleplayer.server.runOnServer(
+                FailableConsumer { server ->
+                    val level = server.overworld()
+                    val player = singleplayer.connection.serverPlayer
+                    player.teleportTo(level, 0.5, 69.0, -4.5, emptySet(), 0.0F, 25.0F, false)
+                    level.getEntities(EntityTypes.SHEEP, { true }).forEach { it.discard() }
+                    buildAltarScene { pos, block -> level.setBlockAndUpdate(pos, block.defaultBlockState()) }
+                },
+            )
+            context.waitTick()
+            singleplayer.connection.waitForClientboundPackets()
+            context.input.lookAt(BlockPos(0, 65, 1))
+            singleplayer.connection.waitForChunksRender()
+
+            setIrisShadersEnabled(context, false)
+            singleplayer.connection.waitForChunksRender(false)
+            val altarSanityScreenshot = takeScreenshot(context, "altar-sanity")
+
+            setIrisShadersEnabled(context, true)
+            applyMask(context, 0)
+            singleplayer.connection.waitForChunksRender(false)
+            val altarLockedScreenshot = takeScreenshot(context, "altar-all-locked")
+
+            val altarEvidence = assertAltarShaderEvidence(
+                readScreenshot(altarSanityScreenshot),
+                readScreenshot(altarLockedScreenshot),
+            )
+            println("ColorProgress altar shader screenshot evidence: $altarEvidence")
 
             singleplayer.server.runOnServer(
                 FailableConsumer { server ->
@@ -242,6 +272,51 @@ class GrayscaleShaderClientGameTest : FabricClientGameTest {
         return "matching pixels=${evidence.size}, examples=${evidence.take(12)}"
     }
 
+    private fun assertAltarShaderEvidence(sanity: BufferedImage, locked: BufferedImage): String {
+        check(sanity.width == locked.width && sanity.height == locked.height) {
+            "Altar screenshot dimensions differ: ${sanity.width}x${sanity.height} and ${locked.width}x${locked.height}"
+        }
+
+        val retainedAltarPixels = mutableListOf<PixelEvidence>()
+        val desaturatedNeighborPixels = mutableListOf<PixelEvidence>()
+        for (y in ALTAR_REGION_TOP until ALTAR_REGION_BOTTOM step ALTAR_SAMPLE_STEP) {
+            for (x in ALTAR_REGION_LEFT until ALTAR_REGION_RIGHT step ALTAR_SAMPLE_STEP) {
+                val original = Rgb.fromArgb(sanity.getRGB(x, y))
+                val allLocked = Rgb.fromArgb(locked.getRGB(x, y))
+                if (
+                    original.channelSpread >= ALTAR_MIN_CHANNEL_SPREAD &&
+                    allLocked.channelSpread >= ALTAR_MIN_CHANNEL_SPREAD &&
+                    original.maxChannelDifference(allLocked) <= ALTAR_MAX_COLOR_DIFFERENCE
+                ) {
+                    retainedAltarPixels += PixelEvidence(x, y, original, allLocked)
+                }
+            }
+        }
+        for (y in NEIGHBOR_REGION_TOP until NEIGHBOR_REGION_BOTTOM step ALTAR_SAMPLE_STEP) {
+            for (x in NEIGHBOR_REGION_LEFT until NEIGHBOR_REGION_RIGHT step ALTAR_SAMPLE_STEP) {
+                val original = Rgb.fromArgb(sanity.getRGB(x, y))
+                val allLocked = Rgb.fromArgb(locked.getRGB(x, y))
+                if (
+                    original.red - maxOf(original.green, original.blue) >= RED_DOMINANCE &&
+                    allLocked.channelSpread <= GRAYSCALE_TOLERANCE
+                ) {
+                    desaturatedNeighborPixels += PixelEvidence(x, y, original, allLocked)
+                }
+            }
+        }
+        check(retainedAltarPixels.size >= REQUIRED_ALTAR_SATURATED_PIXELS) {
+            "Did not find enough altar pixels retaining color at mask=0: ${retainedAltarPixels.size}, " +
+                "first=${retainedAltarPixels.take(16)}"
+        }
+        check(desaturatedNeighborPixels.size >= REQUIRED_ALTAR_NEIGHBOR_PIXELS) {
+            "Did not find enough neighboring red-wool pixels desaturated at mask=0: " +
+                "${desaturatedNeighborPixels.size}, first=${desaturatedNeighborPixels.take(16)}"
+        }
+        return "saturated altar pixels=${retainedAltarPixels.size}, " +
+            "desaturated neighbor pixels=${desaturatedNeighborPixels.size}, " +
+            "altarExamples=${retainedAltarPixels.take(12)}, neighborExamples=${desaturatedNeighborPixels.take(12)}"
+    }
+
     private fun assertLilyPadShaderEvidence(sanity: BufferedImage, locked: BufferedImage, greenUnlocked: BufferedImage): String {
         check(
             sanity.width == locked.width && sanity.height == locked.height &&
@@ -318,6 +393,31 @@ class GrayscaleShaderClientGameTest : FabricClientGameTest {
         }
     }
 
+    private fun buildAltarScene(setBlock: (BlockPos, net.minecraft.world.level.block.Block) -> Unit) {
+        for (x in -10..10) {
+            for (y in 60..75) {
+                for (z in -10..10) {
+                    setBlock(BlockPos(x, y, z), Blocks.AIR)
+                }
+            }
+        }
+        for (x in -6..6) {
+            for (z in -1..7) {
+                setBlock(BlockPos(x, 64, z), Blocks.CONCRETE.white())
+            }
+        }
+        for (x in -3..-1) {
+            for (z in 0..2) {
+                setBlock(BlockPos(x, 65, z), ModBlocks.ALTAR)
+            }
+        }
+        for (x in 1..3) {
+            for (z in 0..2) {
+                setBlock(BlockPos(x, 65, z), Blocks.WOOL.red())
+            }
+        }
+    }
+
     private fun buildLilyPadPool(setBlock: (BlockPos, net.minecraft.world.level.block.Block) -> Unit) {
         for (x in -10..10) {
             for (y in 60..75) {
@@ -348,6 +448,12 @@ class GrayscaleShaderClientGameTest : FabricClientGameTest {
     private data class Rgb(val red: Int, val green: Int, val blue: Int) {
         val channelSpread: Int = maxOf(abs(red - green), abs(red - blue), abs(green - blue))
 
+        fun maxChannelDifference(other: Rgb): Int = maxOf(
+            abs(red - other.red),
+            abs(green - other.green),
+            abs(blue - other.blue),
+        )
+
         companion object {
             fun fromArgb(argb: Int): Rgb = Rgb(argb shr 16 and 0xFF, argb shr 8 and 0xFF, argb and 0xFF)
         }
@@ -363,12 +469,25 @@ class GrayscaleShaderClientGameTest : FabricClientGameTest {
         const val SAMPLE_STEP = 8
         const val ENTITY_SAMPLE_STEP = 2
         const val LILY_PAD_SAMPLE_STEP = 2
+        const val ALTAR_SAMPLE_STEP = 1
+        const val ALTAR_MIN_CHANNEL_SPREAD = 50
+        const val ALTAR_MAX_COLOR_DIFFERENCE = 16
+        const val ALTAR_REGION_LEFT = 472
+        const val ALTAR_REGION_RIGHT = 640
+        const val ALTAR_REGION_TOP = 177
+        const val ALTAR_REGION_BOTTOM = 311
+        const val NEIGHBOR_REGION_LEFT = 176
+        const val NEIGHBOR_REGION_RIGHT = 401
+        const val NEIGHBOR_REGION_TOP = 168
+        const val NEIGHBOR_REGION_BOTTOM = 328
         const val LILY_PAD_GREEN_DOMINANCE = 10
         const val LILY_PAD_GREEN_GAIN = 8
         const val WATER_BLUE_DOMINANCE = 20
         const val REQUIRED_WORLD_PIXELS = 24
         const val REQUIRED_EVIDENCE_PIXELS = 12
         const val REQUIRED_ENTITY_EVIDENCE_PIXELS = 24
+        const val REQUIRED_ALTAR_SATURATED_PIXELS = 8
+        const val REQUIRED_ALTAR_NEIGHBOR_PIXELS = 24
         const val REQUIRED_LILY_PAD_SAMPLES = 24
         const val REQUIRED_LILY_PAD_TRANSITIONS = 12
     }
