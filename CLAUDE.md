@@ -74,3 +74,11 @@ val config = AutoConfig.getConfigHolder(ModConfig::class.java).config
 ## CI
 
 GitHub Actions（`.github/workflows/build.yml`）がpush/PRで `./gradlew build` を実行。Java 25（Microsoft distribution）使用。
+
+## 視覚バグの回帰テスト方針
+
+描画・シェーダー系のバグ報告は、必ずクライアントゲームテストの画像検証ケースとして再現してから修正し、修正後もそのケースで回帰を固定する。
+
+- パターン: `GrayscaleShaderClientGameTest` / `GrayscaleGuiClientGameTest` / `AltarScreenClientGameTest`（FabricClientGameTest + `takeScreenshot` + ImageIOピクセルアサーション）に従う。
+- ヘッドレス実行は `/tmp/run-clienttest-headless.sh`（Xvfb :99）経由。消失時は再生成する。
+- 「目視で直った」は未検証扱い。PNG上の画素証拠（遷移数・代表RGB）を出力に残すこと。
