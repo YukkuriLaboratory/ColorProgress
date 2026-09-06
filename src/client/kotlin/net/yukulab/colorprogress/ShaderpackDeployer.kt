@@ -46,8 +46,9 @@ object ShaderpackDeployer {
 
     /**
      * Copies the pack shipped inside this mod's jar into `shaderpacks/ColorProgress-B1`.
-     * Existing files are overwritten so the deployed pack tracks the mod version, but
-     * extra files the user added are never deleted.
+     * The target directory is wiped first so that files dropped from the bundled pack
+     * (e.g. shaders removed between mod versions) disappear from the deployed copy too —
+     * a stale shader file left behind makes Iris fail the whole pack at compile time.
      */
     private fun copyBundledPack(loader: FabricLoader, gameDirectory: Path) {
         // The pack is a classpath resource, not a java.io.File. Fabric Loader exposes each
@@ -64,6 +65,7 @@ object ShaderpackDeployer {
         }
 
         val target = gameDirectory.resolve("shaderpacks").resolve(IrisShaderPackConfig.PACK_NAME)
+        target.toFile().deleteRecursively()
         Files.walk(source).use { paths ->
             paths.forEach { path ->
                 val destination = target.resolve(source.relativize(path).toString())
