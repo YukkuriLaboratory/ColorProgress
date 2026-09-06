@@ -21,8 +21,10 @@ const int PINK_DYE_ID = 6;
 // Measured lit foliage/grass and cherry petals; windows stay unchanged.
 const vec3 FOLIAGE_HSV = vec3(89.0 / 360.0, 0.64, 1.0);
 const vec3 GRASS_HSV = vec3(94.0 / 360.0, 0.40, 1.0);
+const vec3 FOLIAGE_ITEM_HSV = vec3(102.0 / 360.0, 0.87, 1.0);
 const vec3 CHERRY_SHADE_HSV = vec3(287.0 / 360.0, 0.40, 1.0);
 const vec3 CHERRY_HSV = vec3(307.0 / 360.0, 0.40, 1.0);
+const vec3 CHERRY_WARM_HSV = vec3(311.0 / 360.0, 0.54, 1.0);
 
 const vec3 DYE_COLORS[DYE_COLOR_COUNT] = vec3[](
     vec3(0.9765, 1.0000, 0.9961),
@@ -67,28 +69,51 @@ float anchorWeight(vec3 hsv, vec3 anchor) {
     return hueWeight * saturationSimilarity;
 }
 
-float unlockedHueWeight(vec3 hsv) {
-    float weight = 0.0;
-    for (int dyeId = 0; dyeId < DYE_COLOR_COUNT; ++dyeId) {
-        if (!isUnlocked(dyeId)) {
-            continue;
-        }
+void considerAnchor(vec3 hsv, vec3 anchor, int dyeId, inout float bestDistance, inout vec3 bestAnchor, inout int bestDyeId) {
+    float hueDistance = circularHueDistance(hsv.x, anchor.x);
+    // Saturation separates foliage from lime and pastel cherry from magenta/purple.
+    float saturationDistance = (hsv.y - anchor.y) * 0.25;
+    float distance = hueDistance * hueDistance + saturationDistance * saturationDistance;
+    if (distance < bestDistance) {
+        bestDistance = distance;
+        bestAnchor = anchor;
+        bestDyeId = dyeId;
+    }
+}
 
+float unlockedHueWeight(vec3 hsv) {
+    float bestDistance = 2.0;
+    vec3 bestAnchor = vec3(0.0);
+    int bestDyeId = 0;
+    for (int dyeId = 0; dyeId < DYE_COLOR_COUNT; ++dyeId) {
         vec3 dyeHsv = rgbToHsv(DYE_COLORS[dyeId]);
         if (dyeHsv.y < MIN_SATURATION) {
             continue;
         }
 
-        weight = max(weight, anchorWeight(hsv, dyeHsv));
+        considerAnchor(hsv, dyeHsv, dyeId, bestDistance, bestAnchor, bestDyeId);
         if (dyeId == GREEN_DYE_ID) {
-            weight = max(weight, anchorWeight(hsv, rgbToHsv(LILY_PAD_COLOR)));
-            weight = max(weight, anchorWeight(hsv, FOLIAGE_HSV));
-            weight = max(weight, anchorWeight(hsv, GRASS_HSV));
+            considerAnchor(hsv, rgbToHsv(LILY_PAD_COLOR), dyeId, bestDistance, bestAnchor, bestDyeId);
+            considerAnchor(hsv, FOLIAGE_HSV, dyeId, bestDistance, bestAnchor, bestDyeId);
+            considerAnchor(hsv, GRASS_HSV, dyeId, bestDistance, bestAnchor, bestDyeId);
+            considerAnchor(hsv, FOLIAGE_ITEM_HSV, dyeId, bestDistance, bestAnchor, bestDyeId);
         }
         if (dyeId == PINK_DYE_ID) {
-            weight = max(weight, anchorWeight(hsv, CHERRY_SHADE_HSV));
-            weight = max(weight, anchorWeight(hsv, CHERRY_HSV));
+            considerAnchor(hsv, CHERRY_SHADE_HSV, dyeId, bestDistance, bestAnchor, bestDyeId);
+            considerAnchor(hsv, CHERRY_HSV, dyeId, bestDistance, bestAnchor, bestDyeId);
+            considerAnchor(hsv, CHERRY_WARM_HSV, dyeId, bestDistance, bestAnchor, bestDyeId);
         }
+    }
+    if (!isUnlocked(bestDyeId)) return 0.0;
+    float weight = anchorWeight(hsv, rgbToHsv(DYE_COLORS[bestDyeId]));
+    if (bestDyeId == GREEN_DYE_ID) {
+        weight = max(weight, anchorWeight(hsv, rgbToHsv(LILY_PAD_COLOR)));
+        weight = max(weight, anchorWeight(hsv, FOLIAGE_HSV));
+        weight = max(weight, anchorWeight(hsv, GRASS_HSV));
+    }
+    if (bestDyeId == PINK_DYE_ID) {
+        weight = max(weight, anchorWeight(hsv, CHERRY_SHADE_HSV));
+        weight = max(weight, anchorWeight(hsv, CHERRY_HSV));
     }
     return weight;
 }
