@@ -16,6 +16,12 @@ const float HUE_FULL_MATCH = 0.035;
 const float HUE_NO_MATCH = 0.070;
 const int GREEN_DYE_ID = 13;
 const vec3 LILY_PAD_COLOR = vec3(0.1255, 0.5020, 0.1882);
+const int PINK_DYE_ID = 6;
+// Measured lit foliage/grass and cherry petals; windows stay unchanged.
+const vec3 FOLIAGE_HSV = vec3(89.0 / 360.0, 0.64, 1.0);
+const vec3 GRASS_HSV = vec3(94.0 / 360.0, 0.40, 1.0);
+const vec3 CHERRY_SHADE_HSV = vec3(287.0 / 360.0, 0.40, 1.0);
+const vec3 CHERRY_HSV = vec3(307.0 / 360.0, 0.40, 1.0);
 
 // Minecraft 26.2 DyeColor#getTextureDiffuseColor, in DyeColor id order.
 const vec3 DYE_COLORS[DYE_COLOR_COUNT] = vec3[](
@@ -54,6 +60,13 @@ bool isUnlocked(int dyeId) {
     return (UNLOCKED_MASK & (1 << dyeId)) != 0;
 }
 
+float anchorWeight(vec3 hsv, vec3 anchor) {
+    float distance = circularHueDistance(hsv.x, anchor.x);
+    float hueWeight = 1.0 - smoothstep(HUE_FULL_MATCH, HUE_NO_MATCH, distance);
+    float saturationSimilarity = 1.0 - smoothstep(0.35, 0.85, abs(hsv.y - anchor.y));
+    return hueWeight * saturationSimilarity;
+}
+
 float unlockedHueWeight(vec3 hsv) {
     float weight = 0.0;
     for (int dyeId = 0; dyeId < DYE_COLOR_COUNT; ++dyeId) {
@@ -66,18 +79,16 @@ float unlockedHueWeight(vec3 hsv) {
             continue;
         }
 
-        float hueDistance = circularHueDistance(hsv.x, dyeHsv.x);
-        float hueWeight = 1.0 - smoothstep(HUE_FULL_MATCH, HUE_NO_MATCH, hueDistance);
+        weight = max(weight, anchorWeight(hsv, dyeHsv));
         if (dyeId == GREEN_DYE_ID) {
-            float lilyPadHue = rgbToHsv(LILY_PAD_COLOR).x;
-            float lilyPadHueDistance = circularHueDistance(hsv.x, lilyPadHue);
-            hueWeight = max(
-                hueWeight,
-                1.0 - smoothstep(HUE_FULL_MATCH, HUE_NO_MATCH, lilyPadHueDistance)
-            );
+            weight = max(weight, anchorWeight(hsv, rgbToHsv(LILY_PAD_COLOR)));
+            weight = max(weight, anchorWeight(hsv, FOLIAGE_HSV));
+            weight = max(weight, anchorWeight(hsv, GRASS_HSV));
         }
-        float saturationSimilarity = 1.0 - smoothstep(0.35, 0.85, abs(hsv.y - dyeHsv.y));
-        weight = max(weight, hueWeight * saturationSimilarity);
+        if (dyeId == PINK_DYE_ID) {
+            weight = max(weight, anchorWeight(hsv, CHERRY_SHADE_HSV));
+            weight = max(weight, anchorWeight(hsv, CHERRY_HSV));
+        }
     }
     return weight;
 }
