@@ -25,7 +25,7 @@ Fabric Minecraft Mod (Minecraft 26.2, year-based versioning since 2026) using Ko
 ./gradlew runClientGameTest     # クライアントサイドゲームテスト
 ```
 
-- **ユニットテスト**: JUnit 5 + `fabric-loader-junit`。`Bootstrap.bootStrap()` でMinecraft環境をブートストラップしてからテストを実行する。26.2 では ItemStack 生成に component の bind が必要なため、テストセットアップで `bindComponents` を呼ぶ（`ExampleTest.kt` 参照）。
+- **ユニットテスト**: JUnit 5 + `fabric-loader-junit`。Minecraft環境を必要とするテストでは `Bootstrap.bootStrap()` でブートストラップする。26.2 では ItemStack 生成に component の bind が必要なため、テストセットアップで `bindComponents` を呼ぶ。
 - **サーバーゲームテスト**: Fabric Game Test API（`net.fabricmc.fabric.api.gametest.v1.GameTest` アノテーション）。`fabric-gametest` エントリポイントの素のクラスに `@GameTest` 付きメソッド（引数は `GameTestHelper`）を定義し、ゲーム内ワールドでブロックやエンティティの検証を行う。`runGameTest` は `check` タスクにも連携されている。
 - **クライアントゲームテスト**: クライアントサイドのゲームテスト。`runClientGameTest` で実行する。
 
