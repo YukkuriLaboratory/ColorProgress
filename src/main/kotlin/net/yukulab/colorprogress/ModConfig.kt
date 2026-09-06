@@ -11,7 +11,6 @@ private val logger = LoggerFactory.getLogger(MOD_ID)
 
 @Config(name = MOD_ID)
 class ModConfig : ConfigData {
-    var example: String = "example"
     var requiredTypesPerColor: MutableMap<String, Int> =
         DyeColor.entries.associateTo(linkedMapOf()) { color -> color.getName() to 16 }
     var bossColors: MutableList<String> =

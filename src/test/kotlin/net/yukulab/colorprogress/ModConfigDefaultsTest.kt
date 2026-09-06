@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test
 
 class ModConfigDefaultsTest {
     @Test
-    fun `defaults cover all colors bosses exemptions and restrictions`() {
+    fun `defaults cover all colors bosses exemptions shader deployment and restrictions`() {
         val config = ModConfig()
 
         assertEquals(DyeColor.entries.map(DyeColor::getName).toSet(), config.requiredTypesPerColor.keys)
@@ -17,6 +17,7 @@ class ModConfigDefaultsTest {
             config.bossColors,
         )
         assertTrue(config.craftingExemptRecipes.isEmpty())
+        assertTrue(config.autoDeployShaderpack)
 
         with(config.restrictions) {
             assertTrue(crafting)
