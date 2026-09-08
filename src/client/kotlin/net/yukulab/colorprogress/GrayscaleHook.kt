@@ -19,7 +19,6 @@ import java.nio.file.StandardCopyOption
  */
 object GrayscaleHook {
     private val logger = LoggerFactory.getLogger(GrayscaleHook::class.java)
-    private const val PACK_DIRECTORY = "ColorProgress-B1"
     private const val INCLUDE_PATH = "shaders/lib/colorprogress_unlocked.glsl"
 
     fun onUnlockStateChanged(mask: Int) {
@@ -30,9 +29,7 @@ object GrayscaleHook {
         Minecraft.getInstance().execute {
             try {
                 val include =
-                    Minecraft.getInstance().gameDirectory.toPath()
-                        .resolve("shaderpacks")
-                        .resolve(PACK_DIRECTORY)
+                    ShaderpackDeployer.packDirectory()
                         .resolve(INCLUDE_PATH)
                 if (!Files.isRegularFile(include)) {
                     return@execute
@@ -59,23 +56,10 @@ object GrayscaleHook {
                     Files.move(temporary, include, StandardCopyOption.REPLACE_EXISTING)
                 }
 
-                reloadIrisShaderPack()
+                IrisReloader.requestReload()
             } catch (exception: IOException) {
                 logger.warn("Unable to update the ColorProgress shader include", exception)
             }
-        }
-    }
-
-    private fun reloadIrisShaderPack() {
-        try {
-            val apiClass = Class.forName("net.irisshaders.iris.api.v0.IrisApi")
-            val api = apiClass.getMethod("getInstance").invoke(null)
-            val config = apiClass.getMethod("getConfig").invoke(api)
-            val configClass = Class.forName("net.irisshaders.iris.api.v0.IrisApiConfig")
-            val enabled = configClass.getMethod("areShadersEnabled").invoke(config) as Boolean
-            configClass.getMethod("setShadersEnabledAndApply", java.lang.Boolean.TYPE).invoke(config, enabled)
-        } catch (exception: ReflectiveOperationException) {
-            logger.warn("Unable to reload the Iris shader pack after updating the ColorProgress mask", exception)
         }
     }
 }

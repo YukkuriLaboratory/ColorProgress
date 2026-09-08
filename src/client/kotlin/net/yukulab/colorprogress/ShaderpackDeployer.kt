@@ -25,6 +25,8 @@ object ShaderpackDeployer {
     private const val BUNDLED_PACK_ROOT = "assets/colorprogress/shaderpack"
     private const val IRIS_PROPERTIES = "config/iris.properties"
 
+    fun packDirectory(): Path = FabricLoader.getInstance().gameDir.resolve("shaderpacks").resolve(IrisShaderPackConfig.PACK_NAME)
+
     fun deployIfEnabled() {
         val loader = FabricLoader.getInstance()
         if (!loader.isModLoaded("iris")) {
@@ -37,7 +39,7 @@ object ShaderpackDeployer {
 
         val gameDirectory = loader.gameDir
         try {
-            copyBundledPack(loader, gameDirectory)
+            copyBundledPack(loader)
             selectPackInIrisConfig(gameDirectory)
         } catch (exception: IOException) {
             logger.warn("Unable to deploy the bundled shader pack", exception)
@@ -50,7 +52,7 @@ object ShaderpackDeployer {
      * (e.g. shaders removed between mod versions) disappear from the deployed copy too —
      * a stale shader file left behind makes Iris fail the whole pack at compile time.
      */
-    private fun copyBundledPack(loader: FabricLoader, gameDirectory: Path) {
+    private fun copyBundledPack(loader: FabricLoader) {
         // The pack is a classpath resource, not a java.io.File. Fabric Loader exposes each
         // mod root as a java.nio Path that is either a classes directory (dev) or a zip
         // filesystem path inside the jar (production), so walking it works in both.
@@ -64,7 +66,7 @@ object ShaderpackDeployer {
             return
         }
 
-        val target = gameDirectory.resolve("shaderpacks").resolve(IrisShaderPackConfig.PACK_NAME)
+        val target = packDirectory()
         target.toFile().deleteRecursively()
         Files.walk(source).use { paths ->
             paths.forEach { path ->
