@@ -186,8 +186,9 @@ class ColorIdClassificationClientGameTest : FabricClientGameTest {
         val copper = mutableListOf<PixelSample>()
         val planks = mutableListOf<PixelSample>()
         val midX = sanity.width / 2
+        // Looking toward +z puts world -x (copper) on the screen's right.
         for (y in sanity.height / 5 until sanity.height * 4 / 5 step COPPER_STEP) {
-            for (x in 0 until midX step COPPER_STEP) {
+            for (x in midX until sanity.width step COPPER_STEP) {
                 val rgb = Rgb.fromArgb(sanity.getRGB(x, y))
                 if (rgb.red > rgb.green && rgb.red > rgb.blue && rgb.red - rgb.blue >= COPPER_RED_BLUE_GAP) {
                     copper += PixelSample(x, y, rgb)
@@ -195,7 +196,7 @@ class ColorIdClassificationClientGameTest : FabricClientGameTest {
             }
         }
         for (y in sanity.height / 5 until sanity.height * 4 / 5 step PLANK_STEP) {
-            for (x in midX until sanity.width step PLANK_STEP) {
+            for (x in 0 until midX step PLANK_STEP) {
                 val rgb = Rgb.fromArgb(sanity.getRGB(x, y))
                 if (rgb.red > rgb.green && rgb.red > rgb.blue && rgb.channelSpread >= PLANK_MIN_CHANNEL_SPREAD) {
                     planks += PixelSample(x, y, rgb)

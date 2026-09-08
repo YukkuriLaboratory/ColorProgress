@@ -278,6 +278,15 @@ class GrayscaleShaderClientGameTest : FabricClientGameTest {
                 applyMask(context, 65535)
                 singleplayer.connection.waitForChunksRender(false)
                 val original = readScreenshot(takeScreenshot(context, "isolation-$name-original"))
+                val sanity = if (name == "pale-oak") {
+                    setIrisShadersEnabled(context, false)
+                    singleplayer.connection.waitForChunksRender(false)
+                    val image = readScreenshot(takeScreenshot(context, "isolation-$name-off"))
+                    setIrisShadersEnabled(context, true)
+                    image
+                } else {
+                    original
+                }
                 applyMask(context, 0)
                 singleplayer.connection.waitForChunksRender(false)
                 val locked = readScreenshot(takeScreenshot(context, "isolation-$name-locked"))
@@ -287,7 +296,7 @@ class GrayscaleShaderClientGameTest : FabricClientGameTest {
                 applyMask(context, 1 shl colors.second.ordinal)
                 singleplayer.connection.waitForChunksRender(false)
                 val other = readScreenshot(takeScreenshot(context, "isolation-$name-other"))
-                isolationEvidence(name, original, locked, own, other)?.let { isolationFailures += it }
+                isolationEvidence(name, original, locked, own, other, sanity)?.let { isolationFailures += it }
             }
             check(isolationFailures.isEmpty()) { isolationFailures.joinToString("; ") }
         }
@@ -519,6 +528,7 @@ class GrayscaleShaderClientGameTest : FabricClientGameTest {
         locked: BufferedImage,
         own: BufferedImage,
         other: BufferedImage,
+        sanity: BufferedImage,
     ): String? {
         val samples = mutableListOf<PixelEvidence>()
         var gray = 0
@@ -537,7 +547,12 @@ class GrayscaleShaderClientGameTest : FabricClientGameTest {
                 samples += PixelEvidence(x, y, rgb, after)
                 if (before.channelSpread <= 2) gray++
                 if (name == "pale-oak") {
-                    if (after.channelSpread <= 2 && before.maxChannelDifference(after) <= 2) restored++
+                    val baseline = Rgb.fromArgb(sanity.getRGB(x, y))
+                    if (after.channelSpread <= baseline.channelSpread + 5) {
+                        restored++
+                    } else {
+                        leaks++
+                    }
                 } else if (after.channelSpread >= rgb.channelSpread * 0.8) {
                     restored++
                 }
