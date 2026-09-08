@@ -21,6 +21,7 @@ object ColorOverrides {
 
     @Volatile
     private var overrides: Map<Identifier, DyeColor> = emptyMap()
+    private var localOverrides: Map<Identifier, DyeColor> = emptyMap()
 
     fun load() = load(defaultPath, BuiltInRegistries.ITEM::containsKey)
 
@@ -37,6 +38,13 @@ object ColorOverrides {
             logger.warn("Unable to load ColorProgress color assignments", exception)
             emptyMap()
         }
+        localOverrides = overrides
+        ColorLookup.invalidateCache()
+    }
+
+    @Synchronized
+    fun applySynced(assignments: Map<Identifier, DyeColor>) {
+        overrides = assignments.toMap()
         ColorLookup.invalidateCache()
     }
 
@@ -46,8 +54,9 @@ object ColorOverrides {
 
     @Synchronized
     internal fun set(id: Identifier, color: DyeColor, path: Path) {
-        val updated = overrides + (id to color)
+        val updated = localOverrides + (id to color)
         persist(path, updated)
+        localOverrides = updated
         overrides = updated
     }
 
@@ -55,9 +64,10 @@ object ColorOverrides {
 
     @Synchronized
     internal fun remove(id: Identifier, path: Path): Boolean {
-        if (id !in overrides) return false
-        val updated = overrides - id
+        if (id !in localOverrides) return false
+        val updated = localOverrides - id
         persist(path, updated)
+        localOverrides = updated
         overrides = updated
         return true
     }

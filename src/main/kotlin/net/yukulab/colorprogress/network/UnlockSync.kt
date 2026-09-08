@@ -24,6 +24,7 @@ object UnlockSync {
 
     fun init() {
         ServerPlayConnectionEvents.JOIN.register { handler, _, server ->
+            ColorAssignmentSync.send(handler.player)
             val state = ColorProgressState.get(server)
             send(handler.player, state.unlockedMask(), state.counts())
         }

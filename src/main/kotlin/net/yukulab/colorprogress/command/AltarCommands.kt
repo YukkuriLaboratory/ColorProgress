@@ -19,6 +19,7 @@ import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.HitResult
 import net.yukulab.colorprogress.color.ColorLookup
 import net.yukulab.colorprogress.color.ColorOverrides
+import net.yukulab.colorprogress.network.ColorAssignmentSync
 import net.yukulab.colorprogress.registry.ModBlocks
 import org.slf4j.LoggerFactory
 import java.io.IOException
@@ -140,7 +141,6 @@ object AltarCommands {
                     context.source.sendFailure(Component.translatable("commands.colorprogress.color.remove.missing", id))
                     return 0
                 }
-                ColorLookup.invalidateCache()
                 context.source.sendSuccess({ Component.translatable("commands.colorprogress.color.remove.success", id) }, true)
             } else {
                 val name = StringArgumentType.getString(context, "color")
@@ -150,7 +150,6 @@ object AltarCommands {
                     return 0
                 }
                 ColorOverrides.set(id, color)
-                ColorLookup.invalidateCache()
                 context.source.sendSuccess(
                     { Component.translatable("commands.colorprogress.color.override.success", id, color.getName()) },
                     true,
@@ -161,6 +160,8 @@ object AltarCommands {
             context.source.sendFailure(Component.translatable("commands.colorprogress.color.save_failed"))
             return 0
         }
+        ColorLookup.invalidateCache()
+        ColorAssignmentSync.broadcast(context.source.server)
         return 1
     }
 
