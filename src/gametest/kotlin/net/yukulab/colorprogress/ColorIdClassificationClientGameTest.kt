@@ -5,16 +5,23 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext
 import net.fabricmc.loader.api.FabricLoader
 import net.minecraft.client.gui.screens.TitleScreen
 import net.minecraft.core.BlockPos
+import net.minecraft.resources.Identifier
+import net.minecraft.world.item.DyeColor
 import net.minecraft.world.level.GameType
 import net.minecraft.world.level.block.Blocks
+import net.yukulab.colorprogress.ShaderpackDeployer
+import net.yukulab.colorprogress.color.ColorOverrides
+import net.yukulab.colorprogress.network.ColorAssignmentSync
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.PixelSample
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.Rgb
+import net.yukulab.colorprogress.support.ClientShaderTestSupport.SHADER_RELOAD_TICKS
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.applyMask
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.readScreenshot
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.setIrisShadersEnabled
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.takeScreenshot
 import org.apache.commons.lang3.function.FailableConsumer
 import java.awt.image.BufferedImage
+import java.nio.file.Files
 
 class ColorIdClassificationClientGameTest : FabricClientGameTest {
     override fun runTest(context: ClientGameTestContext) {
@@ -177,6 +184,80 @@ class ColorIdClassificationClientGameTest : FabricClientGameTest {
             }
 
             check(failures.isEmpty()) { failures.joinToString("\n") }
+
+            val copperId = Identifier.withDefaultNamespace("copper_block")
+            try {
+                applyMask(context, 1 shl 12)
+                singleplayer.connection.waitForChunksRender(false)
+
+                singleplayer.server.runOnServer(
+                    FailableConsumer { server ->
+                        ColorOverrides.set(copperId, DyeColor.BROWN)
+                        ColorAssignmentSync.broadcast(server)
+                    },
+                )
+                context.waitTick()
+                singleplayer.connection.waitForClientboundPackets()
+                context.waitTicks(SHADER_RELOAD_TICKS)
+
+                val overrideScreenshot = readScreenshot(takeScreenshot(context, "cls-override-brown-only"))
+                val overrideLine = lookupCopperBlockLine()
+                val overrideRatios = evaluateMask(
+                    "cls-override-brown-only",
+                    sanityImage,
+                    overrideScreenshot,
+                    copperSamples,
+                    plankSamples,
+                )
+                println("ColorProgress override evidence: $overrideRatios")
+                println("ColorProgress override evidence: copper_block line=$overrideLine")
+
+                val overrideCopperColoredRatio = 1.0 - overrideRatios.copperGrayRatio
+                check(overrideCopperColoredRatio >= 0.95) {
+                    "S6 override: copper should be restored, got colored=${(overrideCopperColoredRatio * 100).toInt()}% " +
+                        "(${overrideRatios.copperCount - overrideRatios.copperGrayCount}/${overrideRatios.copperCount})"
+                }
+                check(overrideLine.startsWith("block.20012=")) {
+                    "S6 override: copper_block should be on block.20012 line, got $overrideLine"
+                }
+
+                singleplayer.server.runOnServer(
+                    FailableConsumer { server ->
+                        ColorOverrides.remove(copperId)
+                        ColorAssignmentSync.broadcast(server)
+                    },
+                )
+                context.waitTick()
+                singleplayer.connection.waitForClientboundPackets()
+                context.waitTicks(SHADER_RELOAD_TICKS)
+
+                val removedScreenshot = readScreenshot(takeScreenshot(context, "cls-override-removed"))
+                val removedLine = lookupCopperBlockLine()
+                val removedRatios = evaluateMask(
+                    "cls-override-removed",
+                    sanityImage,
+                    removedScreenshot,
+                    copperSamples,
+                    plankSamples,
+                )
+                println("ColorProgress override-removal evidence: $removedRatios")
+                println("ColorProgress override-removal evidence: copper_block line=$removedLine")
+
+                check(removedRatios.copperGrayRatio >= 0.98) {
+                    "S6 removal: copper should be gray, got gray=${(removedRatios.copperGrayRatio * 100).toInt()}% " +
+                        "(${removedRatios.copperGrayCount}/${removedRatios.copperCount})"
+                }
+                check(removedLine.startsWith("block.20001=")) {
+                    "S6 removal: copper_block should be back on block.20001 line, got $removedLine"
+                }
+            } finally {
+                singleplayer.server.runOnServer(
+                    FailableConsumer { server ->
+                        ColorOverrides.remove(copperId)
+                        ColorAssignmentSync.broadcast(server)
+                    },
+                )
+            }
         }
 
         context.waitForScreen(TitleScreen::class.java)
@@ -262,6 +343,15 @@ class ColorIdClassificationClientGameTest : FabricClientGameTest {
             within4Count = within4Count,
             totalCount = totalCount,
         )
+    }
+
+    private fun lookupCopperBlockLine(): String {
+        val path = ShaderpackDeployer.packDirectory().resolve("shaders/block.properties")
+        val content = Files.readString(path)
+        return content.lineSequence()
+            .filter { it.contains("minecraft:copper_block") }
+            .firstOrNull()
+            ?: throw AssertionError("minecraft:copper_block not found in block.properties")
     }
 
     private data class MaskRatios(
