@@ -5,16 +5,21 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext
 import net.fabricmc.loader.api.FabricLoader
 import net.minecraft.client.gui.screens.TitleScreen
 import net.minecraft.core.BlockPos
+import net.minecraft.core.Direction
 import net.minecraft.resources.Identifier
+import net.minecraft.world.entity.decoration.ItemFrame
 import net.minecraft.world.item.DyeColor
+import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.GameType
 import net.minecraft.world.level.block.Blocks
-import net.yukulab.colorprogress.ShaderpackDeployer
+import net.minecraft.world.level.block.ChestBlock
+import net.minecraft.world.level.block.state.properties.BlockStateProperties
 import net.yukulab.colorprogress.color.ColorOverrides
 import net.yukulab.colorprogress.network.ColorAssignmentSync
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.PixelSample
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.Rgb
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.SHADER_RELOAD_TICKS
+import net.yukulab.colorprogress.support.ClientShaderTestSupport.WATER_BLUE_DOMINANCE
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.applyMask
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.readScreenshot
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.setIrisShadersEnabled
@@ -34,7 +39,7 @@ class ColorIdClassificationClientGameTest : FabricClientGameTest {
                     val level = server.overworld()
                     val player = singleplayer.connection.serverPlayer
                     player.setGameMode(GameType.SPECTATOR)
-                    player.teleportTo(level, 0.5, 66.0, -4.5, emptySet(), 0.0F, 0.0F, false)
+                    player.teleportTo(level, 0.5, 67.0, -4.5, emptySet(), 0.0F, 0.0F, false)
 
                     for (x in -10..10) {
                         for (y in 60..75) {
@@ -62,6 +67,33 @@ class ColorIdClassificationClientGameTest : FabricClientGameTest {
                         }
                         level.setBlockAndUpdate(BlockPos(x, 65, 3), Blocks.DIRT.defaultBlockState())
                     }
+
+                    val itemFrame = ItemFrame(level, BlockPos(-3, 67, 2), Direction.NORTH)
+                    itemFrame.setItem(ItemStack(Blocks.COPPER_BLOCK.weathering().unaffected()), false)
+                    val fixedField = ItemFrame::class.java.getDeclaredField("fixed")
+                    fixedField.isAccessible = true
+                    fixedField.setBoolean(itemFrame, true)
+                    check(level.addFreshEntity(itemFrame)) { "Failed to add item frame" }
+
+                    val chestPos = BlockPos(4, 66, 2)
+                    level.setBlockAndUpdate(chestPos.below(), Blocks.CONCRETE.white().defaultBlockState())
+                    level.setBlockAndUpdate(
+                        chestPos,
+                        Blocks.CHEST.defaultBlockState()
+                            .setValue(ChestBlock.FACING, Direction.NORTH)
+                            .setValue(BlockStateProperties.WATERLOGGED, false),
+                    )
+
+                    for (x in 0..3) {
+                        for (z in -1..2) {
+                            val state = if (x in 1..2 && z in 0..1) {
+                                Blocks.WATER.defaultBlockState()
+                            } else {
+                                Blocks.STONE.defaultBlockState()
+                            }
+                            level.setBlockAndUpdate(BlockPos(x, 65, z), state)
+                        }
+                    }
                 },
             )
             context.waitTick()
@@ -74,7 +106,7 @@ class ColorIdClassificationClientGameTest : FabricClientGameTest {
                     client.options.renderDistance().set(4)
                 },
             )
-            context.input.lookAt(BlockPos(0, 67, 3))
+            context.input.lookAt(BlockPos(0, 66, 3))
             singleplayer.connection.waitForChunksRender()
 
             setIrisShadersEnabled(context, true)
@@ -183,7 +215,108 @@ class ColorIdClassificationClientGameTest : FabricClientGameTest {
                     "got within4=${allUnlockedRatios.within4Count}/${allUnlockedRatios.totalCount}"
             }
 
+            val itemFrameSamples = selectItemFrameSamples(sanityImage)
+            val chestSamples = selectChestSamples(sanityImage)
+            val waterSamples = selectWaterSamples(sanityImage)
+            check(itemFrameSamples.size >= MIN_ITEM_FRAME_SAMPLES) {
+                "Insufficient item-frame samples: ${itemFrameSamples.size} (need $MIN_ITEM_FRAME_SAMPLES)"
+            }
+            check(chestSamples.size >= MIN_CHEST_SAMPLES) {
+                "Insufficient chest samples: ${chestSamples.size} (need $MIN_CHEST_SAMPLES)"
+            }
+            check(waterSamples.size >= MIN_WATER_SAMPLES) {
+                "Insufficient water samples: ${waterSamples.size} (need $MIN_WATER_SAMPLES)"
+            }
+
+            val itemFrameEvidence = evaluateEntityMask(
+                "itemframe",
+                itemFrameSamples,
+                screenshots,
+                sanityImage,
+            )
+            println("ColorProgress itemframe evidence: $itemFrameEvidence")
+
+            val chestEvidence = evaluateEntityMask(
+                "chest",
+                chestSamples,
+                screenshots,
+                sanityImage,
+            )
+            println("ColorProgress chest evidence: $chestEvidence")
+
+            val waterEvidence = evaluateWaterMask(
+                waterSamples,
+                screenshots,
+            )
+            println("ColorProgress water evidence: $waterEvidence")
+
+            if (itemFrameEvidence.brownGrayRatio < ENTITY_GRAY_RATIO) {
+                failures += "A5 item-frame brown-only: framed copper should stay gray, " +
+                    "got brownGray=${itemFrameEvidence.brownGrayRatio}"
+            }
+            if (itemFrameEvidence.orangeRestoredRatio < ENTITY_RESTORED_RATIO) {
+                failures += "A5 item-frame orange-only: framed copper should be restored, " +
+                    "got orangeRestored=${itemFrameEvidence.orangeRestoredRatio}"
+            }
+
+            if (chestEvidence.brownRestoredRatio < ENTITY_RESTORED_RATIO) {
+                failures += "A6 chest brown-only: chest should be restored, " +
+                    "got brownRestored=${chestEvidence.brownRestoredRatio}"
+            }
+            if (chestEvidence.orangeGrayRatio < ENTITY_GRAY_RATIO) {
+                failures += "A6 chest orange-only: chest should stay gray, " +
+                    "got orangeGray=${chestEvidence.orangeGrayRatio}"
+            }
+
+            if (waterEvidence.brownLeakCount > 0) {
+                failures += "A7 water brown-only: water region leaked brown pixels, " +
+                    "leaks=${waterEvidence.brownLeakCount}"
+            }
+            if (waterEvidence.orangeLeakCount > 0) {
+                failures += "A7 water orange-only: water region leaked orange pixels, " +
+                    "leaks=${waterEvidence.orangeLeakCount}"
+            }
+
             check(failures.isEmpty()) { failures.joinToString("\n") }
+
+            singleplayer.server.runOnServer(
+                FailableConsumer { server ->
+                    for (x in 1..2) {
+                        for (z in 0..1) {
+                            server.overworld().setBlockAndUpdate(BlockPos(x, 64, z), Blocks.OAK_PLANKS.defaultBlockState())
+                        }
+                    }
+                },
+            )
+            context.waitTick()
+            singleplayer.connection.waitForClientboundPackets()
+            context.input.lookAt(BlockPos(0, 66, 3))
+            singleplayer.connection.waitForChunksRender()
+            applyMask(context, 1 shl 12)
+            val wetBrown = readScreenshot(takeScreenshot(context, "cls-wet-planks-brown"))
+            applyMask(context, 1 shl 1)
+            val wetOrange = readScreenshot(takeScreenshot(context, "cls-wet-planks-orange"))
+            val wetSamples = mutableListOf<PixelSample>()
+            for (y in 320 until 345 step 2) {
+                for (x in 280 until 360 step 2) {
+                    wetSamples += PixelSample(x, y, Rgb.fromArgb(wetBrown.getRGB(x, y)))
+                }
+            }
+            val wetFollowingBrown = wetSamples.count {
+                it.color.channelSpread > GRAY_CHANNEL_SPREAD &&
+                    Rgb.fromArgb(wetOrange.getRGB(it.x, it.y)).channelSpread <= GRAY_CHANNEL_SPREAD
+            }
+            val wetWrongWarm = wetSamples.count { it.color.red > it.color.blue + WATER_BLUE_DOMINANCE }
+            println(
+                "ColorProgress water evidence: submergedPlanksBrown=${wetFollowingBrown * 100 / wetSamples.size}% " +
+                    "($wetFollowingBrown/${wetSamples.size}) wrongWarm=$wetWrongWarm " +
+                    "RGB=${wetSamples.take(6)}",
+            )
+            check(wetSamples.size >= MIN_WATER_SAMPLES) { "Insufficient submerged plank samples: ${wetSamples.size}" }
+            // Locked translucent water legitimately mutes the planks behind it; only wrong warm leaks are failures.
+            check(wetWrongWarm == 0) {
+                "A7 submerged planks: wrongWarm=$wetWrongWarm/${wetSamples.size}"
+            }
 
             val copperId = Identifier.withDefaultNamespace("copper_block")
             try {
@@ -294,6 +427,153 @@ class ColorIdClassificationClientGameTest : FabricClientGameTest {
         return (hues.firstOrNull() ?: 0f) to (hues.lastOrNull() ?: 0f)
     }
 
+    private fun selectItemFrameSamples(sanity: BufferedImage): List<PixelSample> {
+        val samples = mutableListOf<PixelSample>()
+        // Interior of the copper item, excluding the wooden frame and copper wall.
+        val left = sanity.width * 604 / 854
+        val right = sanity.width * 619 / 854
+        val top = sanity.height * 183 / 480
+        val bottom = sanity.height * 198 / 480
+        for (y in top until bottom step ITEM_FRAME_STEP) {
+            for (x in left until right step ITEM_FRAME_STEP) {
+                val rgb = Rgb.fromArgb(sanity.getRGB(x, y))
+                if (rgb.red > rgb.green + ITEM_FRAME_MIN_RED_GREEN_GAP &&
+                    rgb.red > rgb.blue + ITEM_FRAME_MIN_RED_BLUE_GAP &&
+                    rgb.channelSpread >= ITEM_FRAME_MIN_CHANNEL_SPREAD
+                ) {
+                    samples += PixelSample(x, y, rgb)
+                }
+            }
+        }
+        return samples
+    }
+
+    private fun selectChestSamples(sanity: BufferedImage): List<PixelSample> {
+        val samples = mutableListOf<PixelSample>()
+        val left = sanity.width * 145 / 854
+        val right = sanity.width * 183 / 854
+        val top = sanity.height * 257 / 480
+        val bottom = sanity.height * 287 / 480
+        for (y in top until bottom step CHEST_STEP) {
+            for (x in left until right step CHEST_STEP) {
+                val rgb = Rgb.fromArgb(sanity.getRGB(x, y))
+                if (rgb.red > rgb.green &&
+                    rgb.red > rgb.blue &&
+                    rgb.channelSpread >= CHEST_MIN_CHANNEL_SPREAD
+                ) {
+                    samples += PixelSample(x, y, rgb)
+                }
+            }
+        }
+        return samples
+    }
+
+    private fun selectWaterSamples(sanity: BufferedImage): List<PixelSample> {
+        val samples = mutableListOf<PixelSample>()
+        val left = sanity.width * 3 / 16
+        val right = sanity.width * 7 / 16
+        val top = sanity.height * 5 / 8
+        val bottom = sanity.height * 17 / 20
+        for (y in top until bottom step WATER_STEP) {
+            for (x in left until right step WATER_STEP) {
+                val rgb = Rgb.fromArgb(sanity.getRGB(x, y))
+                if (rgb.blue - maxOf(rgb.red, rgb.green) >= WATER_BLUE_DOMINANCE) {
+                    samples += PixelSample(x, y, rgb)
+                }
+            }
+        }
+        return samples
+    }
+
+    private fun evaluateEntityMask(
+        name: String,
+        samples: List<PixelSample>,
+        screenshots: Map<String, BufferedImage>,
+        sanity: BufferedImage,
+    ): EntityMaskRatios {
+        val locked = screenshots.getValue("cls-locked")
+        val brown = screenshots.getValue("cls-brown-only")
+        val orange = screenshots.getValue("cls-orange-only")
+        val allUnlocked = screenshots.getValue("cls-all-unlocked")
+
+        var brownGray = 0
+        var brownRestored = 0
+        var orangeGray = 0
+        var orangeRestored = 0
+        var allWithin4 = 0
+
+        for (sample in samples) {
+            val before = sample.color
+            val brownAfter = Rgb.fromArgb(brown.getRGB(sample.x, sample.y))
+            val orangeAfter = Rgb.fromArgb(orange.getRGB(sample.x, sample.y))
+            val allAfter = Rgb.fromArgb(allUnlocked.getRGB(sample.x, sample.y))
+
+            if (brownAfter.channelSpread <= GRAY_CHANNEL_SPREAD) brownGray++
+            if (before.maxChannelDifference(brownAfter) <= RESTORED_MAX_DIFF) brownRestored++
+            if (orangeAfter.channelSpread <= GRAY_CHANNEL_SPREAD) orangeGray++
+            if (before.maxChannelDifference(orangeAfter) <= RESTORED_MAX_DIFF) orangeRestored++
+            if (before.maxChannelDifference(allAfter) <= PASSTHROUGH_MAX_DIFF) allWithin4++
+        }
+
+        return EntityMaskRatios(
+            name = name,
+            brownGrayRatio = brownGray.toDouble() / samples.size,
+            brownRestoredRatio = brownRestored.toDouble() / samples.size,
+            orangeGrayRatio = orangeGray.toDouble() / samples.size,
+            orangeRestoredRatio = orangeRestored.toDouble() / samples.size,
+            allWithin4Ratio = allWithin4.toDouble() / samples.size,
+            sampleCount = samples.size,
+            brownGrayCount = brownGray,
+            brownRestoredCount = brownRestored,
+            orangeGrayCount = orangeGray,
+            orangeRestoredCount = orangeRestored,
+            allWithin4Count = allWithin4,
+            representativeRgb = samples.map { it.color }.distinct().take(6),
+        )
+    }
+
+    private fun evaluateWaterMask(samples: List<PixelSample>, screenshots: Map<String, BufferedImage>): WaterEvidence {
+        val locked = screenshots.getValue("cls-locked")
+        val brown = screenshots.getValue("cls-brown-only")
+        val orange = screenshots.getValue("cls-orange-only")
+        val allUnlocked = screenshots.getValue("cls-all-unlocked")
+
+        var brownLeakCount = 0
+        var orangeLeakCount = 0
+        var allWithin4 = 0
+        val leaks = mutableListOf<Pair<Int, Int>>()
+
+        for (sample in samples) {
+            val lockedAfter = Rgb.fromArgb(locked.getRGB(sample.x, sample.y))
+            val brownAfter = Rgb.fromArgb(brown.getRGB(sample.x, sample.y))
+            val orangeAfter = Rgb.fromArgb(orange.getRGB(sample.x, sample.y))
+            val allAfter = Rgb.fromArgb(allUnlocked.getRGB(sample.x, sample.y))
+
+            if (brownAfter.channelSpread > GRAY_CHANNEL_SPREAD) {
+                brownLeakCount++
+                leaks += sample.x to sample.y
+            }
+            if (orangeAfter.channelSpread > GRAY_CHANNEL_SPREAD) {
+                orangeLeakCount++
+                leaks += sample.x to sample.y
+            }
+            if (sample.color.maxChannelDifference(lockedAfter) <= PASSTHROUGH_MAX_DIFF &&
+                sample.color.maxChannelDifference(allAfter) <= PASSTHROUGH_MAX_DIFF
+            ) {
+                allWithin4++
+            }
+        }
+
+        return WaterEvidence(
+            sampleCount = samples.size,
+            brownLeakCount = brownLeakCount,
+            orangeLeakCount = orangeLeakCount,
+            allWithin4Count = allWithin4,
+            representativeRgb = samples.map { it.color }.distinct().take(6),
+            leakCoordinates = leaks.take(12),
+        )
+    }
+
     private fun evaluateMask(
         maskName: String,
         sanity: BufferedImage,
@@ -382,6 +662,52 @@ class ColorIdClassificationClientGameTest : FabricClientGameTest {
         private fun percent(ratio: Double): String = "${(ratio * 100).toInt()}%"
     }
 
+    private data class EntityMaskRatios(
+        val name: String,
+        val brownGrayRatio: Double,
+        val brownRestoredRatio: Double,
+        val orangeGrayRatio: Double,
+        val orangeRestoredRatio: Double,
+        val allWithin4Ratio: Double,
+        val sampleCount: Int,
+        val brownGrayCount: Int,
+        val brownRestoredCount: Int,
+        val orangeGrayCount: Int,
+        val orangeRestoredCount: Int,
+        val allWithin4Count: Int,
+        val representativeRgb: List<Rgb>,
+    ) {
+        override fun toString(): String = buildString {
+            append("entity=$name ")
+            append("brownGray=${percent(brownGrayRatio)} ($brownGrayCount/$sampleCount) ")
+            append("brownRestored=${percent(brownRestoredRatio)} ($brownRestoredCount/$sampleCount) ")
+            append("orangeGray=${percent(orangeGrayRatio)} ($orangeGrayCount/$sampleCount) ")
+            append("orangeRestored=${percent(orangeRestoredRatio)} ($orangeRestoredCount/$sampleCount) ")
+            append("allWithin4=${percent(allWithin4Ratio)} ($allWithin4Count/$sampleCount) ")
+            append("RGB=$representativeRgb")
+        }
+
+        private fun percent(ratio: Double): String = "${(ratio * 100).toInt()}%"
+    }
+
+    private data class WaterEvidence(
+        val sampleCount: Int,
+        val brownLeakCount: Int,
+        val orangeLeakCount: Int,
+        val allWithin4Count: Int,
+        val representativeRgb: List<Rgb>,
+        val leakCoordinates: List<Pair<Int, Int>>,
+    ) {
+        override fun toString(): String = buildString {
+            append("samples=$sampleCount ")
+            append("brownLeaks=$brownLeakCount ")
+            append("orangeLeaks=$orangeLeakCount ")
+            append("allWithin4=$allWithin4Count ")
+            append("RGB=$representativeRgb ")
+            append("leaks=$leakCoordinates")
+        }
+    }
+
     companion object {
         private const val MIN_SAMPLES = 48
         private const val EXAMPLE_COUNT = 6
@@ -395,5 +721,18 @@ class ColorIdClassificationClientGameTest : FabricClientGameTest {
         private const val GRAY_RATIO = 0.98
         private const val COPPER_BROWN_GRAY_RATIO = 0.98
         private const val RESTORED_RATIO = 0.95
+
+        private const val MIN_ITEM_FRAME_SAMPLES = 24
+        private const val MIN_CHEST_SAMPLES = 48
+        private const val MIN_WATER_SAMPLES = 48
+        private const val ITEM_FRAME_STEP = 1
+        private const val CHEST_STEP = 2
+        private const val WATER_STEP = 6
+        private const val ITEM_FRAME_MIN_RED_GREEN_GAP = 20
+        private const val ITEM_FRAME_MIN_RED_BLUE_GAP = 40
+        private const val ITEM_FRAME_MIN_CHANNEL_SPREAD = 40
+        private const val CHEST_MIN_CHANNEL_SPREAD = 30
+        private const val ENTITY_GRAY_RATIO = 0.95
+        private const val ENTITY_RESTORED_RATIO = 0.95
     }
 }
