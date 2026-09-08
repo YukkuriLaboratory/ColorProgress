@@ -27,22 +27,34 @@ For a manual smoke test without the mod, edit `UNLOCKED_MASK` in the include and
 
 - With mask `0`, the rendered world scene should be grayscale.
 - `colorprogress:altar` remains in its original color at every mask, including mask `0`.
-- Unlocking a chromatic DyeColor should restore pixels near that target hue, with a soft threshold.
+- Unlocking a DyeColor restores blocks/items classified to that color by ID; unclassified pixels use a soft HSV hue threshold.
 - Terrain, entities, particles, weather, hand-held objects, and other content already present in `colortex0` at the `final` pass should be affected together.
 - GUI rendering after the shader pipeline may remain colored; this prototype targets the world backbuffer, not menu/UI assets.
 - White, gray, light gray, and black have no stable hue. Their unlock bits cannot produce a meaningful hue-selective visual transition; already-near-gray pixels look nearly identical before and after desaturation.
-- Brown is intentionally difficult: its hue overlaps orange and many wood/dirt pixels, so unlocking brown or orange is expected to restore false positives.
+- Brown and orange are distinct for ID-classified content (for example, wood/dirt versus copper). Their overlapping hues can still cause false positives in the HSV fallback.
 
 ## Prototype limitations
 
 - It is a standalone minimal pack, not an overlay that can be combined with another shader pack.
 - Unlock changes cause a full Iris shader reload and can visibly stall.
-- Classification is based on the final lit pixel, not block/item tags. Lighting, fog, biome tint, transparency, emissive effects, and post-processing can move a pixel into or out of a hue band.
+- HSV classification applies only to unclassified content: particles, weather, sky, and entity bodies without item IDs. Lighting, fog, biome tint, and emissive effects can move these pixels between hue bands. Translucent compositing can mute classified objects behind locked water; their original color is not guaranteed to remain visible through it.
 - A final pass cannot identify a mob type or model part. Mobs become grayscale globally, but per-body-part restoration is not implemented.
 - The hook intentionally does nothing if Iris is absent or this exact unpacked directory is absent. A zip pack cannot be edited in place by this prototype.
 
-## Altar exemption mechanism
+## ID classification mechanism
 
-`shaders/block.properties` assigns `colorprogress:altar` material ID `10001`. Iris exposes that ID to Sodium terrain vertex shaders through the OptiFine-compatible `mc_Entity` attribute. Terrain, terrain_solid, and terrain_cutout compare that attribute and write an altar marker into `colortex1`. Every gbuffers fragment program writes both scene color and the marker through the three shared `/* DRAWBUFFERS:01 */` includes; non-terrain programs always write zero. Covering leaf texels clear the marker, while discarded holes preserve the visible altar behind them. `final.fsh` samples `colortex1` and returns the original `colortex0` pixel whenever the marker is set, while every unmarked pixel follows the existing hue-classified desaturation. The buffer is explicitly cleared to zero each frame because Iris defaults legacy gdepth/colortex1 to white. Its clear-color directive requires the four-argument form `vec4(0.0, 0.0, 0.0, 0.0)`. No `shaders.properties` target declaration is required.
+`ALTAR_ID = 10001` exempts `colorprogress:altar`. Other color IDs are `20000 + DyeColor.ordinal`, shared by `block.properties` and `item.properties`. Assignments use the same cascade as gameplay: server override → curated mapping → classifier → GRAY.
+
+Both properties files are **generated**, not hand-maintained: `runDatagen` writes them into this directory's `ColorProgress-B1/shaders/`. At runtime, `ShaderPropertiesHook` rewrites the deployed copies when server color overrides synchronize and reloads Iris. Hand edits will be overwritten.
+
+| Gbuffer programs | Iris ID source |
+| --- | --- |
+| `gbuffers_terrain`, `_terrain_solid`, `_terrain_cutout`, `_water` | `mc_Entity` (`SOURCE_MC_ENTITY`) |
+| `gbuffers_block`, `_block_translucent` | `blockEntityId` (`SOURCE_BLOCK_ENTITY`) |
+| `gbuffers_entities`, `_entities_translucent`, `_hand`, `_hand_water` | `currentRenderedItemId` (`SOURCE_ITEM`) |
+
+The source defines have the `COLORPROGRESS_` prefix in GLSL. Framed block items resolve through block-property IDs (copper → 20001 → ORANGE); chests use the block-entity path (BROWN).
+
+Shared gbuffer fragments apply the unlock bit to classified pixels before compositing. `colortex1.r` stores the altar flag and `.g` the classified flag. `final.fsh` bypasses HSV for either flag; only unclassified pixels use the HSV fallback. The flag buffer is cleared to zero each frame. Opaque covering texels replace flags and discarded holes preserve them; translucent water compositing does not promise preservation of the background object's visible color.
 
 See `../../b1-grayscale-research.md` for evidence, API details, and the per-part mob feasibility assessment.
