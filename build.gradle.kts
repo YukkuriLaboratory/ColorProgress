@@ -68,6 +68,13 @@ dependencies {
     add("localRuntime", libs.sodium)
 }
 
+loom.runs.named("datagen") {
+    property(
+        "colorprogress.shaderpackShadersDir",
+        layout.projectDirectory.dir("docs/dev/b1/shaderpack/ColorProgress-B1/shaders").asFile.absolutePath,
+    )
+}
+
 val clientGameTestRunDirectory = layout.buildDirectory.dir("run/clientGameTest")
 val prepareGrayscaleShaderClientGameTest by tasks.registering(Copy::class) {
     val irisConfig = clientGameTestRunDirectory.map { it.file("config/iris.properties") }
