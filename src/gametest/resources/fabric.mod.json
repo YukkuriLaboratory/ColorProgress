@@ -16,7 +16,8 @@
 			"net.yukulab.colorprogress.AltarScreenClientGameTest",
 			"net.yukulab.colorprogress.GrayscaleShaderClientGameTest",
 			"net.yukulab.colorprogress.GrayscaleGuiClientGameTest",
-			"net.yukulab.colorprogress.FaceShadingClientGameTest"
+			"net.yukulab.colorprogress.FaceShadingClientGameTest",
+			"net.yukulab.colorprogress.ColorIdClassificationClientGameTest"
 		]
 	},
 	"depends": {
