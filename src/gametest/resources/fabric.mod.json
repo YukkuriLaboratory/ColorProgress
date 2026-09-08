@@ -15,7 +15,8 @@
 		"fabric-client-gametest": [
 			"net.yukulab.colorprogress.AltarScreenClientGameTest",
 			"net.yukulab.colorprogress.GrayscaleShaderClientGameTest",
-			"net.yukulab.colorprogress.GrayscaleGuiClientGameTest"
+			"net.yukulab.colorprogress.GrayscaleGuiClientGameTest",
+			"net.yukulab.colorprogress.FaceShadingClientGameTest"
 		]
 	},
 	"depends": {
