@@ -96,14 +96,14 @@ object AltarCommands {
                 itemArgument(buildContext)
                     .executes { context ->
                         val item = ResourceArgument.getResource(context, "item", Registries.ITEM)
-                        val (color, source) = ColorLookup.resolveSource(item.value())
+                        val (color, source) = ColorLookup.resolveSource(item.key().identifier())
                         context.source.sendSuccess(
                             {
                                 Component.translatable(
                                     "commands.colorprogress.color.query",
                                     item.key().identifier(),
                                     color.getName(),
-                                    source,
+                                    source.label,
                                 )
                             },
                             false,

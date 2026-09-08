@@ -3,8 +3,6 @@ package net.yukulab.colorprogress
 import me.shedaniel.autoconfig.AutoConfig
 import me.shedaniel.autoconfig.serializer.Toml4jConfigSerializer
 import net.fabricmc.api.ModInitializer
-import net.fabricmc.fabric.api.event.lifecycle.v1.CommonLifecycleEvents
-import net.yukulab.colorprogress.color.ColorLookup
 import net.yukulab.colorprogress.color.ColorOverrides
 import net.yukulab.colorprogress.command.AltarCommands
 import net.yukulab.colorprogress.network.PayloadRegistry
@@ -21,6 +19,5 @@ object ColorProgress : ModInitializer {
         PayloadRegistry.registerAll()
         EventHooks.register()
         AltarCommands.register()
-        CommonLifecycleEvents.TAGS_LOADED.register { _, _ -> ColorLookup.invalidateCache() }
     }
 }

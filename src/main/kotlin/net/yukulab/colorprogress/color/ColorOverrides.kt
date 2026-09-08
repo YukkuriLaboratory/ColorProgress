@@ -100,7 +100,7 @@ object ColorOverrides {
     internal fun render(entries: Map<Identifier, DyeColor>): String {
         val header = """
             # ColorProgress color assignments (overrides).
-            # Entries override datapack tags and automatic color classification.
+            # Entries override curated colors and automatic color classification.
             # Use quoted item identifiers and one of the 16 lowercase dye color names.
             # Edit while the game is stopped; commands persist changes immediately.
             # Example entry inside [overrides]:

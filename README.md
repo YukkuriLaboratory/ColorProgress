@@ -95,10 +95,9 @@ ModMenu の設定ボタン（Cloth Config）または `config/colorprogress.toml
 - 視点の先にあるブロックの色名をクロスヘアの横に表示します
 - 色名にはバニラの `color.minecraft.*` 翻訳キーを使用しているため、クライアントの言語設定に追従します（日本語環境では「茶色」など）
 
-### データ（カラータグ）
+### 色の割り当て
 
-- 16色 × item/block の計32個のタグを `data/colorprogress/tags/{item,block}/color/` に同梱し、バニラの全アイテム/ブロックを色ごとに分類済みです
-- タグはデータパックで上書き可能です（色の分類を差し替えられます）
+色の割り当ては `config/colorprogress/color-assignments.toml`（`/colorprogress color` コマンド）で行います。datapack タグによる色上書きは廃止しました（shader が反映しないため）。
 
 ## 開発者向け
 
@@ -130,7 +129,6 @@ Java 25 以上が PATH にあれば direnv は不要です。
 ./gradlew runClientGameTest  # クライアントサイドゲームテスト
 ```
 
-- カラータグの再生成は `./gradlew runDatagen`。ヘッドレス環境では 26.2 のクライアント datagen が OpenGL を起動するため、GL ライブラリを `LD_LIBRARY_PATH` に指定する必要があります
 - ヘッドレス環境では `scripts/run-clienttest-headless.sh runClientGameTest` を使用します（Xvfb 経由）。
 - 描画・シェーダー系のバグ修正は、クライアントゲームテストの画像検証ケース（`takeScreenshot` + ピクセルアサーション）で再現・回帰固定する方針です
 
@@ -141,7 +139,7 @@ src/
 ├── main/           # サーバーサイド & 共有コード
 │   ├── kotlin/     #   エントリポイント、色判定/解放状態、祭壇、使用制限、同期、設定
 │   ├── java/       #   サーバーサイド Mixin
-│   └── resources/  #   fabric.mod.json、Mixin 設定（生成タグは src/main/generated に出力）
+│   └── resources/  #   fabric.mod.json、Mixin 設定
 ├── client/         # クライアント専用コード
 │   ├── kotlin/     #   クライアントエントリポイント、Altar 画面、ModMenu 統合、DataGen
 │   ├── java/       #   クライアントサイド Mixin
