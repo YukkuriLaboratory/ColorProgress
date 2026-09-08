@@ -1,0 +1,25 @@
+#include "/lib/colorprogress_unlocked.glsl"
+
+const int COLORPROGRESS_ALTAR_ID = 10001;
+const int COLORPROGRESS_COLOR_ID_BASE = 20000;
+const int COLORPROGRESS_COLOR_COUNT = 16;
+
+bool colorprogressIsUnlocked(int dyeId) {
+    return (UNLOCKED_MASK & (1 << dyeId)) != 0;
+}
+
+float colorprogressLuminance(vec3 rgb) {
+    return dot(rgb, vec3(0.2126, 0.7152, 0.0722));
+}
+
+vec2 colorprogressApply(int id, inout vec4 color) {
+    if (id == COLORPROGRESS_ALTAR_ID) return vec2(1.0, 1.0);
+
+    int dye = id - COLORPROGRESS_COLOR_ID_BASE;
+    if (dye < 0 || dye >= COLORPROGRESS_COLOR_COUNT) return vec2(0.0, 0.0);
+
+    if (!colorprogressIsUnlocked(dye)) {
+        color.rgb = vec3(colorprogressLuminance(color.rgb));
+    }
+    return vec2(0.0, 1.0);
+}

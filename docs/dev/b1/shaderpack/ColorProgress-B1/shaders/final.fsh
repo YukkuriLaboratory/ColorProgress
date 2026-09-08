@@ -124,8 +124,8 @@ float unlockedHueWeight(vec3 hsv) {
 
 void main() {
     vec4 scene = texture(colortex0, texcoord);
-    float altarFlag = texture(colortex1, texcoord).r;
-    if (altarFlag > 0.5 || UNLOCKED_MASK == 65535) {
+    vec2 flags = texture(colortex1, texcoord).rg;
+    if (flags.x > 0.5 || flags.y > 0.5 || UNLOCKED_MASK == 65535) {
         color = scene;
         return;
     }

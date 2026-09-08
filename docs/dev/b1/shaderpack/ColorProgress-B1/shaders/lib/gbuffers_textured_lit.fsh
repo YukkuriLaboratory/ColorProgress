@@ -1,9 +1,14 @@
 /* DRAWBUFFERS:01 */
 
-#ifdef COLORPROGRESS_TERRAIN
-flat in float colorprogressAltar;
-#else
-const float colorprogressAltar = 0.0;
+#include "/lib/colorprogress_classify.glsl"
+
+flat in int colorprogressId;
+
+#ifdef COLORPROGRESS_SOURCE_BLOCK_ENTITY
+uniform int blockEntityId;
+#endif
+#ifdef COLORPROGRESS_SOURCE_ITEM
+uniform int currentRenderedItemId;
 #endif
 
 uniform sampler2D gtexture;
@@ -20,5 +25,13 @@ void main() {
     color = texture(gtexture, texcoord) * glcolor;
     color *= texture(lightmap, lmcoord);
     if (color.a < 0.1) discard;
-    colorprogressData = vec4(colorprogressAltar, 0.0, 0.0, 1.0);
+#ifdef COLORPROGRESS_SOURCE_BLOCK_ENTITY
+    int id = colorprogressId >= 0 ? colorprogressId : blockEntityId;
+#elif defined(COLORPROGRESS_SOURCE_ITEM)
+    int id = colorprogressId >= 0 ? colorprogressId : currentRenderedItemId;
+#else
+    int id = colorprogressId;
+#endif
+    vec2 flags = colorprogressApply(id, color);
+    colorprogressData = vec4(flags.x, flags.y, 0.0, 1.0);
 }
