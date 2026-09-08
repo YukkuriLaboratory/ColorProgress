@@ -13,10 +13,10 @@ import org.slf4j.LoggerFactory
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Resolves colors from datapack tags before falling back to identifier classification.
+ * Resolves colors from user overrides, datapack tags, curated colors, then classification and gray default.
  *
  * Tags are checked in ascending [DyeColor] ordinal order. If multiple tags match, the first
- * color wins and a warning identifies the conflict. Cached tag results are cleared on tag reload.
+ * color wins and a warning identifies the conflict. Caches are cleared on tag reload and override changes.
  */
 object ColorLookup {
     private val logger = LoggerFactory.getLogger(ColorLookup::class.java)
@@ -26,8 +26,7 @@ object ColorLookup {
     fun colorOf(item: Item): DyeColor {
         val id = BuiltInRegistries.ITEM.getKey(item)
         return itemCache.computeIfAbsent(id) {
-            colorFromTags(id, item.builtInRegistryHolder(), ColorTags.itemTags)
-                ?: ColorClassifier.classify(id)
+            resolveSource(id, item.builtInRegistryHolder(), ColorTags.itemTags).first
         }
     }
 
@@ -35,12 +34,22 @@ object ColorLookup {
         val block = state.block
         val id = BuiltInRegistries.BLOCK.getKey(block)
         return blockCache.computeIfAbsent(id) {
-            colorFromTags(id, block.builtInRegistryHolder(), ColorTags.blockTags)
-                ?: ColorClassifier.classify(id)
+            resolveSource(id, block.builtInRegistryHolder(), ColorTags.blockTags).first
         }
     }
 
     fun colorOf(stack: ItemStack): DyeColor = colorOf(stack.item)
+
+    fun resolveSource(item: Item): Pair<DyeColor, String> =
+        resolveSource(BuiltInRegistries.ITEM.getKey(item), item.builtInRegistryHolder(), ColorTags.itemTags)
+
+    internal fun <T : Any> resolveSource(id: Identifier, holder: Holder<T>, tags: Map<DyeColor, TagKey<T>>): Pair<DyeColor, String> {
+        ColorOverrides.colorFor(id)?.let { return it to "override" }
+        colorFromTags(id, holder, tags)?.let { return it to "tag" }
+        CuratedColorMap[id]?.let { return it to "curated" }
+        ColorClassifier.classifyOrNull(id)?.let { return it to "classifier" }
+        return DyeColor.GRAY to "default"
+    }
 
     fun invalidateCache() {
         itemCache.clear()

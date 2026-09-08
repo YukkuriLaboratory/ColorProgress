@@ -1,26 +1,39 @@
 package net.yukulab.colorprogress.command
 
-import com.mojang.brigadier.CommandDispatcher
+import com.mojang.brigadier.arguments.StringArgumentType
 import com.mojang.brigadier.context.CommandContext
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback
+import net.minecraft.commands.CommandBuildContext
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.commands.Commands
+import net.minecraft.commands.SharedSuggestionProvider
+import net.minecraft.commands.arguments.ResourceArgument
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument
 import net.minecraft.core.BlockPos
+import net.minecraft.core.registries.BuiltInRegistries
+import net.minecraft.core.registries.Registries
 import net.minecraft.network.chat.Component
+import net.minecraft.world.item.DyeColor
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.HitResult
+import net.yukulab.colorprogress.color.ColorLookup
+import net.yukulab.colorprogress.color.ColorOverrides
 import net.yukulab.colorprogress.registry.ModBlocks
+import org.slf4j.LoggerFactory
+import java.io.IOException
 
 object AltarCommands {
     private const val REMOVE_PICK_RANGE = 8.0
+    private val logger = LoggerFactory.getLogger(AltarCommands::class.java)
+    private val colors = DyeColor.VALUES.associateBy(DyeColor::getName)
 
     fun register() {
-        CommandRegistrationCallback.EVENT.register { dispatcher, _, _ ->
+        CommandRegistrationCallback.EVENT.register { dispatcher, buildContext, _ ->
             dispatcher.register(
                 Commands.literal("colorprogress")
                     .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                    .then(colorCommands(buildContext))
                     .then(
                         Commands.literal("altar")
                             .then(
@@ -59,6 +72,95 @@ object AltarCommands {
             { Component.translatable("commands.colorprogress.altar.place.success", target.x, target.y, target.z) },
             true,
         )
+        return 1
+    }
+
+    internal fun colorCommands(buildContext: CommandBuildContext) = Commands.literal("color")
+        .then(
+            Commands.literal("override").then(
+                itemArgument(buildContext).then(
+                    Commands.argument("color", StringArgumentType.word())
+                        .suggests { _, builder -> SharedSuggestionProvider.suggest(colors.keys, builder) }
+                        .executes { context -> editColor(context, false) },
+                ),
+            ),
+        )
+        .then(
+            Commands.literal("remove").then(
+                itemArgument(buildContext)
+                    .executes { context -> editColor(context, true) },
+            ),
+        )
+        .then(
+            Commands.literal("query").then(
+                itemArgument(buildContext)
+                    .executes { context ->
+                        val item = ResourceArgument.getResource(context, "item", Registries.ITEM)
+                        val (color, source) = ColorLookup.resolveSource(item.value())
+                        context.source.sendSuccess(
+                            {
+                                Component.translatable(
+                                    "commands.colorprogress.color.query",
+                                    item.key().identifier(),
+                                    color.getName(),
+                                    source,
+                                )
+                            },
+                            false,
+                        )
+                        1
+                    },
+            ),
+        )
+        .then(
+            Commands.literal("list").executes { context ->
+                val entries = ColorOverrides.entries().entries.sortedBy { it.key.toString() }
+                if (entries.isEmpty()) {
+                    context.source.sendSuccess({ Component.translatable("commands.colorprogress.color.list.empty") }, false)
+                }
+                entries.forEach { (id, color) ->
+                    context.source.sendSuccess(
+                        { Component.translatable("commands.colorprogress.color.list.entry", id, color.getName()) },
+                        false,
+                    )
+                }
+                entries.size
+            },
+        )
+
+    private fun itemArgument(buildContext: CommandBuildContext) =
+        Commands.argument("item", ResourceArgument.resource(buildContext, Registries.ITEM))
+            .suggests { _, builder -> SharedSuggestionProvider.suggestResource(BuiltInRegistries.ITEM.keySet(), builder) }
+
+    private fun editColor(context: CommandContext<CommandSourceStack>, remove: Boolean): Int {
+        val id = ResourceArgument.getResource(context, "item", Registries.ITEM).key().identifier()
+        try {
+            if (remove) {
+                if (!ColorOverrides.remove(id)) {
+                    context.source.sendFailure(Component.translatable("commands.colorprogress.color.remove.missing", id))
+                    return 0
+                }
+                ColorLookup.invalidateCache()
+                context.source.sendSuccess({ Component.translatable("commands.colorprogress.color.remove.success", id) }, true)
+            } else {
+                val name = StringArgumentType.getString(context, "color")
+                val color = colors[name]
+                if (color == null) {
+                    context.source.sendFailure(Component.translatable("commands.colorprogress.color.invalid", name))
+                    return 0
+                }
+                ColorOverrides.set(id, color)
+                ColorLookup.invalidateCache()
+                context.source.sendSuccess(
+                    { Component.translatable("commands.colorprogress.color.override.success", id, color.getName()) },
+                    true,
+                )
+            }
+        } catch (exception: IOException) {
+            logger.warn("Unable to persist ColorProgress color assignments", exception)
+            context.source.sendFailure(Component.translatable("commands.colorprogress.color.save_failed"))
+            return 0
+        }
         return 1
     }
 

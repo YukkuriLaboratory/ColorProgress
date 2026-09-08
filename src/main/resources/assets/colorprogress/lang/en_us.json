@@ -1,4 +1,12 @@
 {
+  "commands.colorprogress.color.override.success": "Color override set: %s = %s",
+  "commands.colorprogress.color.remove.success": "Color override removed: %s",
+  "commands.colorprogress.color.remove.missing": "No color override exists for %s.",
+  "commands.colorprogress.color.invalid": "Unknown dye color: %s",
+  "commands.colorprogress.color.query": "%s = %s (source: %s)",
+  "commands.colorprogress.color.list.entry": "%s = %s",
+  "commands.colorprogress.color.list.empty": "No color overrides are configured.",
+  "commands.colorprogress.color.save_failed": "Unable to save color assignments. See the server log.",
   "block.colorprogress.altar": "Altar",
   "container.colorprogress.altar": "Altar",
   "screen.colorprogress.altar.offer": "Offer",

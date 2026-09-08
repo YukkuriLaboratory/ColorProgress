@@ -15,7 +15,9 @@ object ColorClassifier {
             .filterNot { it == DyeColor.LIGHT_BLUE || it == DyeColor.LIGHT_GRAY }
             .associateBy(DyeColor::getName)
 
-    fun classify(id: Identifier): DyeColor {
+    fun classify(id: Identifier): DyeColor = classifyOrNull(id) ?: DyeColor.GRAY
+
+    internal fun classifyOrNull(id: Identifier): DyeColor? {
         CuratedColorMap[id]?.let { return it }
 
         val tokens = id.path.split('_')
@@ -25,7 +27,7 @@ object ColorClassifier {
         return classifyMaterial(id.path)
     }
 
-    private fun classifyMaterial(path: String): DyeColor = when {
+    private fun classifyMaterial(path: String): DyeColor? = when {
         path.containsAny("diamond") -> DyeColor.LIGHT_BLUE
 
         path.containsAny("emerald") -> DyeColor.GREEN
@@ -91,7 +93,7 @@ object ColorClassifier {
         path.containsAny("stone", "cobble", "ore", "deepslate", "granite", "diorite", "andesite", "gravel") ->
             DyeColor.GRAY
 
-        else -> DyeColor.GRAY
+        else -> null
     }
 
     private fun String.containsAny(vararg terms: String): Boolean = terms.any(::contains)
