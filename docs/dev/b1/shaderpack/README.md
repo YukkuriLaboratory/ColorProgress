@@ -57,4 +57,6 @@ The source defines have the `COLORPROGRESS_` prefix in GLSL. Framed block items 
 
 Shared gbuffer fragments apply the unlock bit to classified pixels before compositing. `colortex1.r` stores the altar flag and `.g` the classified flag. `final.fsh` bypasses HSV for either flag; only unclassified pixels use the HSV fallback. The flag buffer is cleared to zero each frame. Opaque covering texels replace flags and discarded holes preserve them; translucent water compositing does not promise preservation of the background object's visible color.
 
+GUI item icons (inventory, hotbar, containers) do not go through this ID classification; they use a separate metadata path. See `../../gui-item-metadata.md`.
+
 See `../../b1-grayscale-research.md` for evidence, API details, and the per-part mob feasibility assessment.
