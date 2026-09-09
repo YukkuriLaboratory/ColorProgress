@@ -7,7 +7,8 @@
 		"GuiGraphicsExtractorMixin",
 		"GuiItemRenderStateMixin",
 		"GuiRendererGrayscaleMixin",
-		"GuiRendererItemMetadataMixin"
+		"GuiRendererItemMetadataMixin",
+		"PictureInPictureRendererMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
