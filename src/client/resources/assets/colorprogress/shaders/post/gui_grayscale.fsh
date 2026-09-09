@@ -1,6 +1,7 @@
 #version 330
 
 uniform sampler2D InSampler;
+uniform sampler2D MetaSampler;
 
 layout(std140) uniform ColorProgressConfig {
     int UnlockedMask;
@@ -122,6 +123,14 @@ void main() {
     vec4 scene = texture(InSampler, texCoord);
     if (UnlockedMask == 65535) {
         fragColor = scene;
+        return;
+    }
+
+    vec2 meta = texture(MetaSampler, texCoord).rg;
+    int category = int(round(meta.r * 255.0)) - 1;
+    if (meta.g > 0.0 && category >= 0 && category < DYE_COLOR_COUNT) {
+        float luminance = dot(scene.rgb, vec3(0.2126, 0.7152, 0.0722));
+        fragColor = isUnlocked(category) ? scene : vec4(vec3(luminance), scene.a);
         return;
     }
 

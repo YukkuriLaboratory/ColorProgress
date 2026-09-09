@@ -35,6 +35,7 @@ public final class GuiGrayscalePass {
 			.withFragmentShader(Identifier.fromNamespaceAndPath("colorprogress", "post/gui_grayscale"))
 			.withBindGroupLayout(BindGroupLayout.builder()
 				.withSampler("InSampler")
+				.withSampler("MetaSampler")
 				.withUniform("ColorProgressConfig", UniformType.UNIFORM_BUFFER)
 				.build())
 			.withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
@@ -43,6 +44,7 @@ public final class GuiGrayscalePass {
 	);
 
 	private static TextureTarget guiTarget;
+	private static TextureTarget metaTarget;
 	private static GpuBuffer maskUniform;
 
 	private GuiGrayscalePass() {
@@ -53,6 +55,7 @@ public final class GuiGrayscalePass {
 		RenderTarget mainTarget = Minecraft.getInstance().gameRenderer.mainRenderTarget();
 		ensureResources(mainTarget.width, mainTarget.height);
 		clearGuiTarget();
+		clearMetaTarget();
 	}
 
 	public static void process() {
@@ -67,6 +70,10 @@ public final class GuiGrayscalePass {
 		return guiTarget;
 	}
 
+	public static RenderTarget metaTarget() {
+		return metaTarget;
+	}
+
 	private static void process(int unlockedMask) {
 		RenderSystem.assertOnRenderThread();
 		RenderTarget mainTarget = Minecraft.getInstance().gameRenderer.mainRenderTarget();
@@ -74,6 +81,7 @@ public final class GuiGrayscalePass {
 		if (unlockedMask == 0xFFFF) {
 			guiTarget.blitAndBlendToTexture(mainTarget.getColorTextureView(), mainTarget.getDepthTextureView());
 			clearGuiTarget();
+			clearMetaTarget();
 			return;
 		}
 
@@ -100,9 +108,19 @@ public final class GuiGrayscalePass {
 				guiTarget.getColorTextureView(),
 				RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
 			);
+			renderPass.bindTexture(
+				"MetaSampler",
+				metaTarget.getColorTextureView(),
+				RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
+			);
 			renderPass.draw(3, 1, 0, 0);
 		}
 		clearGuiTarget();
+		clearMetaTarget();
+	}
+
+	private static void clearMetaTarget() {
+		RenderSystem.getDevice().createCommandEncoder().clearColorTexture(metaTarget.getColorTexture(), new Vector4f(0.0F));
 	}
 
 	private static void clearGuiTarget() {
@@ -119,6 +137,12 @@ public final class GuiGrayscalePass {
 			guiTarget = new TextureTarget("ColorProgress GUI grayscale", width, height, true, GpuFormat.RGBA8_UNORM);
 		} else if (guiTarget.width != width || guiTarget.height != height) {
 			guiTarget.resize(width, height);
+		}
+
+		if (metaTarget == null) {
+			metaTarget = new TextureTarget("ColorProgress GUI item metadata", width, height, false, GpuFormat.RG8_UNORM);
+		} else if (metaTarget.width != width || metaTarget.height != height) {
+			metaTarget.resize(width, height);
 		}
 
 		if (maskUniform == null) {
