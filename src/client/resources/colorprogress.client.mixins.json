@@ -6,7 +6,8 @@
 		"GameRendererGrayscaleMixin",
 		"GuiGraphicsExtractorMixin",
 		"GuiItemRenderStateMixin",
-		"GuiRendererGrayscaleMixin"
+		"GuiRendererGrayscaleMixin",
+		"GuiRendererItemMetadataMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

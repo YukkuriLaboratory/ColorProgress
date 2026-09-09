@@ -4,7 +4,9 @@ import com.mojang.blaze3d.pipeline.RenderTarget;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.render.GuiRenderer;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.state.gui.GuiRenderState.TraverseRange;
 import net.yukulab.colorprogress.client.postprocess.GuiGrayscalePass;
+import net.yukulab.colorprogress.client.postprocess.GuiItemMetadataPass;
 import net.yukulab.colorprogress.client.screen.AltarScreen;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -28,6 +30,7 @@ public abstract class GuiRendererGrayscaleMixin {
 	private void colorprogress$desaturateBeforeAltarScreen(GameRenderer gameRenderer) {
 		Minecraft minecraft = Minecraft.getInstance();
 		if (minecraft.isGameLoadFinished() && minecraft.gui.screen() instanceof AltarScreen) {
+			GuiItemMetadataPass.execute(TraverseRange.BEFORE_BLUR);
 			GuiGrayscalePass.process();
 		} else {
 			gameRenderer.processBlurEffect();
