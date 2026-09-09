@@ -102,7 +102,7 @@ object AltarCommands {
                             {
                                 Component.translatable(
                                     "commands.colorprogress.color.query",
-                                    item.key().identifier(),
+                                    item.key().identifier().toString(),
                                     color.getName(),
                                     source.label,
                                 )
@@ -121,7 +121,7 @@ object AltarCommands {
                 }
                 entries.forEach { (id, color) ->
                     context.source.sendSuccess(
-                        { Component.translatable("commands.colorprogress.color.list.entry", id, color.getName()) },
+                        { Component.translatable("commands.colorprogress.color.list.entry", id.toString(), color.getName()) },
                         false,
                     )
                 }
@@ -138,10 +138,10 @@ object AltarCommands {
         try {
             if (remove) {
                 if (!ColorOverrides.remove(id)) {
-                    context.source.sendFailure(Component.translatable("commands.colorprogress.color.remove.missing", id))
+                    context.source.sendFailure(Component.translatable("commands.colorprogress.color.remove.missing", id.toString()))
                     return 0
                 }
-                context.source.sendSuccess({ Component.translatable("commands.colorprogress.color.remove.success", id) }, true)
+                context.source.sendSuccess({ Component.translatable("commands.colorprogress.color.remove.success", id.toString()) }, true)
             } else {
                 val name = StringArgumentType.getString(context, "color")
                 val color = colors[name]
@@ -151,7 +151,7 @@ object AltarCommands {
                 }
                 ColorOverrides.set(id, color)
                 context.source.sendSuccess(
-                    { Component.translatable("commands.colorprogress.color.override.success", id, color.getName()) },
+                    { Component.translatable("commands.colorprogress.color.override.success", id.toString(), color.getName()) },
                     true,
                 )
             }

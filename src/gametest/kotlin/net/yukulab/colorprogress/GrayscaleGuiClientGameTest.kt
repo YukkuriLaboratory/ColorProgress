@@ -24,9 +24,9 @@ class GrayscaleGuiClientGameTest : FabricClientGameTest {
         context.worldBuilder().create().use {
             configureGui(context)
             verifyInventoryDesaturation(context)
-            verifyColorIsolation(context)
             verifyGreenItems(context)
             verifyAltarExemption(context)
+            verifyColorIsolation(context)
             context.setScreen { null }
             context.waitForScreen(null)
         }
@@ -98,7 +98,8 @@ class GrayscaleGuiClientGameTest : FabricClientGameTest {
             val restored = samples.count {
                 val after = Rgb.fromArgb(own.getRGB(it.x, it.y))
                 if (name == "pale-oak") {
-                    after.channelSpread <= 2 && abs(after.red - it.after.red) <= 2
+                    // Item pixels are decided by item category (GRAY unlocked -> passthrough).
+                    maxOf(abs(after.red - it.before.red), abs(after.green - it.before.green), abs(after.blue - it.before.blue)) <= 2
                 } else {
                     after.channelSpread >= it.before.channelSpread * 0.8
                 }

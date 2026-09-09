@@ -6,14 +6,20 @@ import net.minecraft.resources.Identifier
 import net.minecraft.server.Bootstrap
 import net.minecraft.world.item.DyeColor
 import net.yukulab.colorprogress.color.ColorClassifier
+import net.yukulab.colorprogress.color.ColorLookup
 import net.yukulab.colorprogress.color.ColorOverrides
 import net.yukulab.colorprogress.color.CuratedColorMap
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
 
 class ShaderPropertiesContentTest {
+    @TempDir
+    lateinit var directory: Path
+
     @Test
     fun `block entries match default classification when overrides are empty`() {
         // Given
@@ -68,6 +74,39 @@ class ShaderPropertiesContentTest {
         assertEquals(16, lines.size)
         assertEquals(expected, identifiers.toSet())
         assertEquals(identifiers.size, identifiers.toSet().size)
+    }
+
+    @Test
+    fun `default block item override is included in both shader property files`() {
+        // Given
+        val soulCampfire = Identifier.withDefaultNamespace("soul_campfire")
+        assertEquals(DyeColor.GRAY, ColorLookup.resolveSource(soulCampfire).color)
+        ColorOverrides.set(soulCampfire, DyeColor.GREEN, directory.resolve("overrides.toml"))
+        try {
+            // When
+            val blockEntries = blockPropertyEntries()
+            val itemEntries = itemPropertyEntries()
+            val blockContent = renderBlockPropertiesFile()
+            val itemContent = renderItemPropertiesFile()
+
+            // Then
+            assertEquals(DyeColor.GREEN, blockEntries[soulCampfire])
+            assertEquals(DyeColor.GREEN, itemEntries[soulCampfire])
+            assertTrue(
+                blockContent.lineSequence().any {
+                    it.startsWith("block.20013=") && it.contains(soulCampfire.toString())
+                },
+            )
+            assertTrue(
+                itemContent.lineSequence().any {
+                    it.startsWith("item.20013=") && it.contains(soulCampfire.toString())
+                },
+            )
+        } finally {
+            ColorOverrides.remove(soulCampfire, directory.resolve("overrides.toml"))
+            ColorOverrides.applySynced(emptyMap())
+            ColorLookup.invalidateCache()
+        }
     }
 
     private fun expectedEntries(ids: Set<Identifier>): Map<Identifier, DyeColor> = ids
