@@ -9,7 +9,10 @@ import org.slf4j.LoggerFactory
 
 private val logger = LoggerFactory.getLogger(MOD_ID)
 
-@Config(name = MOD_ID)
+// AutoConfig resolves the name against the config dir, so the slash keeps this
+// under config/colorprogress/ alongside color-assignments.toml instead of a
+// top-level colorprogress.toml.
+@Config(name = "$MOD_ID/general")
 class ModConfig : ConfigData {
     var requiredTypesPerColor: MutableMap<String, Int> =
         DyeColor.entries.associateTo(linkedMapOf()) { color -> color.getName() to 16 }

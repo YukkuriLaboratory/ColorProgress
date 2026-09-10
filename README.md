@@ -43,7 +43,7 @@
 
 ### 設定
 
-ModMenu の設定ボタン（Cloth Config）または `config/colorprogress.toml` を直接編集できます。
+ModMenu の設定ボタン（Cloth Config）または `config/colorprogress/general.toml` を直接編集できます。
 
 - `requiredTypesPerColor`: 色ごとの解放に必要なアイテム種類数（既定: 各色 16）
 - `bossColors`: ボスと対応色のマッピング（`エンティティID=色名` のリスト。既定: `minecraft:wither=black`, `minecraft:ender_dragon=purple`）
