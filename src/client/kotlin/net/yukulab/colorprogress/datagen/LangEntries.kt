@@ -21,7 +21,6 @@ internal val langEntries = listOf(
     LangEntry("screen.colorprogress.altar.unlocked", "UNLOCKED", "解放済み"),
     LangEntry("screen.colorprogress.altar.already_unlocked", "That color is already unlocked.", "その色はすでに解放されています。"),
     LangEntry("screen.colorprogress.altar.already_offered", "That item type has already been offered.", "その種類はすでに捧げられています。"),
-    LangEntry("message.colorprogress.color_unlocked", "%s has been unlocked!", "%sを解放しました！"),
     LangEntry("message.colorprogress.already_unlocked", "%s is already unlocked.", "%sはすでに解放されています。"),
     LangEntry(
         "message.colorprogress.already_offered",

@@ -17,7 +17,6 @@
   "message.colorprogress.accepted_progress": "%s offering accepted: %s/%s",
   "message.colorprogress.already_offered": "This item type has already been offered for %s.",
   "message.colorprogress.already_unlocked": "%s is already unlocked.",
-  "message.colorprogress.color_unlocked": "%s has been unlocked!",
   "message.colorprogress.locked_item": "%s is still locked.",
   "screen.colorprogress.altar.already_offered": "That item type has already been offered.",
   "screen.colorprogress.altar.already_unlocked": "That color is already unlocked.",

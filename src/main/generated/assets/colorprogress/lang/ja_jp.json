@@ -17,7 +17,6 @@
   "message.colorprogress.accepted_progress": "%sへの供物を受け取りました: %s/%s",
   "message.colorprogress.already_offered": "この種類は%sへの供物としてすでに捧げられています。",
   "message.colorprogress.already_unlocked": "%sはすでに解放されています。",
-  "message.colorprogress.color_unlocked": "%sを解放しました！",
   "message.colorprogress.locked_item": "%sはまだ解放されていません。",
   "screen.colorprogress.altar.already_offered": "その種類はすでに捧げられています。",
   "screen.colorprogress.altar.already_unlocked": "その色はすでに解放されています。",

@@ -78,7 +78,6 @@ class AltarMenu(containerId: Int, playerInventory: Inventory, private val blockE
             is OfferResult.Unlocked -> {
                 consumeOffering()
                 UnlockSync.broadcast(server, state.unlockedMask(), state.counts())
-                player.sendOverlayMessage(Component.translatable("message.colorprogress.color_unlocked", colorName))
             }
 
             is OfferResult.AlreadyUnlocked ->
