@@ -26,6 +26,10 @@ const vec3 FOLIAGE_ITEM_HSV = vec3(102.0 / 360.0, 0.87, 1.0);
 const vec3 CHERRY_SHADE_HSV = vec3(287.0 / 360.0, 0.40, 1.0);
 const vec3 CHERRY_HSV = vec3(307.0 / 360.0, 0.40, 1.0);
 const vec3 CHERRY_WARM_HSV = vec3(311.0 / 360.0, 0.54, 1.0);
+// Warm reds and blonde highlights overlap dye hues; retain saturation to separate vivid orange.
+const vec3 MUTED_RED_HSV = vec3(12.0 / 360.0, 0.62, 1.0);
+const vec3 WARM_RED_HSV = vec3(14.0 / 360.0, 0.88, 1.0);
+const vec3 BLONDE_HSV = vec3(29.0 / 360.0, 0.80, 1.0);
 
 const vec3 DYE_COLORS[DYE_COLOR_COUNT] = vec3[](
     vec3(0.9765, 1.0000, 0.9961),
@@ -105,8 +109,16 @@ float unlockedHueWeight(vec3 hsv) {
             considerAnchor(hsv, CHERRY_WARM_HSV, dyeId, bestDistance, bestAnchor, bestDyeId);
         }
     }
+    considerAnchor(hsv, MUTED_RED_HSV, 14, bestDistance, bestAnchor, bestDyeId);
+    considerAnchor(hsv, WARM_RED_HSV, 14, bestDistance, bestAnchor, bestDyeId);
+    considerAnchor(hsv, BLONDE_HSV, 4, bestDistance, bestAnchor, bestDyeId);
     if (!isUnlocked(bestDyeId)) return 0.0;
     float weight = anchorWeight(hsv, rgbToHsv(DYE_COLORS[bestDyeId]));
+    if (bestDyeId == 14) {
+        weight = max(weight, anchorWeight(hsv, MUTED_RED_HSV));
+        weight = max(weight, anchorWeight(hsv, WARM_RED_HSV));
+    }
+    if (bestDyeId == 4) weight = max(weight, anchorWeight(hsv, BLONDE_HSV));
     if (bestDyeId == GREEN_DYE_ID) {
         weight = max(weight, anchorWeight(hsv, rgbToHsv(LILY_PAD_COLOR)));
         weight = max(weight, anchorWeight(hsv, FOLIAGE_HSV));
