@@ -515,3 +515,6 @@ Gates passed: `scripts/run-clienttest-headless.sh runClientGameTest` and
 (39 tasks actually executed; all 20 required server tests passed after the
 parallel Example cleanup). LSP daemon was unreachable; Kotlin compilation,
 ktlint, unit tests and real Iris/GUI shader execution supplied validation.
+# 2026-09-14: translucent compositing update
+
+The historical final-pass HSV architecture and translucent limitation described below are superseded by per-fragment fallback classification in all shared gbuffers. IDs still take priority; HSV anchors/weights remain unchanged. Final now presents the already-classified alpha composite. Water/stained glass cannot exempt an unprocessed sky or reclassify a blended hue. Normal opacity and glass tint remain intentional. See [RED-to-GREEN pixel report](translucent-compositing-report.md) for evidence, alternatives, and regression results.

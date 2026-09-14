@@ -1,4 +1,4 @@
-#include "/lib/colorprogress_unlocked.glsl"
+#include "/lib/colorprogress_hsv_classify.glsl"
 
 const int COLORPROGRESS_ALTAR_ID = 10001;
 const int COLORPROGRESS_COLOR_ID_BASE = 20000;
@@ -16,7 +16,10 @@ vec2 colorprogressApply(int id, inout vec4 color) {
     if (id == COLORPROGRESS_ALTAR_ID) return vec2(1.0, 1.0);
 
     int dye = id - COLORPROGRESS_COLOR_ID_BASE;
-    if (dye < 0 || dye >= COLORPROGRESS_COLOR_COUNT) return vec2(0.0, 0.0);
+    if (dye < 0 || dye >= COLORPROGRESS_COLOR_COUNT) {
+        color = colorprogressApplyHsv(color);
+        return vec2(0.0, 1.0);
+    }
 
     if (!colorprogressIsUnlocked(dye)) {
         color.rgb = vec3(colorprogressLuminance(color.rgb));

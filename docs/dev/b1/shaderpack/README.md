@@ -37,7 +37,7 @@ For a manual smoke test without the mod, edit `UNLOCKED_MASK` in the include and
 
 - It is a standalone minimal pack, not an overlay that can be combined with another shader pack.
 - Unlock changes cause a full Iris shader reload and can visibly stall.
-- HSV classification applies only to unclassified content: particles, weather, sky, and entity bodies without item IDs. Lighting, fog, biome tint, and emissive effects can move these pixels between hue bands. Translucent compositing can mute classified objects behind locked water; their original color is not guaranteed to remain visible through it.
+- HSV classification applies only to content without color IDs: particles, weather, sky, and entity bodies without item IDs. Lighting, fog, biome tint, and emissive effects can move these fragments between hue bands. Classification now runs before alpha blending, so water and stained glass do not reclassify the background's blended hue. Normal opacity still attenuates the background, and unlocked glass still tints locked objects.
 - A final pass cannot identify a mob type or model part. Mobs become grayscale globally, but per-body-part restoration is not implemented.
 - The hook intentionally does nothing if Iris is absent or this exact unpacked directory is absent. A zip pack cannot be edited in place by this prototype.
 
@@ -55,7 +55,9 @@ Both properties files are **generated**, not hand-maintained: `runDatagen` write
 
 The source defines have the `COLORPROGRESS_` prefix in GLSL. Framed block items resolve through block-property IDs (copper → 20001 → ORANGE); chests use the block-entity path (BROWN).
 
-Shared gbuffer fragments apply the unlock bit to classified pixels before compositing. `colortex1.r` stores the altar flag and `.g` the classified flag. `final.fsh` bypasses HSV for either flag; only unclassified pixels use the HSV fallback. The flag buffer is cleared to zero each frame. Opaque covering texels replace flags and discarded holes preserve them; translucent water compositing does not promise preservation of the background object's visible color.
+All three shared gbuffer fragments classify before compositing: IDs take precedence, and fragments without IDs use `lib/colorprogress_hsv_classify.glsl`. The HSV anchors and weights, including muted/warm red and blonde skin anchors, are unchanged. `final.fsh` only presents the composed color; it never classifies a mixture. `colortex1.r` retains the altar flag and `.g` records processed fragments, but final color no longer depends on blended flags. No third flag or extra render target is required. The flag buffer remains cleared to zero each frame.
+
+See [translucent pixel evidence](../../translucent-compositing-report.md) for RED-to-GREEN water/glass sky cases and classified-object regression coverage.
 
 GUI item icons (inventory, hotbar, containers) do not go through this ID classification; they use a separate metadata path. See `../../gui-item-metadata.md`.
 

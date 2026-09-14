@@ -1,5 +1,7 @@
 /* DRAWBUFFERS:01 */
 
+#include "/lib/colorprogress_hsv_classify.glsl"
+
 uniform sampler2D gtexture;
 
 in vec2 texcoord;
@@ -11,5 +13,6 @@ layout(location = 1) out vec4 colorprogressData;
 void main() {
     color = texture(gtexture, texcoord) * glcolor;
     if (color.a < 0.1) discard;
-    colorprogressData = vec4(0.0, 0.0, 0.0, 1.0);
+    color = colorprogressApplyHsv(color);
+    colorprogressData = vec4(0.0, 1.0, 0.0, 1.0);
 }
