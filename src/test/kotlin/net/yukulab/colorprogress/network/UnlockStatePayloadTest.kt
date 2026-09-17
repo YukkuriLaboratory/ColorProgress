@@ -5,6 +5,7 @@ import net.minecraft.SharedConstants
 import net.minecraft.core.RegistryAccess
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.network.RegistryFriendlyByteBuf
+import net.minecraft.resources.Identifier
 import net.minecraft.server.Bootstrap
 import net.yukulab.colorprogress.network.payload.UnlockStateS2CPayload
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -13,6 +14,38 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 
 class UnlockStatePayloadTest {
+    @Test
+    fun `roundtrip preserves offered color and item order`() {
+        val offered = List(16) { color ->
+            listOf(Identifier.parse("test:color_${color}_second"), Identifier.parse("test:color_${color}_first"))
+        }
+        val payload = UnlockStateS2CPayload(5, List(16) { 2 }, List(16) { 16 }, offered)
+        assertEquals(payload, roundtrip(payload))
+        assertEquals(offered, roundtrip(payload).offered)
+    }
+
+    @Test
+    fun `decode rejects offered without exactly sixteen color lists`() {
+        for (size in listOf(0, 15, 17)) {
+            val buf = buffer()
+            try {
+                buf.writeVarInt(0)
+                repeat(2) {
+                    buf.writeVarInt(16)
+                    repeat(16) { buf.writeVarInt(0) }
+                }
+                buf.writeVarInt(size)
+                repeat(size) { buf.writeVarInt(0) }
+                val error = assertThrows(IllegalArgumentException::class.java) {
+                    UnlockStateS2CPayload.CODEC.decode(buf)
+                }
+                assertEquals("Unlock state payload must contain exactly 16 offered lists", error.message)
+            } finally {
+                buf.release()
+            }
+        }
+    }
+
     companion object {
         @BeforeAll
         @JvmStatic

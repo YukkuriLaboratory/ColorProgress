@@ -4,6 +4,7 @@ import net.minecraft.ChatFormatting
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
+import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.item.DyeColor
@@ -67,6 +68,25 @@ class AltarScreen(menu: AltarMenu, inventory: Inventory, title: Component) :
         val inputStack = menu.getSlot(INPUT_SLOT_INDEX).item
         offerButton.active = !inputStack.isEmpty &&
             !ClientUnlockState.isUnlocked(ColorLookup.colorOf(inputStack))
+    }
+
+    override fun extractTooltip(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
+        super.extractTooltip(graphics, mouseX, mouseY)
+        val x = mouseX - leftPos - GRID_X
+        val y = mouseY - topPos - GRID_Y
+        if (x !in 0 until COLUMNS * CELL_WIDTH || y !in 0 until (COLOR_COUNT / COLUMNS) * CELL_HEIGHT) return
+
+        val index = (y / CELL_HEIGHT) * COLUMNS + x / CELL_WIDTH
+        val offered = ClientUnlockState.offered[index]
+        val lines = offered.take(MAX_OFFERED_NAMES).map { itemId ->
+            ItemStack(BuiltInRegistries.ITEM.getValue(itemId)).hoverName
+        }.toMutableList()
+        if (offered.isEmpty()) {
+            lines += Component.translatable("screen.colorprogress.altar.no_offered_items")
+        } else if (offered.size > MAX_OFFERED_NAMES) {
+            lines += Component.translatable("screen.colorprogress.altar.offered_more", offered.size - MAX_OFFERED_NAMES)
+        }
+        graphics.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY)
     }
 
     private fun renderPanelBackground(graphics: GuiGraphicsExtractor, x: Int, y: Int, width: Int, height: Int) {
@@ -159,6 +179,7 @@ class AltarScreen(menu: AltarMenu, inventory: Inventory, title: Component) :
         private const val BORDER_LIGHT = 0xFFFFFFFF.toInt()
 
         private const val COLOR_COUNT = 16
+        private const val MAX_OFFERED_NAMES = 8
         private const val COLUMNS = 4
         private const val CELL_WIDTH = 76
         private const val CELL_HEIGHT = 28

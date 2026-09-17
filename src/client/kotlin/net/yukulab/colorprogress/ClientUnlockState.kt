@@ -1,5 +1,6 @@
 package net.yukulab.colorprogress
 
+import net.minecraft.resources.Identifier
 import net.minecraft.world.item.DyeColor
 import kotlin.concurrent.Volatile
 
@@ -18,16 +19,22 @@ object ClientUnlockState {
 
     private val listeners = mutableListOf<(Int) -> Unit>()
 
+    @Volatile
+    var offered: List<List<Identifier>> = List(16) { emptyList() }
+        private set
+
     fun addListener(listener: (Int) -> Unit) {
         listeners += listener
     }
 
     fun isUnlocked(color: DyeColor): Boolean = unlockedMask and (1 shl color.ordinal) != 0
 
-    fun update(mask: Int, counts: List<Int>, required: List<Int>) {
+    fun update(mask: Int, counts: List<Int>, required: List<Int>, offered: List<List<Identifier>> = List(16) { emptyList() }) {
+        require(offered.size == 16) { "Unlock state must contain exactly 16 offered lists" }
         unlockedMask = mask
         this.counts = counts.toIntArray()
         this.required = required.toIntArray()
+        this.offered = offered.map { it.toList() }
     }
 
     fun notify(mask: Int) {

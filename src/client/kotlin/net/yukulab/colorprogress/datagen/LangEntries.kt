@@ -18,6 +18,8 @@ internal val langEntries = listOf(
     LangEntry("block.colorprogress.altar", "Altar", "祭壇"),
     LangEntry("container.colorprogress.altar", "Altar", "祭壇"),
     LangEntry("screen.colorprogress.altar.offer", "Offer", "色を捧げる"),
+    LangEntry("screen.colorprogress.altar.no_offered_items", "No items offered yet.", "まだ何も捧げられていません。"),
+    LangEntry("screen.colorprogress.altar.offered_more", "+%s", "+%s"),
     LangEntry("screen.colorprogress.altar.unlocked", "UNLOCKED", "解放済み"),
     LangEntry("screen.colorprogress.altar.already_unlocked", "That color is already unlocked.", "その色はすでに解放されています。"),
     LangEntry("screen.colorprogress.altar.already_offered", "That item type has already been offered.", "その種類はすでに捧げられています。"),

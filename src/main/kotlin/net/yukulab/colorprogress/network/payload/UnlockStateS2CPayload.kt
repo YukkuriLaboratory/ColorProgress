@@ -5,6 +5,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf
 import net.minecraft.network.codec.ByteBufCodecs
 import net.minecraft.network.codec.StreamCodec
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload
+import net.minecraft.resources.Identifier
 import net.yukulab.colorprogress.id
 
 /**
@@ -20,7 +21,12 @@ import net.yukulab.colorprogress.id
  * - [requiredCounts] has exactly 16 entries; `requiredCounts[i]` is the server-configured
  *   number of distinct item types required to unlock the color at ordinal i.
  */
-data class UnlockStateS2CPayload(val unlockedMask: Int, val counts: List<Int>, val requiredCounts: List<Int>) : CustomPacketPayload {
+data class UnlockStateS2CPayload(
+    val unlockedMask: Int,
+    val counts: List<Int>,
+    val requiredCounts: List<Int>,
+    val offered: List<List<Identifier>> = List(16) { emptyList() },
+) : CustomPacketPayload {
     override fun type(): CustomPacketPayload.Type<out CustomPacketPayload> = TYPE
 
     companion object {
@@ -28,6 +34,11 @@ data class UnlockStateS2CPayload(val unlockedMask: Int, val counts: List<Int>, v
 
         private val COUNTS: StreamCodec<ByteBuf, List<Int>> =
             ByteBufCodecs.list<ByteBuf, Int>().apply(ByteBufCodecs.VAR_INT)
+
+        private val OFFERED: StreamCodec<ByteBuf, List<List<Identifier>>> =
+            ByteBufCodecs.list<ByteBuf, List<Identifier>>().apply(
+                ByteBufCodecs.list<ByteBuf, Identifier>().apply(Identifier.STREAM_CODEC),
+            )
 
         val CODEC: StreamCodec<RegistryFriendlyByteBuf, UnlockStateS2CPayload> =
             StreamCodec.composite(
@@ -37,10 +48,13 @@ data class UnlockStateS2CPayload(val unlockedMask: Int, val counts: List<Int>, v
                 UnlockStateS2CPayload::counts,
                 COUNTS,
                 UnlockStateS2CPayload::requiredCounts,
-                { unlockedMask, counts, requiredCounts ->
+                OFFERED,
+                UnlockStateS2CPayload::offered,
+                { unlockedMask, counts, requiredCounts, offered ->
                     require(counts.size == 16) { "Unlock state payload must contain exactly 16 counts" }
                     require(requiredCounts.size == 16) { "Unlock state payload must contain exactly 16 required counts" }
-                    UnlockStateS2CPayload(unlockedMask, counts, requiredCounts)
+                    require(offered.size == 16) { "Unlock state payload must contain exactly 16 offered lists" }
+                    UnlockStateS2CPayload(unlockedMask, counts, requiredCounts, offered)
                 },
             )
     }
