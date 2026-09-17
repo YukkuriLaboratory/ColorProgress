@@ -32,9 +32,15 @@ The fragment shader reconstructs the ordinal with `int(round(meta.r * 255.0)) - 
 - **Side target instead of depth/stencil tricks.** A dedicated `RG8` target keeps the semantics explicit and independent of the main target depth that GUI layering reuses.
 - **Kill-switch.** The whole metadata path (registration, twin meshing, metadata draws) is disabled with the system property `-Dcolorprogress.guiItemMetadata=false`, returning the GUI shader to pure HSV classification without code changes.
 
-## Accepted limitation
+## Decoration clear pass and remaining limitations
 
-Metadata coverage is the item quad's atlas alpha. Anything drawn **on top of** an item later in the same pixel (tooltip frames, hover highlight, durability bars, count text, cooldown overlays) keeps that pixel's item category in `metaTarget`, so those decorations are evaluated as the item's category rather than by their own hue. The affected area is a few pixels of GUI decoration per occupied slot, which was accepted as the cost of exact per-item classification without intercepting every overlay draw.
+`GuiItemMetadataPass.onElementMeshed` now stages clear twins for `ColoredRectangleRenderState` and standard `GUI_TEXT` glyphs in the same traversal order as item twins. Minecraft 26.2's `GuiGraphicsExtractor.itemDecorations` submits durability bars and cooldown sweeps as colored rectangles; `GuiRenderer.prepareText` turns count text into glyph states. Intercepting the final mesh stream preserves vanilla layer ordering, pose, scissor, and the BEFORE_BLUR/AFTER_BLUR split without guessing screen-space decoration bounds (glyph bounds are null).
+
+The clear pipelines write zero category and zero coverage without blending. Rectangle fragments with zero alpha and transparent glyph texels are discarded, so glyph holes retain the underlying icon category. This also handles other standard rectangle/text overlays; rectangles below an icon clear first and the later icon twin restores its metadata. Clear twins are skipped before the metadata target exists during startup. The existing `-Dcolorprogress.guiItemMetadata=false` switch disables both item and clear twins, leaving pure HSV fallback.
+
+Decorations use the final composited GUI pixel's HSV, including the underlying icon blended through a translucent cooldown sweep. The fallback may partially desaturate a color: the tested green bar `(51,255,0)` becomes `(124,223,99)` under GREEN-only, not an exact RGB passthrough. No HSV anchors or world shaders were changed. Custom textured overlays and nonstandard text pipelines are not cleared by this implementation and can still inherit underlying item metadata.
+
+`DurabilityBarClientGameTest` uses a red-dyed leather chestplate with an explicit RED classification override (dye components alone do not guarantee that category). At `(351,312)`, before the fix GREEN-only produced `(193,193,193)` and RED-only `(51,255,0)`; afterward GREEN-only produces `(124,223,99)` and RED-only `(193,193,193)`. Both bar checks pass 12/12 pixels and icon category checks 114/114. A colored count-text fixture detects category inheritance (17/17 pixels after the fix), and a translucent cooldown over a BLUE-overridden red icon verifies HSV fallback (81/81 gray pixels under BLUE-only). PNGs use the `durability-` prefix.
 
 ## AltarScreen exception
 

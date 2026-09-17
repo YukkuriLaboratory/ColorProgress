@@ -13,6 +13,7 @@
 			"net.yukulab.colorprogress.ProgressSyncGameTest"
 		],
 		"fabric-client-gametest": [
+			"net.yukulab.colorprogress.DurabilityBarClientGameTest",
 			"net.yukulab.colorprogress.ConfigLangClientGameTest",
 			"net.yukulab.colorprogress.TranslucentColorClientGameTest",
 			"net.yukulab.colorprogress.SkinColorClientGameTest",

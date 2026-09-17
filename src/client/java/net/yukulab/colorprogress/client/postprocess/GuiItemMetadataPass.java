@@ -18,6 +18,8 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.StagedVertexBuffer;
 import net.minecraft.client.renderer.state.WindowRenderState;
 import net.minecraft.client.renderer.state.gui.BlitRenderState;
+import net.minecraft.client.renderer.state.gui.ColoredRectangleRenderState;
+import net.minecraft.client.renderer.state.gui.GlyphRenderState;
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 import net.minecraft.client.renderer.state.gui.GuiRenderState.TraverseRange;
 import net.minecraft.resources.Identifier;
@@ -34,12 +36,23 @@ public final class GuiItemMetadataPass {
 			.withColorTargetState(new ColorTargetState(Optional.empty(), GpuFormat.RG8_UNORM, ColorTargetState.WRITE_ALL))
 			.build()
 	);
+	private static final RenderPipeline CLEAR_RECT = clearPipeline(RenderPipelines.GUI_SNIPPET, "gui", "gui_metadata_clear", "rect");
+	private static final RenderPipeline CLEAR_TEXT = clearPipeline(RenderPipelines.GUI_TEXT_SNIPPET, "text", "gui_metadata_clear_text", "text");
 	private static final StagedVertexBuffer VERTICES = new StagedVertexBuffer(() -> "ColorProgress GUI item metadata", 16384);
 	private static final Map<GuiElementRenderState, Integer> REGISTERED = new IdentityHashMap<>();
 	private static final Map<TraverseRange, List<ItemDraw>> DRAWS = new EnumMap<>(TraverseRange.class);
 	private static TraverseRange currentRange = TraverseRange.BEFORE_BLUR;
 
 	private GuiItemMetadataPass() {
+	}
+
+	private static RenderPipeline clearPipeline(RenderPipeline.Snippet snippet, String vertex, String fragment, String name) {
+		return RenderPipelines.register(RenderPipeline.builder(snippet)
+			.withLocation(Identifier.fromNamespaceAndPath("colorprogress", "pipeline/gui_metadata_clear_" + name))
+			.withVertexShader(Identifier.withDefaultNamespace("core/" + vertex))
+			.withFragmentShader(Identifier.fromNamespaceAndPath("colorprogress", "core/" + fragment))
+			.withColorTargetState(new ColorTargetState(Optional.empty(), GpuFormat.RG8_UNORM, ColorTargetState.WRITE_ALL))
+			.build());
 	}
 
 	public static void resetFrame() {
@@ -60,18 +73,27 @@ public final class GuiItemMetadataPass {
 	}
 
 	public static void onElementMeshed(GuiElementRenderState element) {
-		if (!ENABLED) return;
+		if (!ENABLED || GuiGrayscalePass.metaTarget() == null) return;
 		Integer ordinal = REGISTERED.remove(element);
-		if (ordinal == null) return;
+		if (ordinal == null) {
+			RenderPipeline clear = element instanceof ColoredRectangleRenderState ? CLEAR_RECT
+				: element instanceof GlyphRenderState && element.pipeline() == RenderPipelines.GUI_TEXT ? CLEAR_TEXT : null;
+			if (clear != null) append(element, clear);
+			return;
+		}
 		BlitRenderState blit = (BlitRenderState) element;
 		BlitRenderState twin = new BlitRenderState(
 			PIPELINE, blit.textureSetup(), blit.pose(), blit.x0(), blit.y0(), blit.x1(), blit.y1(),
 			blit.u0(), blit.u1(), blit.v0(), blit.v1(),
 			GuiItemCategoryCodec.INSTANCE.vertexColor(DyeColor.values()[ordinal]), blit.scissorArea(), blit.bounds()
 		);
-		StagedVertexBuffer.Draw draw = VERTICES.appendDraw(PIPELINE.getVertexFormatBinding(0), PIPELINE.getPrimitiveTopology());
-		twin.buildVertices(VERTICES.getVertexBuilder(draw));
-		DRAWS.computeIfAbsent(currentRange, range -> new ArrayList<>()).add(new ItemDraw(twin, draw));
+		append(twin, PIPELINE);
+	}
+
+	private static void append(GuiElementRenderState element, RenderPipeline pipeline) {
+		StagedVertexBuffer.Draw draw = VERTICES.appendDraw(pipeline.getVertexFormatBinding(0), pipeline.getPrimitiveTopology());
+		element.buildVertices(VERTICES.getVertexBuilder(draw));
+		DRAWS.computeIfAbsent(currentRange, range -> new ArrayList<>()).add(new ItemDraw(element, pipeline, draw));
 	}
 
 	public static void upload() {
@@ -88,10 +110,10 @@ public final class GuiItemMetadataPass {
 			() -> "ColorProgress GUI item metadata", GuiGrayscalePass.metaTarget().getColorTextureView(),
 			Optional.empty(), null, OptionalDouble.empty()
 		)) {
-			pass.setPipeline(PIPELINE);
 			RenderSystem.bindDefaultUniforms(pass);
 			pass.setUniform("DynamicTransforms", transforms);
 			for (ItemDraw item : draws) {
+				pass.setPipeline(item.pipeline());
 				StagedVertexBuffer.ExecuteInfo info = VERTICES.getExecuteInfo(item.draw());
 				if (info == null) continue;
 				pass.setVertexBuffer(0, info.vertexBuffer().slice());
@@ -106,7 +128,12 @@ public final class GuiItemMetadataPass {
 					int bottom = Math.min(scissor.bottom() * window.guiScale, window.height);
 					pass.enableScissor(left, window.height - bottom, Math.max(0, right - left), Math.max(0, bottom - top));
 				}
-				pass.bindTexture("Sampler0", item.blit().textureSetup().texure0(), item.blit().textureSetup().sampler0());
+				if (item.blit().textureSetup().texure0() != null) {
+					pass.bindTexture("Sampler0", item.blit().textureSetup().texure0(), item.blit().textureSetup().sampler0());
+				}
+				if (item.blit().textureSetup().texure2() != null) {
+					pass.bindTexture("Sampler2", item.blit().textureSetup().texure2(), item.blit().textureSetup().sampler2());
+				}
 				pass.setIndexBuffer(info.indexBuffer(), info.indexType());
 				pass.drawIndexed(info.indexCount(), 1, info.firstIndex(), info.baseVertex(), 0);
 			}
@@ -122,6 +149,6 @@ public final class GuiItemMetadataPass {
 		VERTICES.endFrame();
 	}
 
-	private record ItemDraw(BlitRenderState blit, StagedVertexBuffer.Draw draw) {
+	private record ItemDraw(GuiElementRenderState blit, RenderPipeline pipeline, StagedVertexBuffer.Draw draw) {
 	}
 }
