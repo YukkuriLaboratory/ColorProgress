@@ -1,5 +1,6 @@
 {
   "block.colorprogress.altar": "Altar",
+  "boss.colorprogress.gontaro": "Gontaro",
   "commands.colorprogress.altar.place.blocked": "Cannot place an altar at %s, %s, %s: the position is not replaceable.",
   "commands.colorprogress.altar.place.success": "Altar placed at %s, %s, %s",
   "commands.colorprogress.altar.remove.need_pos": "A position is required when the command is not executed by a player.",
@@ -14,6 +15,7 @@
   "commands.colorprogress.color.remove.success": "Color override removed: %s",
   "commands.colorprogress.color.save_failed": "Unable to save color assignments. See the server log.",
   "container.colorprogress.altar": "Altar",
+  "entity.colorprogress.gontaro": "Gontaro",
   "message.colorprogress.accepted_progress": "%s offering accepted: %s/%s",
   "message.colorprogress.already_offered": "This item type has already been offered for %s.",
   "message.colorprogress.already_unlocked": "%s is already unlocked.",

@@ -3,6 +3,8 @@ package net.yukulab.colorprogress.datagen
 internal data class LangEntry(val key: String, val english: String, val japanese: String)
 
 internal val langEntries = listOf(
+    LangEntry("entity.colorprogress.gontaro", "Gontaro", "ゴンたろう"),
+    LangEntry("boss.colorprogress.gontaro", "Gontaro", "ゴンたろう"),
     LangEntry("commands.colorprogress.color.override.success", "Color override set: %s = %s", "色の上書きを設定しました: %s = %s"),
     LangEntry("commands.colorprogress.color.remove.success", "Color override removed: %s", "色の上書きを削除しました: %s"),
     LangEntry("commands.colorprogress.color.remove.missing", "No color override exists for %s.", "%s の色の上書きはありません。"),

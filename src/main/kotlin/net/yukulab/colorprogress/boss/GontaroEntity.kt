@@ -1,0 +1,142 @@
+package net.yukulab.colorprogress.boss
+
+import net.minecraft.network.chat.Component
+import net.minecraft.network.syncher.EntityDataAccessor
+import net.minecraft.network.syncher.EntityDataSerializers
+import net.minecraft.network.syncher.SynchedEntityData
+import net.minecraft.resources.Identifier
+import net.minecraft.server.level.ServerBossEvent
+import net.minecraft.server.level.ServerLevel
+import net.minecraft.world.BossEvent
+import net.minecraft.world.damagesource.DamageSource
+import net.minecraft.world.effect.MobEffectInstance
+import net.minecraft.world.entity.EntityType
+import net.minecraft.world.entity.Mob
+import net.minecraft.world.entity.player.Player
+import net.minecraft.world.level.GameType
+import net.minecraft.world.level.Level
+import net.minecraft.world.level.storage.ValueInput
+import net.minecraft.world.level.storage.ValueOutput
+import net.minecraft.world.phys.Vec3
+import net.yukulab.colorprogress.MOD_ID
+import java.util.UUID
+import kotlin.math.sin
+
+class GontaroEntity(type: EntityType<out GontaroEntity>, level: Level) : Mob(type, level) {
+    val bossEvent: ServerBossEvent? = if (level is ServerLevel) {
+        ServerBossEvent(
+            UUID.randomUUID(),
+            Component.translatable("boss.colorprogress.gontaro"),
+            BossEvent.BossBarColor.GREEN,
+            BossEvent.BossBarOverlay.PROGRESS,
+        )
+    } else {
+        null
+    }
+    private var previousHoverOffset = 0.0
+
+    init {
+        setNoGravity(true)
+        setPersistenceRequired()
+    }
+
+    override fun registerGoals() = Unit
+
+    override fun defineSynchedData(builder: SynchedEntityData.Builder) {
+        super.defineSynchedData(builder)
+        builder.define(PHASE, 1)
+    }
+
+    fun getSyncedPhase(): Int = entityData.get(PHASE)
+
+    fun setPhase(phase: Int) {
+        require(phase in 1..16) { "Boss phase must be between 1 and 16" }
+        entityData.set(PHASE, phase)
+        bossEvent?.color = barColor(BossPhase.entries[phase - 1])
+    }
+
+    override fun tick() {
+        if (!level().isClientSide) deltaMovement = Vec3.ZERO
+        super.tick()
+        val serverLevel = level() as? ServerLevel ?: return
+        if (!isAlive) return
+        // Apply the difference, not sin itself: adding the full offset every tick causes drift.
+        val hoverOffset = sin(tickCount / 20.0) * 0.3
+        setPos(x, y + hoverOffset - previousHoverOffset, z)
+        previousHoverOffset = hoverOffset
+        deltaMovement = Vec3.ZERO
+        faceNearestSurvivalPlayer(serverLevel.players())
+        updateBossEvent(serverLevel)
+    }
+
+    fun faceNearestSurvivalPlayer(players: List<Player>) {
+        val nearest = players.asSequence()
+            .filter { it.isAlive && it.level() === level() && it.gameMode() == GameType.SURVIVAL }
+            .minByOrNull { distanceToSqr(it) } ?: return
+        lookAt(nearest, 360f, 360f)
+        setYBodyRot(yRot)
+        setYHeadRot(yRot)
+    }
+
+    private fun updateBossEvent(level: ServerLevel) {
+        val event = bossEvent ?: return
+        event.progress = (health / maxHealth).coerceIn(0f, 1f)
+        val nearby = level.players().filter { !it.isRemoved && distanceToSqr(it) <= 128.0 * 128.0 }.toSet()
+        event.players.toList().filter { it !in nearby }.forEach(event::removePlayer)
+        nearby.forEach(event::addPlayer)
+    }
+
+    override fun canBeAffected(effect: MobEffectInstance): Boolean = false
+
+    override fun causeFallDamage(distance: Double, multiplier: Float, source: DamageSource): Boolean = false
+
+    override fun removeWhenFarAway(distance: Double): Boolean = false
+
+    override fun die(source: DamageSource) {
+        bossEvent?.removeAllPlayers()
+        super.die(source)
+    }
+
+    override fun remove(reason: RemovalReason) {
+        bossEvent?.removeAllPlayers()
+        super.remove(reason)
+    }
+
+    override fun addAdditionalSaveData(output: ValueOutput) {
+        super.addAdditionalSaveData(output)
+        output.putInt("GontaroPhase", getSyncedPhase())
+        output.putDouble("GontaroHoverOffset", previousHoverOffset)
+    }
+
+    override fun readAdditionalSaveData(input: ValueInput) {
+        super.readAdditionalSaveData(input)
+        setPhase(input.getIntOr("GontaroPhase", 1).coerceIn(1, 16))
+        previousHoverOffset = input.getDoubleOr("GontaroHoverOffset", 0.0)
+        setNoGravity(true)
+        setPersistenceRequired()
+    }
+
+    companion object {
+        private val PHASE: EntityDataAccessor<Int> = SynchedEntityData.defineId(GontaroEntity::class.java, EntityDataSerializers.INT)
+
+        fun textureForPhase(phase: Int): Identifier {
+            require(phase in 1..16)
+            return Identifier.fromNamespaceAndPath(
+                MOD_ID,
+                "textures/entity/boss/gontaro_phase_${BossPhase.entries[phase - 1].dye.getName()}.png",
+            )
+        }
+
+        // Vanilla has no gray/black/brown/orange/cyan bars: use their nearest available hue,
+        // and white for achromatic phases. Purple is available and remains purple.
+        fun barColor(phase: BossPhase): BossEvent.BossBarColor = when (phase) {
+            BossPhase.GREEN, BossPhase.LIME -> BossEvent.BossBarColor.GREEN
+            BossPhase.WHITE, BossPhase.GRAY, BossPhase.LIGHT_GRAY, BossPhase.BLACK -> BossEvent.BossBarColor.WHITE
+            BossPhase.MAGENTA, BossPhase.PURPLE -> BossEvent.BossBarColor.PURPLE
+            BossPhase.PINK -> BossEvent.BossBarColor.PINK
+            BossPhase.RED -> BossEvent.BossBarColor.RED
+            BossPhase.ORANGE, BossPhase.YELLOW, BossPhase.BROWN -> BossEvent.BossBarColor.YELLOW
+            BossPhase.CYAN, BossPhase.LIGHT_BLUE, BossPhase.BLUE -> BossEvent.BossBarColor.BLUE
+        }
+    }
+}
