@@ -1,0 +1,67 @@
+package net.yukulab.colorprogress.boss
+
+import net.minecraft.resources.Identifier
+import net.minecraft.world.item.DyeColor
+
+/** Spawn instructions only; conversion to entity state belongs to the encounter spawner. */
+data class SummonFlags(
+    val shulkerColor: DyeColor? = null,
+    val charged: Boolean = false,
+    val trident: Boolean = false,
+    val hostile: Boolean = false,
+    val jockeyMountId: Identifier? = null,
+)
+
+data class BossSummon(val entityTypeId: Identifier, val count: Int = 4, val flags: SummonFlags = SummonFlags())
+
+sealed interface BreathEffect {
+    val effectId: Identifier? get() = null
+
+    data class Status(override val effectId: Identifier, val amplifier: Int = 0) : BreathEffect
+
+    data object Ignite : BreathEffect
+
+    /** Immediately set ticksFrozen to the target's maximum freezing threshold. */
+    data object Freeze : BreathEffect
+}
+
+private fun summon(id: String, flags: SummonFlags = SummonFlags()): BossSummon =
+    BossSummon(Identifier.withDefaultNamespace(id), flags = flags)
+
+private fun status(id: String, amplifier: Int = 0): BreathEffect.Status =
+    BreathEffect.Status(Identifier.withDefaultNamespace(id), amplifier)
+
+enum class BossPhase(val dye: DyeColor, val summons: List<BossSummon>, val breathEffect: BreathEffect?, val tntFlood: Boolean = false) {
+    GREEN(DyeColor.GREEN, listOf(summon("zombie"), summon("bogged")), status("hunger")),
+    WHITE(DyeColor.WHITE, listOf(summon("skeleton"), summon("ghast")), status("levitation")),
+    MAGENTA(
+        DyeColor.MAGENTA,
+        listOf(summon("shulker", SummonFlags(shulkerColor = DyeColor.MAGENTA)), summon("endermite")),
+        status("instant_damage", amplifier = 1),
+    ),
+    PINK(DyeColor.PINK, listOf(summon("zombified_piglin"), summon("zoglin")), status("unluck")),
+    RED(DyeColor.RED, emptyList(), null, tntFlood = true),
+    GRAY(
+        DyeColor.GRAY,
+        listOf(summon("husk"), summon("parched", SummonFlags(jockeyMountId = Identifier.withDefaultNamespace("camel_husk")))),
+        status("infested"),
+    ),
+    ORANGE(DyeColor.ORANGE, listOf(summon("guardian"), summon("pufferfish")), BreathEffect.Ignite),
+    LIGHT_GRAY(
+        DyeColor.LIGHT_GRAY,
+        listOf(summon("iron_golem", SummonFlags(hostile = true)), summon("silverfish")),
+        status("slowness"),
+    ),
+    YELLOW(DyeColor.YELLOW, listOf(summon("blaze"), summon("bee", SummonFlags(hostile = true))), status("mining_fatigue")),
+    BROWN(DyeColor.BROWN, listOf(summon("ravager"), summon("pillager")), status("weakness")),
+    CYAN(DyeColor.CYAN, listOf(summon("cave_spider"), summon("drowned", SummonFlags(trident = true))), status("poison")),
+    LIGHT_BLUE(DyeColor.LIGHT_BLUE, listOf(summon("vex"), summon("stray")), BreathEffect.Freeze),
+    LIME(DyeColor.LIME, listOf(summon("creeper", SummonFlags(charged = true))), status("nausea")),
+    BLUE(DyeColor.BLUE, listOf(summon("illusioner"), summon("phantom")), status("blindness")),
+    PURPLE(DyeColor.PURPLE, listOf(summon("enderman", SummonFlags(hostile = true)), summon("witch")), status("darkness")),
+    BLACK(DyeColor.BLACK, listOf(summon("wither_skeleton"), summon("piglin_brute"), summon("vindicator")), status("wither")),
+    ;
+
+    val number: Int get() = ordinal + 1
+    val skyTintColor: Int get() = dye.textureDiffuseColor and 0xFFFFFF
+}
