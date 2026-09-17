@@ -21,7 +21,8 @@
 			"net.yukulab.colorprogress.GrayscaleGuiClientGameTest",
 			"net.yukulab.colorprogress.FaceShadingClientGameTest",
 			"net.yukulab.colorprogress.ColorIdClassificationClientGameTest",
-			"net.yukulab.colorprogress.GuiItemOverrideClientGameTest"
+			"net.yukulab.colorprogress.GuiItemOverrideClientGameTest",
+			"net.yukulab.colorprogress.AltarModelClientGameTest"
 		]
 	},
 	"depends": {
