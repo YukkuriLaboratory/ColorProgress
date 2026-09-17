@@ -55,7 +55,9 @@ class ShaderPropertiesContentTest {
         // When
         val content = renderBlockPropertiesFile()
         // Then
-        val lines = content.lines().filter(String::isNotEmpty)
+        assertTrue(content.lines().contains("block.10001=colorprogress:altar"))
+        assertTrue(content.lines().contains("layer.cutout=colorprogress:altar"))
+        val lines = content.lines().filter { it.startsWith("block.") }
         val identifiers = lines.flatMap { it.substringAfter('=').split(' ') }
         assertEquals(17, lines.size)
         assertEquals(expected, identifiers.toSet())

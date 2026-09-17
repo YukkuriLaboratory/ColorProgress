@@ -30,6 +30,7 @@ class ShaderIdMapTest {
 
         assertEquals(
             "block.10001=colorprogress:altar\n" +
+                "layer.cutout=colorprogress:altar\n" +
                 "block.20001=minecraft:copper_block\n" +
                 "block.20012=minecraft:dirt minecraft:oak_planks\n",
             renderBlockProperties(entries),

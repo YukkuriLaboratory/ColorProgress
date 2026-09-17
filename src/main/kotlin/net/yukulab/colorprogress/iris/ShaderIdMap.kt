@@ -16,7 +16,7 @@ fun dyeColorOf(id: Int): DyeColor? = if (id in COLOR_ID_BASE until COLOR_ID_BASE
 }
 
 fun renderBlockProperties(entries: Map<Identifier, DyeColor>): String =
-    renderProperties(entries, "block.", "block.$ALTAR_ID=colorprogress:altar\n")
+    renderProperties(entries, "block.", "block.$ALTAR_ID=colorprogress:altar\nlayer.cutout=colorprogress:altar\n")
 
 fun renderItemProperties(entries: Map<Identifier, DyeColor>): String = renderProperties(entries, "item.", "")
 
