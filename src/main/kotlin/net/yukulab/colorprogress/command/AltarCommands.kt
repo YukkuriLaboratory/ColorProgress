@@ -17,10 +17,12 @@ import net.minecraft.world.item.DyeColor
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.HitResult
+import net.yukulab.colorprogress.altar.AltarBlock
 import net.yukulab.colorprogress.color.ColorLookup
 import net.yukulab.colorprogress.color.ColorOverrides
 import net.yukulab.colorprogress.network.ColorAssignmentSync
 import net.yukulab.colorprogress.registry.ModBlocks
+import net.yukulab.colorprogress.state.ColorProgressState
 import org.slf4j.LoggerFactory
 import java.io.IOException
 
@@ -68,7 +70,10 @@ object AltarCommands {
             )
             return 0
         }
-        level.setBlock(target, ModBlocks.ALTAR.defaultBlockState(), Block.UPDATE_ALL)
+        val state = ColorProgressState.get(source.server)
+        val altarState = ModBlocks.ALTAR.defaultBlockState().setValue(AltarBlock.FOX, state.unlocked.size < DyeColor.entries.size)
+        level.setBlock(target, altarState, Block.UPDATE_ALL)
+        state.setAltarPos(target)
         source.sendSuccess(
             { Component.translatable("commands.colorprogress.altar.place.success", target.x, target.y, target.z) },
             true,
@@ -180,6 +185,10 @@ object AltarCommands {
             return 0
         }
         level.removeBlock(target, false)
+        val state = ColorProgressState.get(source.server)
+        if (state.altarPos == target) {
+            state.setAltarPos(null)
+        }
         source.sendSuccess(
             { Component.translatable("commands.colorprogress.altar.remove.success", target.x, target.y, target.z) },
             true,

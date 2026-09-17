@@ -7,12 +7,23 @@ import net.minecraft.world.InteractionResult
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.level.Level
 import net.minecraft.world.level.block.BaseEntityBlock
+import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.entity.BlockEntity
 import net.minecraft.world.level.block.state.BlockBehaviour
 import net.minecraft.world.level.block.state.BlockState
+import net.minecraft.world.level.block.state.StateDefinition
+import net.minecraft.world.level.block.state.properties.BooleanProperty
 import net.minecraft.world.phys.BlockHitResult
 
 class AltarBlock(properties: BlockBehaviour.Properties) : BaseEntityBlock(properties) {
+    init {
+        registerDefaultState(stateDefinition.any().setValue(FOX, true))
+    }
+
+    override fun createBlockStateDefinition(builder: StateDefinition.Builder<Block, BlockState>) {
+        builder.add(FOX)
+    }
+
     override fun codec(): MapCodec<out BaseEntityBlock> = CODEC
 
     override fun newBlockEntity(worldPosition: BlockPos, blockState: BlockState): BlockEntity = AltarBlockEntity(worldPosition, blockState)
@@ -35,6 +46,7 @@ class AltarBlock(properties: BlockBehaviour.Properties) : BaseEntityBlock(proper
     }
 
     companion object {
+        val FOX: BooleanProperty = BooleanProperty.create("fox")
         val CODEC: MapCodec<AltarBlock> = simpleCodec(::AltarBlock)
     }
 }

@@ -6,6 +6,7 @@ import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.gametest.framework.GameTestHelper
+import net.minecraft.resources.Identifier
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.item.DyeColor
@@ -13,6 +14,7 @@ import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.Vec3
+import net.yukulab.colorprogress.altar.AltarBlock
 import net.yukulab.colorprogress.altar.AltarBlockEntity
 import net.yukulab.colorprogress.altar.AltarMenu
 import net.yukulab.colorprogress.color.ColorLookup
@@ -20,6 +22,72 @@ import net.yukulab.colorprogress.registry.ModBlocks
 import net.yukulab.colorprogress.state.ColorProgressState
 
 class AltarGameTest {
+    @GameTest(maxTicks = 100)
+    fun finalColorOfferingRemovesFoxAndCompletedPlacementIsFoxless(helper: GameTestHelper) {
+        val server = helper.level.server
+        val state = ColorProgressState.get(server)
+        val previousUnlocked = state.unlocked.toSet()
+        val previousOffered = state.offered.mapValues { it.value.toSet() }
+        val previousPos = state.altarPos
+        val config = AutoConfig.getConfigHolder(ModConfig::class.java).config
+        val previousRequired = config.requiredTypesPerColor.toMap()
+        try {
+            DyeColor.entries.forEach {
+                state.removeUnlocked(it)
+                state.removeOffered(it)
+                config.requiredTypesPerColor[it.getName()] = 1
+            }
+            val position = BlockPos(1, 1, 1)
+            val absolute = helper.absolutePos(position)
+            helper.setBlock(position, ModBlocks.ALTAR)
+            state.setAltarPos(absolute)
+            check(helper.getBlockState(position).getValue(AltarBlock.FOX))
+            val altar = helper.getBlockEntity(position, AltarBlockEntity::class.java)
+            @Suppress("DEPRECATION")
+            val player = helper.makeMockServerPlayerInLevel()
+            val menu = AltarMenu(5, player.inventory, altar)
+            DyeColor.entries.forEachIndexed { index, color ->
+                val item = BuiltInRegistries.ITEM.getValue(Identifier.parse("minecraft:${color.getName()}_wool"))
+                check(ColorLookup.colorOf(ItemStack(item)) == color)
+                altar.container.setItem(0, ItemStack(item))
+                check(menu.clickMenuButton(player, 0))
+                check(color in state.unlocked)
+                check(altar.container.getItem(0).isEmpty)
+                check(helper.getBlockState(position).getValue(AltarBlock.FOX) == (index < 15)) {
+                    "FOX must remain until the final color, then become false (color=$color)"
+                }
+            }
+            val source = server.createCommandSourceStack().withLevel(helper.level)
+            fun command(action: String, pos: BlockPos) = server.commands.performPrefixedCommand(
+                source, "colorprogress altar $action ${pos.x} ${pos.y} ${pos.z}",
+            )
+            val latePosition = BlockPos(2, 1, 1)
+            val lateAbsolute = helper.absolutePos(latePosition)
+            command("place", lateAbsolute)
+            check(state.altarPos == lateAbsolute)
+            check(!helper.getBlockState(latePosition).getValue(AltarBlock.FOX))
+            command("remove", absolute)
+            check(state.altarPos == lateAbsolute) { "Removing another altar must not clear the tracked position" }
+            command("remove", lateAbsolute)
+            check(state.altarPos == null)
+            DyeColor.entries.forEach(state::removeUnlocked)
+            command("place", lateAbsolute)
+            check(helper.getBlockState(latePosition).getValue(AltarBlock.FOX))
+            check(state.altarPos == lateAbsolute)
+            helper.succeed()
+        } finally {
+            DyeColor.entries.forEach {
+                state.removeUnlocked(it)
+                state.removeOffered(it)
+            }
+            previousUnlocked.forEach(state::unlock)
+            previousOffered.forEach { (color, ids) -> ids.forEach { state.addOffered(color, it) } }
+            state.setAltarPos(previousPos)
+            config.requiredTypesPerColor.clear()
+            config.requiredTypesPerColor.putAll(previousRequired)
+        }
+    }
+
     @GameTest(maxTicks = 100)
     fun offeringFirstWhiteTypeConsumesStackWithoutUnlocking(helper: GameTestHelper) = withWhiteRequirement(helper) { player, altar, state ->
         altar.container.setItem(0, ItemStack(Items.SNOW_BLOCK))

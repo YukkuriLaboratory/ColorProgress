@@ -2,6 +2,7 @@ package net.yukulab.colorprogress.state
 
 import com.mojang.serialization.Codec
 import com.mojang.serialization.codecs.RecordCodecBuilder
+import net.minecraft.core.BlockPos
 import net.minecraft.resources.Identifier
 import net.minecraft.server.MinecraftServer
 import net.minecraft.util.datafix.DataFixTypes
@@ -10,12 +11,22 @@ import net.minecraft.world.level.saveddata.SavedData
 import net.minecraft.world.level.saveddata.SavedDataType
 import java.util.Collections
 import java.util.EnumSet
+import java.util.Optional
 
 class ColorProgressState private constructor(
     private val unlockedState: EnumSet<DyeColor>,
     private val offeredState: MutableMap<DyeColor, MutableSet<Identifier>>,
+    private var altarPosition: BlockPos?,
 ) : SavedData() {
-    constructor() : this(EnumSet.noneOf(DyeColor::class.java), mutableMapOf())
+    constructor() : this(EnumSet.noneOf(DyeColor::class.java), mutableMapOf(), null)
+
+    val altarPos: BlockPos?
+        get() = altarPosition
+
+    fun setAltarPos(pos: BlockPos?) {
+        altarPosition = pos?.immutable()
+        setDirty()
+    }
 
     val unlocked: Set<DyeColor> = Collections.unmodifiableSet(unlockedState)
     val offered: Map<DyeColor, Set<Identifier>>
@@ -79,6 +90,7 @@ class ColorProgressState private constructor(
                     OfferedItems.CODEC.listOf().fieldOf("offered").forGetter { state ->
                         state.offeredState.map { (color, itemIds) -> OfferedItems(color, itemIds.toList()) }
                     },
+                    BlockPos.CODEC.optionalFieldOf("altar_pos").forGetter { Optional.ofNullable(it.altarPosition) },
                 ).apply(instance, ::fromSerialized)
         }
 
@@ -92,9 +104,14 @@ class ColorProgressState private constructor(
 
         fun get(server: MinecraftServer): ColorProgressState = server.overworld().dataStorage.computeIfAbsent(TYPE)
 
-        private fun fromSerialized(unlocked: List<DyeColor>, offered: List<OfferedItems>): ColorProgressState = ColorProgressState(
+        private fun fromSerialized(
+            unlocked: List<DyeColor>,
+            offered: List<OfferedItems>,
+            altarPos: Optional<BlockPos>,
+        ): ColorProgressState = ColorProgressState(
             EnumSet.copyOf(unlocked.ifEmpty { EnumSet.noneOf(DyeColor::class.java) }),
             offered.associateTo(mutableMapOf()) { entry -> entry.color to entry.itemIds.toMutableSet() },
+            altarPos.orElse(null),
         )
     }
 }

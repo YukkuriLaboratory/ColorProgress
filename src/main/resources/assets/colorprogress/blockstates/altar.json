@@ -1,7 +1,10 @@
 {
   "variants": {
-    "": {
+    "fox=true": {
       "model": "colorprogress:block/altar"
+    },
+    "fox=false": {
+      "model": "colorprogress:block/altar_foxless"
     }
   }
 }

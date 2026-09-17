@@ -1,13 +1,16 @@
 package net.yukulab.colorprogress.state
 
 import net.minecraft.SharedConstants
+import net.minecraft.core.BlockPos
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.NbtOps
 import net.minecraft.resources.Identifier
 import net.minecraft.server.Bootstrap
 import net.minecraft.world.item.DyeColor
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 
@@ -36,6 +39,26 @@ class ColorProgressStateTest {
         assertEquals(state.offered, decoded.offered)
         assertEquals(1 shl DyeColor.BLUE.ordinal, decoded.unlockedMask())
         assertEquals(3, decoded.counts()[DyeColor.RED.ordinal])
+    }
+
+    @Test
+    fun `codec preserves altar position and supports old saves without it`() {
+        val state = ColorProgressState()
+        val position = BlockPos(-123, 64, 456)
+        state.setAltarPos(position)
+        assertTrue(state.isDirty)
+
+        val encoded = ColorProgressState.CODEC.encodeStart(NbtOps.INSTANCE, state).getOrThrow() as CompoundTag
+        assertEquals(position, ColorProgressState.CODEC.parse(NbtOps.INSTANCE, encoded).getOrThrow().altarPos)
+
+        encoded.remove("altar_pos")
+        assertNull(ColorProgressState.CODEC.parse(NbtOps.INSTANCE, encoded).getOrThrow().altarPos)
+
+        state.setDirty(false)
+        state.setAltarPos(null)
+        assertTrue(state.isDirty)
+        val cleared = ColorProgressState.CODEC.encodeStart(NbtOps.INSTANCE, state).getOrThrow()
+        assertNull(ColorProgressState.CODEC.parse(NbtOps.INSTANCE, cleared).getOrThrow().altarPos)
     }
 
     @Test

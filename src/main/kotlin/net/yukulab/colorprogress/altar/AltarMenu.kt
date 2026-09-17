@@ -10,10 +10,13 @@ import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.inventory.AbstractContainerMenu
 import net.minecraft.world.inventory.Slot
+import net.minecraft.world.item.DyeColor
 import net.minecraft.world.item.ItemStack
+import net.minecraft.world.level.block.Block
 import net.yukulab.colorprogress.ModConfig
 import net.yukulab.colorprogress.color.ColorLookup
 import net.yukulab.colorprogress.network.UnlockSync
+import net.yukulab.colorprogress.registry.ModBlocks
 import net.yukulab.colorprogress.registry.ModMenus
 import net.yukulab.colorprogress.state.ColorProgressState
 import net.yukulab.colorprogress.state.OfferResult
@@ -77,6 +80,15 @@ class AltarMenu(containerId: Int, playerInventory: Inventory, private val blockE
 
             is OfferResult.Unlocked -> {
                 consumeOffering()
+                if (state.unlocked.size == DyeColor.entries.size) {
+                    state.altarPos?.let { pos ->
+                        val level = player.level()
+                        val altarState = level.getBlockState(pos)
+                        if (altarState.`is`(ModBlocks.ALTAR)) {
+                            level.setBlock(pos, altarState.setValue(AltarBlock.FOX, false), Block.UPDATE_ALL)
+                        }
+                    }
+                }
                 UnlockSync.broadcast(server, state.unlockedMask(), state.counts())
             }
 
