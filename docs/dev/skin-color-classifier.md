@@ -1,5 +1,72 @@
 # Synthetic player-skin HSV regression (2026-09-14)
 
+## Peach skin ownership regression (2026-09-17)
+
+`SkinToneOrangeClientGameTest` creates a 64x64 dynamic skin texture and renders
+it on a client-side `RemotePlayer`, using the existing suite's camera and noon
+lighting. The face has three measured bands; the hat layer is transparent.
+The fixture embeds the measured RGBs, so running tests does not require `temp/`.
+Samples below were read with Pillow from the actual source PNGs at zero-based
+coordinates, not from the approximate values in the bug report.
+
+| PNG / pixel | RGB | H (degrees) | S | V | Brown distance | Orange distance | Peach distance |
+|---|---|---:|---:|---:|---:|---:|---:|
+| hakuireimu.png (10,12) | 251,190,156 | 21.473684 | .378486 | .984314 | .00369936 | .01617985 | .00003933 |
+| hakuireimu.png (10,13) | 255,209,168 | 28.275862 | .341176 | 1 | .00487227 | .01839900 | .00023692 |
+| hakuimarisa.png (10,12) | 255,225,193 | 30.967742 | .243137 | 1 | .00905304 | .02575543 | .00134341 |
+
+Distance is `circularHueDistance^2 + ((saturation - anchorSaturation) * .25)^2`,
+with hue normalized to [0,1]. `PEACH_HSV = (23/360,.36,1)` is owned by ORANGE
+in both the shared shaderpack library and GUI shader. Its low saturation
+separates these peach/cream samples from BROWN without changing hue windows,
+the dye palette, or ownership of BLONDE and WARM_RED. The new anchor also
+participates in ORANGE restoration weight. All three samples fall within the
+full hue-match window and saturation-similarity plateau of this anchor.
+
+| Existing control | Winning anchor / dye (unchanged) | Winning distance | Peach distance |
+|---|---|---:|---:|
+| orange (250,118,5) | ORANGE | .00058472 | .02419353 |
+| blonde-25 (250,124,47) | BLONDE / YELLOW | .00030958 | .01276945 |
+| blonde-30 (237,144,45) | BLONDE / YELLOW | .00003537 | .01314951 |
+| blonde-35 (252,169,53) | BLONDE / YELLOW | .00028211 | .01264566 |
+| blonde-45 (252,204,53) | YELLOW | .00011021 | .01545505 |
+| muted red (145,73,55) | MUTED_RED / RED | .00000003 | .00518109 |
+| warm red (72,24,9) | WARM_RED / RED | .00000219 | .01716251 |
+
+The test captures shader-off, all-unlocked, locked, ORANGE-only and BROWN-only
+PNGs (`build/skin-tone-*.png`). Samples come only from uniform interiors of
+the all-unlocked baseline, with at least 12 pixels per band. ORANGE requires
+channel spread >30 and maximum baseline RGB error <=12; locked/BROWN require
+spread <=8. Each band/mask requires >=95% passing pixels and logs actual RGBs.
+
+### Failing-first evidence
+
+Before editing either shader, the focused run failed with
+`Skin tone ORANGE ownership failures` and `BUILD FAILED in 49s`
+(`/tmp/opencode/skin-tone-red-confirmed.log`). All locked samples passed.
+
+| Band | Pixels | ORANGE-only (incorrect gray) | BROWN-only (incorrect color) |
+|---|---:|---|---|
+| reimu-10-12 | 1104 | 201,201,201 | 251,190,156 |
+| reimu-10-13 | 345 | 216,216,216 | 255,209,168 |
+| marisa-10-12 | 280 | 229,229,229 | 255,225,193 |
+
+The earlier harness attempt compared shader-off and shader-on lighting and
+failed before ownership assertions; it is not RED evidence. A later GREEN
+attempt overlapped another client test using the same run directory and
+failed its locked-state assertions; it is not accepted as GREEN evidence.
+
+Fabric's current runner filters by `fabric.client.gametest.modid`, not class.
+Focused iterations used a temporary Gradle init script to restrict only the
+generated `processGametestResources` metadata to the new suite. Source
+entrypoints retain the complete suite; full regression must run without that
+script and regenerate resources.
+
+`processResources` bundles `docs/dev/b1/shaderpack/ColorProgress-B1` into
+`assets/colorprogress/shaderpack`. There is no second hand-maintained pack
+under `src/main/resources`; `ShaderpackDeployer` copies the bundled resource
+to the runtime shaderpacks directory on startup.
+
 ## Injection spike
 
 The fixture uses a client-side `RemotePlayer` subclass overriding only `getSkin()`
