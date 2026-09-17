@@ -3,6 +3,7 @@ package net.yukulab.colorprogress
 import me.shedaniel.autoconfig.AutoConfig
 import me.shedaniel.autoconfig.serializer.Toml4jConfigSerializer
 import net.fabricmc.api.ModInitializer
+import net.yukulab.colorprogress.bossdim.ModBossDimension
 import net.yukulab.colorprogress.color.ColorOverrides
 import net.yukulab.colorprogress.command.AltarCommands
 import net.yukulab.colorprogress.network.PayloadRegistry
@@ -14,6 +15,7 @@ object ColorProgress : ModInitializer {
     override fun onInitialize() {
         AutoConfig.register(ModConfig::class.java, ::Toml4jConfigSerializer)
         ColorOverrides.load()
+        ModBossDimension.init()
         ModBlockEntities.init()
         ModMenus.init()
         PayloadRegistry.registerAll()

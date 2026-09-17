@@ -9,8 +9,10 @@ import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.resources.Identifier
 import net.minecraft.world.InteractionResult
 import net.minecraft.world.item.BlockItem
+import net.minecraft.world.item.BucketItem
 import net.minecraft.world.item.DyeColor
 import net.yukulab.colorprogress.ModConfig
+import net.yukulab.colorprogress.bossdim.ModBossDimension
 import net.yukulab.colorprogress.registry.ModBlocks
 
 object EventHooks {
@@ -21,6 +23,9 @@ object EventHooks {
 
         UseItemCallback.EVENT.register { player, level, hand ->
             val stack = player.getItemInHand(hand)
+            if (ModBossDimension.isArena(level) && (stack.item is BlockItem || stack.item is BucketItem)) {
+                return@register InteractionResult.FAIL
+            }
             val usable = RestrictionManager.isUsable(level, stack, RestrictionCategory.CONSUME_USE) &&
                 RestrictionManager.isUsable(level, stack, RestrictionCategory.EQUIP)
             if (usable) {
@@ -32,6 +37,7 @@ object EventHooks {
         }
 
         UseBlockCallback.EVENT.register { player, level, hand, hitResult ->
+            if (ModBossDimension.isArena(level)) return@register InteractionResult.FAIL
             val stack = player.getItemInHand(hand)
             val targetingAltar = level.getBlockState(hitResult.blockPos).`is`(ModBlocks.ALTAR)
             if (targetingAltar || stack.item is BlockItem ||

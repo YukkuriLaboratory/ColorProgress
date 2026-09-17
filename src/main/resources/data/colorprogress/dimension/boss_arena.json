@@ -1,0 +1,7 @@
+{
+  "type": "colorprogress:boss_arena",
+  "generator": {
+    "type": "colorprogress:boss_arena",
+    "biome": "minecraft:the_void"
+  }
+}
