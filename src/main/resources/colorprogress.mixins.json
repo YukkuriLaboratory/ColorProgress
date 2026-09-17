@@ -3,6 +3,7 @@
 	"package": "net.yukulab.colorprogress.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"mixins": [
+		"BossKeepInventoryMixin",
 		"BossArenaBlockItemMixin",
 		"BossArenaBucketMixin",
 		"BossArenaDispenserMixin",
