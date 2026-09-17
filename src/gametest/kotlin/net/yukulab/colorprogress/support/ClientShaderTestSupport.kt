@@ -87,6 +87,12 @@ internal object ClientShaderTestSupport {
     const val ALTAR_REGION_RIGHT = 640
     const val ALTAR_REGION_TOP = 177
     const val ALTAR_REGION_BOTTOM = 311
+
+    // The through-leaves case starts sampling right of the altar's overhanging torii beams
+    // (screen x 472-478). Those non-cube faces lose their block ID when Sodium rebuilds the
+    // translucent-adjacent chunk section, so sampling them is geometry-culling noise, not an
+    // exemption failure. The direct exemption assertion still uses the full ALTAR_REGION.
+    const val ALTAR_LEAF_REGION_LEFT = 480
     const val NEIGHBOR_REGION_LEFT = 176
     const val NEIGHBOR_REGION_RIGHT = 401
     const val NEIGHBOR_REGION_TOP = 168

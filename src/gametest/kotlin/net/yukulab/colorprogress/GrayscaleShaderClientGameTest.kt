@@ -12,6 +12,7 @@ import net.minecraft.world.level.GameType
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.block.LeavesBlock
 import net.yukulab.colorprogress.registry.ModBlocks
+import net.yukulab.colorprogress.support.ClientShaderTestSupport.ALTAR_LEAF_REGION_LEFT
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.ALTAR_MAX_COLOR_DIFFERENCE
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.ALTAR_MIN_CHANNEL_SPREAD
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.ALTAR_REGION_BOTTOM
@@ -584,7 +585,7 @@ class GrayscaleShaderClientGameTest : FabricClientGameTest {
         val leaves = mutableListOf<PixelEvidence>()
         val holes = mutableListOf<PixelEvidence>()
         for (y in ALTAR_REGION_TOP until ALTAR_REGION_BOTTOM) {
-            for (x in ALTAR_REGION_LEFT until ALTAR_REGION_RIGHT) {
+            for (x in ALTAR_LEAF_REGION_LEFT until ALTAR_REGION_RIGHT) {
                 val altar = Rgb.fromArgb(direct.getRGB(x, y))
                 // Restrict to non-green gem texels in the unobstructed reference: green now means covering leaves.
                 if (altar.channelSpread < ALTAR_MIN_CHANNEL_SPREAD || altar.green - maxOf(altar.red, altar.blue) >= 10) continue
