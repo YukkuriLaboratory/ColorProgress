@@ -13,6 +13,9 @@ float colorprogressLuminance(vec3 rgb) {
 }
 
 vec2 colorprogressApply(int id, inout vec4 color) {
+#if defined(COLORPROGRESS_GRAYSCALE_DISABLED) && COLORPROGRESS_GRAYSCALE_DISABLED
+    return vec2(0.0, 1.0);
+#endif
     if (id == COLORPROGRESS_ALTAR_ID) return vec2(1.0, 1.0);
 
     int dye = id - COLORPROGRESS_COLOR_ID_BASE;

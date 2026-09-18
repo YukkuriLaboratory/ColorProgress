@@ -3,6 +3,7 @@
 	"package": "net.yukulab.colorprogress.mixin.client",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"BossSkyColorMixin",
 		"GameRendererGrayscaleMixin",
 		"GuiGraphicsExtractorMixin",
 		"GuiItemRenderStateMixin",

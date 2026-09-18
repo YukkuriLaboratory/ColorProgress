@@ -5,6 +5,8 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking
 import net.minecraft.world.item.DyeColor
 import net.yukulab.colorprogress.ClientUnlockState
 import net.yukulab.colorprogress.ShaderPropertiesHook
+import net.yukulab.colorprogress.boss.ClientBossState
+import net.yukulab.colorprogress.network.payload.BossPhaseS2CPayload
 import net.yukulab.colorprogress.color.ColorOverrides
 import net.yukulab.colorprogress.network.payload.ColorAssignmentsS2CPayload
 import net.yukulab.colorprogress.network.payload.UnlockStateS2CPayload
@@ -14,6 +16,8 @@ object ClientPayloadHandler {
     private val logger = LoggerFactory.getLogger(ClientPayloadHandler::class.java)
 
     fun registerAll() {
+        ClientPlayNetworking.registerGlobalReceiver(BossPhaseS2CPayload.TYPE) { payload, _ -> ClientBossState.update(payload) }
+        ClientPlayConnectionEvents.DISCONNECT.register { _, _ -> ClientBossState.reset() }
         ClientPlayNetworking.registerGlobalReceiver(ColorAssignmentsS2CPayload.TYPE) { payload, _ ->
             ColorOverrides.applySynced(payload.assignments.associate { (id, ordinal) -> id to DyeColor.entries[ordinal] })
             ShaderPropertiesHook.regenerate()

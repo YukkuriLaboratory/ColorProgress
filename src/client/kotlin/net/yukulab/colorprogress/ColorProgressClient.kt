@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry
 import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry
 import net.minecraft.client.gui.screens.MenuScreens
 import net.minecraft.client.renderer.entity.NoopRenderer
+import net.yukulab.colorprogress.boss.BossDimGrayscaleHook
 import net.yukulab.colorprogress.client.colorname.ColorNameDisplay
 import net.yukulab.colorprogress.client.render.boss.GontaroBreathRenderer
 import net.yukulab.colorprogress.client.render.boss.GontaroFoxModel
@@ -19,6 +20,7 @@ object ColorProgressClient : ClientModInitializer {
         // Deploys the bundled shader pack before Iris reads iris.properties at RenderSystem init.
         ShaderpackDeployer.deployIfEnabled()
         IrisReloader.register()
+        BossDimGrayscaleHook.register()
         ClientPayloadHandler.registerAll()
         ClientUnlockState.addListener(GrayscaleHook::onUnlockStateChanged)
         ClientUnlockView.install()

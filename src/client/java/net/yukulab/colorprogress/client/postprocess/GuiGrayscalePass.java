@@ -23,11 +23,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import net.yukulab.colorprogress.ClientUnlockState;
+import net.yukulab.colorprogress.boss.ClientBossState;
 import org.joml.Vector4f;
 import org.lwjgl.system.MemoryStack;
 
 public final class GuiGrayscalePass {
-	private static final int MASK_UNIFORM_SIZE = new Std140SizeCalculator().putInt().get();
+	private static final int MASK_UNIFORM_SIZE = new Std140SizeCalculator().putInt().putInt().putInt().putInt().get();
 	private static final RenderPipeline PIPELINE = RenderPipelines.register(
 		RenderPipeline.builder(RenderPipelines.POST_PROCESSING_SNIPPET)
 			.withLocation(Identifier.fromNamespaceAndPath("colorprogress", "pipeline/gui_grayscale"))
@@ -89,6 +90,9 @@ public final class GuiGrayscalePass {
 		try (MemoryStack stack = MemoryStack.stackPush()) {
 			ByteBuffer data = Std140Builder.onStack(stack, MASK_UNIFORM_SIZE)
 				.putInt(unlockedMask)
+				.putInt(ClientBossState.INSTANCE.getInBossDim() ? 1 : 0)
+				.putInt(0)
+				.putInt(0)
 				.get();
 			commandEncoder.writeToBuffer(maskUniform.slice(), data);
 		}

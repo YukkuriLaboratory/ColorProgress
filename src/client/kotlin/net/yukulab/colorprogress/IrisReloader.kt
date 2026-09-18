@@ -8,6 +8,8 @@ import org.slf4j.LoggerFactory
 object IrisReloader {
     private val logger = LoggerFactory.getLogger(IrisReloader::class.java)
     private var requests = 0
+    var reloadCount = 0
+        private set
 
     fun register() {
         ClientTickEvents.END_CLIENT_TICK.register {
@@ -21,6 +23,7 @@ object IrisReloader {
                     val configClass = Class.forName("net.irisshaders.iris.api.v0.IrisApiConfig")
                     val enabled = configClass.getMethod("areShadersEnabled").invoke(config) as Boolean
                     configClass.getMethod("setShadersEnabledAndApply", java.lang.Boolean.TYPE).invoke(config, enabled)
+                    reloadCount++
                     logger.debug("Reloaded Iris shader pack: coalescedRequests={}", coalesced)
                 } catch (exception: ReflectiveOperationException) {
                     logger.warn("Unable to reload the Iris shader pack after updating ColorProgress", exception)

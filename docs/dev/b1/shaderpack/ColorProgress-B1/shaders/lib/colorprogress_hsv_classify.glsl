@@ -1,4 +1,5 @@
 #include "/lib/colorprogress_unlocked.glsl"
+#include "/lib/colorprogress_disabled.glsl"
 
 const int DYE_COLOR_COUNT = 16;
 const float MIN_SATURATION = 0.12;
@@ -125,6 +126,9 @@ float unlockedHueWeight(vec3 hsv) {
 }
 
 vec4 colorprogressApplyHsv(vec4 scene) {
+#if defined(COLORPROGRESS_GRAYSCALE_DISABLED) && COLORPROGRESS_GRAYSCALE_DISABLED
+    return scene;
+#endif
     if (UNLOCKED_MASK == 65535) return scene;
     vec3 hsv = rgbToHsv(scene.rgb);
     float chromaWeight = smoothstep(MIN_SATURATION, MIN_SATURATION + 0.08, hsv.y)

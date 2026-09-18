@@ -5,6 +5,9 @@ uniform sampler2D MetaSampler;
 
 layout(std140) uniform ColorProgressConfig {
     int UnlockedMask;
+    int Disabled;
+    int Padding0;
+    int Padding1;
 };
 
 in vec2 texCoord;
@@ -136,7 +139,7 @@ float unlockedHueWeight(vec3 hsv) {
 
 void main() {
     vec4 scene = texture(InSampler, texCoord);
-    if (UnlockedMask == 65535) {
+    if (Disabled == 1 || UnlockedMask == 65535) {
         fragColor = scene;
         return;
     }
