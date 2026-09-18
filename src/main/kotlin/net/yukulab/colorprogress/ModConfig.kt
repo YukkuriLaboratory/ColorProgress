@@ -14,6 +14,8 @@ private val logger = LoggerFactory.getLogger(MOD_ID)
 // top-level colorprogress.toml.
 @Config(name = "$MOD_ID/general")
 class ModConfig : ConfigData {
+    var bossForcedPhaseTicks: Int = 24000
+    var bossBreathIntervalTicks: Int = 100
     var requiredTypesPerColor: MutableMap<String, Int> =
         DyeColor.entries.associateTo(linkedMapOf()) { color -> color.getName() to 16 }
     var bossColors: MutableList<String> =

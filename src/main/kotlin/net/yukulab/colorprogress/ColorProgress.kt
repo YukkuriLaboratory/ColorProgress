@@ -22,6 +22,7 @@ object ColorProgress : ModInitializer {
         ModBlockEntities.init()
         ModEntities.init()
         ModMenus.init()
+        net.yukulab.colorprogress.boss.BossFightController.init()
         PayloadRegistry.registerAll()
         EventHooks.register()
         AltarCommands.register()

@@ -115,6 +115,11 @@ class GontaroEntity(type: EntityType<out GontaroEntity>, level: Level) : Mob(typ
 
     override fun canBeAffected(effect: MobEffectInstance): Boolean = false
 
+    override fun hurtServer(level: ServerLevel, source: DamageSource, damage: Float): Boolean {
+        if (!ModBossDimension.isArena(level)) return super.hurtServer(level, source, damage)
+        return BossFightController.hurt(this, source, damage)
+    }
+
     override fun causeFallDamage(distance: Double, multiplier: Float, source: DamageSource): Boolean = false
 
     override fun removeWhenFarAway(distance: Double): Boolean = false

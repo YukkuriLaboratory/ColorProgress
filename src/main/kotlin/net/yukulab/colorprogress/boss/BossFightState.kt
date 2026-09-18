@@ -22,8 +22,22 @@ class BossFightState private constructor(
     defeatedOnce: Boolean,
     entryPortalPos: Optional<BlockPos>,
     exitPortalPos: Optional<BlockPos>,
+    phaseStartTick: Long,
+    awaitingReentry: Boolean,
 ) : SavedData() {
-    constructor() : this(false, false, 1, 0f, emptySet(), false, Optional.empty(), Optional.empty())
+    constructor() : this(false, false, 1, 0f, emptySet(), false, Optional.empty(), Optional.empty(), 0L, false)
+
+    var awaitingReentry: Boolean = awaitingReentry
+        set(value) {
+            field = value
+            setDirty()
+        }
+
+    var phaseStartTick: Long = phaseStartTick
+        set(value) {
+            field = value
+            setDirty()
+        }
 
     var bossContentUnlocked: Boolean = bossContentUnlocked
         set(value) {
@@ -85,6 +99,8 @@ class BossFightState private constructor(
                 Codec.BOOL.optionalFieldOf("defeated_once", false).forGetter(BossFightState::defeatedOnce),
                 BlockPos.CODEC.optionalFieldOf("entry_portal_pos").forGetter { Optional.ofNullable(it.entryPortalPos) },
                 BlockPos.CODEC.optionalFieldOf("exit_portal_pos").forGetter { Optional.ofNullable(it.exitPortalPos) },
+                Codec.LONG.optionalFieldOf("phase_start_tick", 0L).forGetter(BossFightState::phaseStartTick),
+                Codec.BOOL.optionalFieldOf("awaiting_reentry", false).forGetter(BossFightState::awaitingReentry),
             ).apply(instance, ::BossFightState)
         }
 

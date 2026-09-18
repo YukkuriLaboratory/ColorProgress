@@ -1,0 +1,232 @@
+package net.yukulab.colorprogress
+
+import net.fabricmc.fabric.api.gametest.v1.GameTest
+import net.minecraft.gametest.framework.GameTestHelper
+import com.mojang.authlib.GameProfile
+import io.netty.channel.embedded.EmbeddedChannel
+import net.minecraft.network.Connection
+import net.minecraft.network.protocol.PacketFlow
+import net.minecraft.server.network.CommonListenerCookie
+import net.minecraft.server.level.ClientInformation
+import net.minecraft.server.level.ServerLevel
+import net.minecraft.server.level.ServerPlayer
+import net.minecraft.world.entity.EntitySpawnReason
+import net.minecraft.world.entity.EntityTypes
+import net.minecraft.world.entity.item.PrimedTnt
+import net.minecraft.world.entity.EquipmentSlot
+import net.minecraft.world.entity.ExperienceOrb
+import net.minecraft.world.entity.item.ItemEntity
+import net.minecraft.world.entity.monster.Shulker
+import net.minecraft.world.item.DyeColor
+import net.minecraft.world.item.Items
+import net.minecraft.world.entity.projectile.arrow.Arrow
+import net.minecraft.world.level.GameType
+import net.yukulab.colorprogress.boss.BossFightController
+import net.yukulab.colorprogress.boss.BossPhase
+import net.yukulab.colorprogress.boss.BossSummonSpawner
+import net.yukulab.colorprogress.boss.GontaroBreathEntity
+import net.yukulab.colorprogress.boss.SummonFlags
+import java.util.UUID
+import net.yukulab.colorprogress.boss.BossFightState
+import net.yukulab.colorprogress.boss.GontaroEntity
+import net.yukulab.colorprogress.bossdim.ModBossDimension
+import net.yukulab.colorprogress.registry.ModEntities
+
+class BossFightGameTest {
+    private fun encounter(helper: GameTestHelper, action: (ServerLevel, BossFightState, GontaroEntity) -> Unit) {
+        val arena = requireNotNull(helper.level.server.getLevel(ModBossDimension.KEY))
+        val state = BossFightState.get(arena.server)
+        val previous = arena.allEntities.map { it.uuid }.toSet()
+        val unlocked = state.bossContentUnlocked
+        val defeated = state.defeatedOnce
+        try {
+            state.fightActive = false
+            state.bossContentUnlocked = true
+            BossFightController.start(arena.server)
+            val boss = arena.allEntities.filterIsInstance<GontaroEntity>().single()
+            state.summonAliveIds.forEach { arena.getEntity(it)?.discard() }
+            state.summonAliveIds = emptySet()
+            action(arena, state, boss)
+        } finally {
+            state.fightActive = false
+            state.currentPhase = 1
+            state.phaseCumulativeDamage = 0f
+            state.summonAliveIds = emptySet()
+            state.bossContentUnlocked = unlocked
+            state.defeatedOnce = defeated
+            arena.allEntities.toList().filter { it.uuid !in previous }.forEach { it.discard() }
+        }
+        helper.succeed()
+    }
+
+    private fun player(arena: ServerLevel): ServerPlayer {
+        val player = ServerPlayer(arena.server, arena, GameProfile(UUID.randomUUID(), "fighter"), ClientInformation.createDefault())
+        val connection = Connection(PacketFlow.SERVERBOUND)
+        EmbeddedChannel(connection)
+        player.connection = net.minecraft.server.network.ServerGamePacketListenerImpl(
+            arena.server, connection, player, CommonListenerCookie.createInitial(player.gameProfile, false),
+        )
+        player.setGameMode(GameType.SURVIVAL)
+        player.setPos(-15.0, 2.0, -15.0)
+        arena.addNewPlayer(player)
+        return player
+    }
+
+    private fun shoot(boss: GontaroEntity, amount: Float): Boolean {
+        val arrow = Arrow(EntityTypes.ARROW, boss.level())
+        return boss.hurtServer(boss.level() as ServerLevel, boss.damageSources().arrow(arrow, null), amount)
+    }
+
+    @GameTest
+    fun damageCapAndTransition(helper: GameTestHelper) = encounter(helper) { _, state, boss ->
+        check(shoot(boss, 500f))
+        check(boss.health == 600f && state.phaseCumulativeDamage == 0f && state.currentPhase == 2)
+        check(boss.getSyncedPhase() == 2 && state.summonAliveIds.size == 8)
+        check(!shoot(boss, 5f) && boss.health == 600f)
+    }
+
+    @GameTest
+    fun meleeRejected(helper: GameTestHelper) = encounter(helper) { arena, state, boss ->
+        check(!boss.hurtServer(arena, boss.damageSources().generic(), 10f))
+        check(boss.health == 640f && state.phaseCumulativeDamage == 0f)
+    }
+
+    @GameTest
+    fun tntDetonationClearsPhase(helper: GameTestHelper) = encounter(helper) { arena, state, boss ->
+        state.currentPhase = BossPhase.RED.number
+        val tnt = PrimedTnt(EntityTypes.TNT, arena)
+        tnt.setPos(18.0, 2.0, 18.0)
+        arena.addFreshEntity(tnt)
+        state.summonAliveIds = setOf(tnt.uuid)
+        check(!shoot(boss, 5f))
+        tnt.fuse = 1
+        tnt.tick()
+        check(tnt.isRemoved)
+        check(shoot(boss, 5f))
+        check(state.summonAliveIds.isEmpty() && boss.health == 635f && state.currentPhase == 5)
+    }
+
+    @GameTest
+    fun chargedCreeperDetonationCounts(helper: GameTestHelper) = encounter(helper) { arena, state, boss ->
+        state.currentPhase = BossPhase.LIME.number
+        val creeper = requireNotNull(EntityTypes.CREEPER.create(arena, EntitySpawnReason.EVENT))
+        BossSummonSpawner.applyFlags(creeper, SummonFlags(charged = true), arena)
+        check(creeper.isPowered)
+        creeper.setPos(18.0, 2.0, 18.0)
+        arena.addFreshEntity(creeper)
+        state.summonAliveIds = setOf(creeper.uuid)
+        check(!shoot(boss, 5f))
+        creeper.ignite()
+        repeat(30) { creeper.tick() }
+        check(creeper.isRemoved)
+        check(shoot(boss, 5f) && boss.health == 635f && state.summonAliveIds.isEmpty())
+    }
+
+    @GameTest
+    fun forcedProgression(helper: GameTestHelper) = encounter(helper) { arena, state, boss ->
+        player(arena)
+        val zombie = requireNotNull(EntityTypes.ZOMBIE.create(arena, EntitySpawnReason.EVENT))
+        arena.addFreshEntity(zombie)
+        state.summonAliveIds = setOf(zombie.uuid)
+        state.currentPhase = 3
+        state.phaseStartTick = arena.server.overworld().gameTime - 24001
+        BossFightController.tick(arena.server)
+        check(zombie.isRemoved && state.summonAliveIds.isEmpty() && state.currentPhase == 3)
+        check(shoot(boss, 5f) && boss.health == 635f)
+    }
+
+    @GameTest
+    fun allDeadReset(helper: GameTestHelper) = encounter(helper) { arena, state, boss ->
+        val spectator = player(arena)
+        spectator.setGameMode(GameType.SPECTATOR)
+        val zombie = requireNotNull(EntityTypes.ZOMBIE.create(arena, EntitySpawnReason.EVENT))
+        arena.addFreshEntity(zombie)
+        state.summonAliveIds = setOf(zombie.uuid)
+        state.currentPhase = 6
+        state.phaseCumulativeDamage = 17f
+        boss.health = 423f
+        BossFightController.tick(arena.server)
+        check(state.currentPhase == 1 && state.phaseCumulativeDamage == 0f && state.summonAliveIds.isEmpty())
+        check(boss.health == 640f && boss.getSyncedPhase() == 1 && state.fightActive)
+        check(zombie.isRemoved && state.awaitingReentry)
+        spectator.setGameMode(GameType.SURVIVAL)
+        BossFightController.tick(arena.server)
+        check(!state.awaitingReentry && state.summonAliveIds.size == 8)
+        val ids = state.summonAliveIds
+        BossFightController.tick(arena.server)
+        check(state.summonAliveIds == ids)
+    }
+
+    @GameTest
+    fun breathIntervalFiresEverySurvival(helper: GameTestHelper) = encounter(helper) { arena, state, _ ->
+        val first = player(arena)
+        val second = player(arena)
+        second.setPos(18.0, 2.0, -15.0)
+        check(first.gameMode() == GameType.SURVIVAL && second.gameMode() == GameType.SURVIVAL)
+        state.phaseStartTick = arena.server.overworld().gameTime - 100
+        val zombie = requireNotNull(EntityTypes.ZOMBIE.create(arena, EntitySpawnReason.EVENT))
+        arena.addFreshEntity(zombie)
+        state.summonAliveIds = setOf(zombie.uuid)
+        BossFightController.tick(arena.server)
+        val breaths = arena.allEntities.filterIsInstance<GontaroBreathEntity>()
+        check(breaths.size == 2)
+        check(breaths.any { it.deltaMovement.x < 0 } && breaths.any { it.deltaMovement.x > 0 })
+        check(state.summonAliveIds == setOf(zombie.uuid))
+    }
+
+    @GameTest
+    fun finalPhaseDefeatsWithoutSpill(helper: GameTestHelper) = encounter(helper) { _, state, boss ->
+        state.currentPhase = 16
+        state.phaseCumulativeDamage = 35f
+        boss.health = 5f
+        check(shoot(boss, 1000f))
+        check(!state.fightActive && state.defeatedOnce && boss.isRemoved)
+        check(state.currentPhase == 16 && state.phaseCumulativeDamage == 40f)
+        check(state.summonAliveIds.isEmpty())
+    }
+
+    @GameTest
+    fun spawnFlagsAndNoDrops(helper: GameTestHelper) = encounter(helper) { arena, _, boss ->
+        val shulker = requireNotNull(EntityTypes.SHULKER.create(arena, EntitySpawnReason.EVENT))
+        BossSummonSpawner.applyFlags(shulker, SummonFlags(shulkerColor = DyeColor.MAGENTA), arena)
+        check(shulker.color == DyeColor.MAGENTA)
+        val drowned = requireNotNull(EntityTypes.DROWNED.create(arena, EntitySpawnReason.EVENT))
+        BossSummonSpawner.applyFlags(drowned, SummonFlags(trident = true), arena)
+        check(drowned.mainHandItem.`is`(Items.TRIDENT))
+        drowned.addTag(BossSummonSpawner.SUMMON_TAG)
+        drowned.setDropChance(EquipmentSlot.MAINHAND, 1f)
+        arena.addFreshEntity(drowned)
+        val before = arena.allEntities.filter { it is ItemEntity || it is ExperienceOrb }.map { it.uuid }.toSet()
+        check(drowned.hurtServer(arena, drowned.damageSources().genericKill(), 1000f))
+        check(!drowned.isAlive)
+        check(arena.allEntities.filter { it is ItemEntity || it is ExperienceOrb }.map { it.uuid }.toSet() == before)
+        val ids = BossSummonSpawner.spawn(arena, boss, BossPhase.GRAY)
+        check(ids.size == 12)
+        check(ids.mapNotNull(arena::getEntity).count { it.isPassenger } == 4)
+        check(ids.mapNotNull(arena::getEntity).all { it.x in -22.0..21.0 && it.z in -22.0..21.0 })
+    }
+
+    @GameTest
+    fun invincibilityGate(helper: GameTestHelper) {
+        val arena = requireNotNull(helper.level.server.getLevel(ModBossDimension.KEY))
+        val state = BossFightState.get(arena.server)
+        val boss = GontaroEntity(ModEntities.GONTARO, arena)
+        boss.setPos(8.0, 7.0, 8.0)
+        arena.addFreshEntity(boss)
+        try {
+            state.fightActive = true
+            val zombie = requireNotNull(EntityTypes.ZOMBIE.create(arena, EntitySpawnReason.EVENT))
+            arena.addFreshEntity(zombie)
+            state.summonAliveIds = setOf(zombie.uuid)
+            check(!boss.hurtServer(arena, boss.damageSources().generic(), 5f))
+            check(!shoot(boss, 5f))
+            check(boss.health == 640f)
+        } finally {
+            state.fightActive = false
+            state.summonAliveIds.forEach { arena.getEntity(it)?.discard() }
+            state.summonAliveIds = emptySet()
+            boss.discard()
+        }
+        helper.succeed()
+    }
+}
