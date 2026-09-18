@@ -62,6 +62,7 @@ class BossPhasePayloadTest {
             Bootstrap.bootStrap()
         }
 
-        private fun buffer() = RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY))
+        private fun buffer() =
+            RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY))
     }
 }

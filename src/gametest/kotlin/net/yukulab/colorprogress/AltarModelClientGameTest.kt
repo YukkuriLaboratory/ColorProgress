@@ -68,7 +68,7 @@ class AltarModelClientGameTest : FabricClientGameTest {
             println(
                 "ColorProgress altar model evidence: texture=${texture.width}x${texture.height}, " +
                     "textureRedHue=${textureBand.first}-${textureBand.second}, renderedRed=${redPixels.size}, " +
-                "renderedY=$highestRed-$bottomRed, RGB=${redPixels.take(8).map { it.first }}",
+                    "renderedY=$highestRed-$bottomRed, RGB=${redPixels.take(8).map { it.first }}",
             )
             check(redPixels.size >= MIN_RED_PIXELS) {
                 "Altar render has no red torii pixels from altar.png: count=${redPixels.size}, " +

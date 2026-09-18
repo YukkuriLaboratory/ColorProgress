@@ -83,8 +83,11 @@ class LavaColorClientGameTest : FabricClientGameTest {
         for ((name, image) in images) {
             val matches = points.count { (x, y) ->
                 val rgb = Rgb.fromArgb(image.getRGB(x, y))
-                if (name == "orange") rgb.red > rgb.green + 15 && rgb.green > rgb.blue + 15 && rgb.channelSpread > 60
-                else rgb.channelSpread <= 2
+                if (name == "orange") {
+                    rgb.red > rgb.green + 15 && rgb.green > rgb.blue + 15 && rgb.channelSpread > 60
+                } else {
+                    rgb.channelSpread <= 2
+                }
             }
             val examples = points.filterIndexed { index, _ -> index % 137 == 0 }.take(8).map { (x, y) ->
                 "($x,$y) baseline=${Rgb.fromArgb(baseline.getRGB(x, y))} actual=${Rgb.fromArgb(image.getRGB(x, y))}"

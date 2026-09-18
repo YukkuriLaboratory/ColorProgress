@@ -6,8 +6,8 @@ import net.minecraft.world.item.DyeColor
 import net.yukulab.colorprogress.ClientUnlockState
 import net.yukulab.colorprogress.ShaderPropertiesHook
 import net.yukulab.colorprogress.boss.ClientBossState
-import net.yukulab.colorprogress.network.payload.BossPhaseS2CPayload
 import net.yukulab.colorprogress.color.ColorOverrides
+import net.yukulab.colorprogress.network.payload.BossPhaseS2CPayload
 import net.yukulab.colorprogress.network.payload.ColorAssignmentsS2CPayload
 import net.yukulab.colorprogress.network.payload.UnlockStateS2CPayload
 import org.slf4j.LoggerFactory

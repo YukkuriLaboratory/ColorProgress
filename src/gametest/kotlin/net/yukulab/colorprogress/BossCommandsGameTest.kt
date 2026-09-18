@@ -59,6 +59,7 @@ class BossCommandsGameTest {
         val neighbors = listOf(altar.north(), altar.south(), altar.west(), altar.east(), altar.above())
         val positions = neighbors + altar
         val previous = positions.associateWith(level::getBlockState)
+
         @Suppress("DEPRECATION")
         val player = helper.makeMockServerPlayerInLevel()
         val menu = AltarMenu(7, player.inventory)
@@ -89,14 +90,17 @@ class BossCommandsGameTest {
     private fun command(helper: GameTestHelper, action: String, expected: Int, feedback: String) {
         val messages = mutableListOf<Component>()
         val output = object : CommandSource {
-            override fun sendSystemMessage(message: Component) { messages += message }
+            override fun sendSystemMessage(message: Component) {
+                messages += message
+            }
             override fun acceptsSuccess() = true
             override fun acceptsFailure() = true
             override fun shouldInformAdmins() = false
         }
         val server = helper.level.server
         val result = server.commands.dispatcher.execute(
-            "colorprogress boss $action", server.createCommandSourceStack().withSource(output),
+            "colorprogress boss $action",
+            server.createCommandSourceStack().withSource(output),
         )
         check(result == expected) { "$action returned $result instead of $expected" }
         fun hasFeedback(message: Component): Boolean =

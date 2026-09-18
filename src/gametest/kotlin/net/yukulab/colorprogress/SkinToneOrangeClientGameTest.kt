@@ -64,7 +64,15 @@ class SkinToneOrangeClientGameTest : FabricClientGameTest {
                         for (x in 32 until 64) image.setPixel(x, y, 0)
                     }
                     for (y in 8 until 16) {
-                        val band = BANDS[if (y < 11) 0 else if (y < 13) 1 else 2]
+                        val band = BANDS[
+                            if (y < 11) {
+                                0
+                            } else if (y < 13) {
+                                1
+                            } else {
+                                2
+                            },
+                        ]
                         for (x in 8 until 16) image.setPixel(x, y, band.argb)
                     }
                     client.textureManager.register(TEXTURE, DynamicTexture({ "Measured peach skin fixture" }, image))

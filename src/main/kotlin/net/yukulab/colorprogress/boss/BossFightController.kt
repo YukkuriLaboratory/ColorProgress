@@ -13,8 +13,8 @@ import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.GameType
 import net.yukulab.colorprogress.ModConfig
 import net.yukulab.colorprogress.bossdim.ModBossDimension
-import net.yukulab.colorprogress.registry.ModEntities
 import net.yukulab.colorprogress.registry.ModBlocks
+import net.yukulab.colorprogress.registry.ModEntities
 import net.yukulab.colorprogress.registry.ModItems
 
 /** SavedData owns the gate and damage budget; entity health is only the total encounter HP. */
@@ -79,7 +79,9 @@ object BossFightController {
         prune(arena, state)
         if (state.summonAliveIds.isNotEmpty() ||
             (!source.`is`(DamageTypeTags.IS_PROJECTILE) && source.isDirect)
-        ) return false
+        ) {
+            return false
+        }
         val damage = incoming.coerceAtMost((40f - state.phaseCumulativeDamage).coerceAtLeast(0f))
         if (damage <= 0f) return false
         boss.health = (boss.health - damage).coerceAtLeast(0f)
@@ -120,8 +122,7 @@ object BossFightController {
         state.summonAliveIds = BossSummonSpawner.spawn(arena, boss, BossPhase.entries[state.currentPhase - 1])
     }
 
-    private fun boss(arena: ServerLevel): GontaroEntity? =
-        arena.allEntities.filterIsInstance<GontaroEntity>().firstOrNull { it.isAlive }
+    private fun boss(arena: ServerLevel): GontaroEntity? = arena.allEntities.filterIsInstance<GontaroEntity>().firstOrNull { it.isAlive }
 
     private fun prune(arena: ServerLevel, state: BossFightState) {
         val alive = state.summonAliveIds.filterTo(mutableSetOf()) { id ->

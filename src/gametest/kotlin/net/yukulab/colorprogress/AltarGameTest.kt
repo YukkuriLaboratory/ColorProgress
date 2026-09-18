@@ -43,6 +43,7 @@ class AltarGameTest {
             state.setAltarPos(absolute)
             check(helper.getBlockState(position).getValue(AltarBlock.FOX))
             val altar = helper.getBlockEntity(position, AltarBlockEntity::class.java)
+
             @Suppress("DEPRECATION")
             val player = helper.makeMockServerPlayerInLevel()
             val menu = AltarMenu(5, player.inventory, altar)
@@ -59,7 +60,8 @@ class AltarGameTest {
             }
             val source = server.createCommandSourceStack().withLevel(helper.level)
             fun command(action: String, pos: BlockPos) = server.commands.performPrefixedCommand(
-                source, "colorprogress altar $action ${pos.x} ${pos.y} ${pos.z}",
+                source,
+                "colorprogress altar $action ${pos.x} ${pos.y} ${pos.z}",
             )
             val latePosition = BlockPos(2, 1, 1)
             val lateAbsolute = helper.absolutePos(latePosition)

@@ -1,37 +1,37 @@
 package net.yukulab.colorprogress
 
-import net.fabricmc.fabric.api.gametest.v1.GameTest
-import net.minecraft.gametest.framework.GameTestHelper
-import net.minecraft.core.BlockPos
 import com.mojang.authlib.GameProfile
 import io.netty.channel.embedded.EmbeddedChannel
+import net.fabricmc.fabric.api.gametest.v1.GameTest
+import net.minecraft.core.BlockPos
+import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.network.Connection
 import net.minecraft.network.protocol.PacketFlow
-import net.minecraft.server.network.CommonListenerCookie
 import net.minecraft.server.level.ClientInformation
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
+import net.minecraft.server.network.CommonListenerCookie
 import net.minecraft.world.entity.EntitySpawnReason
 import net.minecraft.world.entity.EntityTypes
-import net.minecraft.world.entity.item.PrimedTnt
 import net.minecraft.world.entity.EquipmentSlot
 import net.minecraft.world.entity.ExperienceOrb
 import net.minecraft.world.entity.item.ItemEntity
+import net.minecraft.world.entity.item.PrimedTnt
 import net.minecraft.world.entity.monster.Shulker
+import net.minecraft.world.entity.projectile.arrow.Arrow
 import net.minecraft.world.item.DyeColor
 import net.minecraft.world.item.Items
-import net.minecraft.world.entity.projectile.arrow.Arrow
 import net.minecraft.world.level.GameType
 import net.yukulab.colorprogress.boss.BossFightController
+import net.yukulab.colorprogress.boss.BossFightState
 import net.yukulab.colorprogress.boss.BossPhase
 import net.yukulab.colorprogress.boss.BossSummonSpawner
 import net.yukulab.colorprogress.boss.GontaroBreathEntity
-import net.yukulab.colorprogress.boss.SummonFlags
-import java.util.UUID
-import net.yukulab.colorprogress.boss.BossFightState
 import net.yukulab.colorprogress.boss.GontaroEntity
+import net.yukulab.colorprogress.boss.SummonFlags
 import net.yukulab.colorprogress.bossdim.ModBossDimension
 import net.yukulab.colorprogress.registry.ModEntities
+import java.util.UUID
 
 class BossFightGameTest {
     private fun encounter(helper: GameTestHelper, action: (ServerLevel, BossFightState, GontaroEntity) -> Unit) {
@@ -69,7 +69,10 @@ class BossFightGameTest {
         val connection = Connection(PacketFlow.SERVERBOUND)
         EmbeddedChannel(connection)
         player.connection = net.minecraft.server.network.ServerGamePacketListenerImpl(
-            arena.server, connection, player, CommonListenerCookie.createInitial(player.gameProfile, false),
+            arena.server,
+            connection,
+            player,
+            CommonListenerCookie.createInitial(player.gameProfile, false),
         )
         player.setGameMode(GameType.SURVIVAL)
         player.setPos(-15.0, 2.0, -15.0)

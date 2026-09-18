@@ -18,8 +18,10 @@ data class BossPhaseS2CPayload(val phase: Int, val hp: Float) : CustomPacketPayl
     companion object {
         val TYPE = CustomPacketPayload.Type<BossPhaseS2CPayload>(id("boss_phase"))
         val CODEC: StreamCodec<RegistryFriendlyByteBuf, BossPhaseS2CPayload> = StreamCodec.composite(
-            ByteBufCodecs.VAR_INT, BossPhaseS2CPayload::phase,
-            ByteBufCodecs.FLOAT, BossPhaseS2CPayload::hp,
+            ByteBufCodecs.VAR_INT,
+            BossPhaseS2CPayload::phase,
+            ByteBufCodecs.FLOAT,
+            BossPhaseS2CPayload::hp,
             ::BossPhaseS2CPayload,
         )
     }

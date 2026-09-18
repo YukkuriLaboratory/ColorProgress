@@ -23,29 +23,33 @@ import java.awt.image.BufferedImage
 class BossSkyClientGameTest : FabricClientGameTest {
     override fun runTest(context: ClientGameTestContext) {
         context.worldBuilder().create().use { world ->
-            world.server.runOnServer(FailableConsumer { server ->
-                val level = checkNotNull(server.getLevel(ModBossDimension.KEY))
-                val state = BossFightState.get(server)
-                state.fightActive = true
-                state.currentPhase = 1
-                val player = world.connection.serverPlayer
-                player.setGameMode(GameType.CREATIVE)
-                for (x in -3..3) {
-                    for (z in -6..4) level.setBlockAndUpdate(BlockPos(x, 124, z), Blocks.STONE.defaultBlockState())
-                    for (y in 125..128) level.setBlockAndUpdate(BlockPos(x, y, 2), Blocks.WOOL.pick(DyeColor.RED).defaultBlockState())
-                }
-                player.inventory.setItem(0, ItemStack(Items.WOOL.pick(DyeColor.RED)))
-                player.inventory.setSelectedSlot(1)
-                player.teleportTo(level, 0.5, 125.0, -4.5, emptySet(), 0f, 0f, false)
-            })
+            world.server.runOnServer(
+                FailableConsumer { server ->
+                    val level = checkNotNull(server.getLevel(ModBossDimension.KEY))
+                    val state = BossFightState.get(server)
+                    state.fightActive = true
+                    state.currentPhase = 1
+                    val player = world.connection.serverPlayer
+                    player.setGameMode(GameType.CREATIVE)
+                    for (x in -3..3) {
+                        for (z in -6..4) level.setBlockAndUpdate(BlockPos(x, 124, z), Blocks.STONE.defaultBlockState())
+                        for (y in 125..128) level.setBlockAndUpdate(BlockPos(x, y, 2), Blocks.WOOL.pick(DyeColor.RED).defaultBlockState())
+                    }
+                    player.inventory.setItem(0, ItemStack(Items.WOOL.pick(DyeColor.RED)))
+                    player.inventory.setSelectedSlot(1)
+                    player.teleportTo(level, 0.5, 125.0, -4.5, emptySet(), 0f, 0f, false)
+                },
+            )
             context.waitTick()
             world.connection.waitForClientboundPackets()
-            context.runOnClient(FailableConsumer { client ->
-                client.options.guiScale().set(1)
-                client.resizeGui()
-                client.options.bobView().set(false)
-                client.options.fov().set(70)
-            })
+            context.runOnClient(
+                FailableConsumer { client ->
+                    client.options.guiScale().set(1)
+                    client.resizeGui()
+                    client.options.bobView().set(false)
+                    client.options.fov().set(70)
+                },
+            )
             context.input.lookAt(BlockPos(0, 127, 2))
             world.connection.waitForChunksRender()
             applyMask(context, 0)
@@ -64,10 +68,12 @@ class BossSkyClientGameTest : FabricClientGameTest {
                 world.server.runOnServer(FailableConsumer { server -> BossFightState.get(server).currentPhase = phase.number })
                 context.waitTicks(5)
                 world.connection.waitForClientboundPackets()
-                context.runOnClient(FailableConsumer {
-                    check(ClientBossState.phase == phase.number)
-                    check(IrisReloader.reloadCount == reloads) { "Phase change reloaded Iris" }
-                })
+                context.runOnClient(
+                    FailableConsumer {
+                        check(ClientBossState.phase == phase.number)
+                        check(IrisReloader.reloadCount == reloads) { "Phase change reloaded Iris" }
+                    },
+                )
                 assertSky(readScreenshot(takeScreenshot(context, "boss-sky-${phase.number}")), phase)
             }
             println("Boss sky phase sweep: IrisReloader.reloadCount after=${IrisReloader.reloadCount}")
@@ -76,9 +82,11 @@ class BossSkyClientGameTest : FabricClientGameTest {
             assertRed(locked, unlocked, false)
             assertRed(locked, unlocked, true)
             applyMask(context, 0)
-            world.server.runOnServer(FailableConsumer { server ->
-                world.connection.serverPlayer.teleportTo(server.overworld(), 0.5, 125.0, -4.5, emptySet(), 0f, 0f, false)
-            })
+            world.server.runOnServer(
+                FailableConsumer { server ->
+                    world.connection.serverPlayer.teleportTo(server.overworld(), 0.5, 125.0, -4.5, emptySet(), 0f, 0f, false)
+                },
+            )
             context.waitTicks(80)
             world.connection.waitForClientboundPackets()
             val exited = readScreenshot(takeScreenshot(context, "boss-arena-exit"))
@@ -99,10 +107,12 @@ class BossSkyClientGameTest : FabricClientGameTest {
     private fun redSamples(image: BufferedImage, hud: Boolean): List<Pair<Int, Int>> {
         val xs = if (hud) (image.width / 2 - 88)..(image.width / 2 - 73) else image.width / 3..image.width * 2 / 3
         val ys = if (hud) (image.height - 19)..(image.height - 4) else image.height / 3..image.height * 2 / 3
-        return xs.flatMap { x -> ys.mapNotNull { y ->
-            val rgb = Rgb.fromArgb(image.getRGB(x, y))
-            if (rgb.red - maxOf(rgb.green, rgb.blue) >= 30) x to y else null
-        } }
+        return xs.flatMap { x ->
+            ys.mapNotNull { y ->
+                val rgb = Rgb.fromArgb(image.getRGB(x, y))
+                if (rgb.red - maxOf(rgb.green, rgb.blue) >= 30) x to y else null
+            }
+        }
     }
 
     private fun assertRed(before: BufferedImage, after: BufferedImage, hud: Boolean) {
