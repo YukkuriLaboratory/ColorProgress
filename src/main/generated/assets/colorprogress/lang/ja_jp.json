@@ -1,5 +1,6 @@
 {
   "block.colorprogress.altar": "祭壇",
+  "block.colorprogress.torii_portal": "鳥居ポータル",
   "boss.colorprogress.gontaro": "ゴンたろう",
   "commands.colorprogress.altar.place.blocked": "%s, %s, %sには祭壇を設置できません: 対象の位置が置き換え可能ではありません。",
   "commands.colorprogress.altar.place.success": "祭壇を%s, %s, %sに設置しました",

@@ -1,5 +1,6 @@
 {
   "block.colorprogress.altar": "Altar",
+  "block.colorprogress.torii_portal": "Torii Portal",
   "boss.colorprogress.gontaro": "Gontaro",
   "commands.colorprogress.altar.place.blocked": "Cannot place an altar at %s, %s, %s: the position is not replaceable.",
   "commands.colorprogress.altar.place.success": "Altar placed at %s, %s, %s",

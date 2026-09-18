@@ -8,6 +8,7 @@ import net.yukulab.colorprogress.color.ColorOverrides
 import net.yukulab.colorprogress.command.AltarCommands
 import net.yukulab.colorprogress.network.PayloadRegistry
 import net.yukulab.colorprogress.registry.ModBlockEntities
+import net.yukulab.colorprogress.registry.ModBlocks
 import net.yukulab.colorprogress.registry.ModEntities
 import net.yukulab.colorprogress.registry.ModMenus
 import net.yukulab.colorprogress.restriction.EventHooks
@@ -17,6 +18,7 @@ object ColorProgress : ModInitializer {
         AutoConfig.register(ModConfig::class.java, ::Toml4jConfigSerializer)
         ColorOverrides.load()
         ModBossDimension.init()
+        ModBlocks.init()
         ModBlockEntities.init()
         ModEntities.init()
         ModMenus.init()

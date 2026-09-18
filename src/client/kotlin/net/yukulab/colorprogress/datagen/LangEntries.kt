@@ -18,6 +18,7 @@ internal val langEntries = listOf(
         "色の設定を保存できませんでした。サーバーログを確認してください。",
     ),
     LangEntry("block.colorprogress.altar", "Altar", "祭壇"),
+    LangEntry("block.colorprogress.torii_portal", "Torii Portal", "鳥居ポータル"),
     LangEntry("container.colorprogress.altar", "Altar", "祭壇"),
     LangEntry("screen.colorprogress.altar.offer", "Offer", "色を捧げる"),
     LangEntry("screen.colorprogress.altar.no_offered_items", "No items offered yet.", "まだ何も捧げられていません。"),

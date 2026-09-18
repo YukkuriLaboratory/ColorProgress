@@ -1,17 +1,20 @@
 package net.yukulab.colorprogress.registry
 
+import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents
 import net.minecraft.core.Registry
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.core.registries.Registries
 import net.minecraft.resources.Identifier
 import net.minecraft.resources.ResourceKey
 import net.minecraft.world.item.BlockItem
+import net.minecraft.world.item.CreativeModeTabs
 import net.minecraft.world.item.Item
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.block.state.BlockBehaviour
 import net.yukulab.colorprogress.MOD_ID
 import net.yukulab.colorprogress.altar.AltarBlock
+import net.yukulab.colorprogress.portal.ToriiPortalBlock
 
 object ModBlocks {
     private val altarId = Identifier.fromNamespaceAndPath(MOD_ID, "altar")
@@ -32,4 +35,26 @@ object ModBlocks {
         altarItemKey,
         BlockItem(ALTAR, Item.Properties().setId(altarItemKey).useBlockDescriptionPrefix()),
     )
+
+    private val portalId = Identifier.fromNamespaceAndPath(MOD_ID, "torii_portal")
+    private val portalKey = ResourceKey.create(Registries.BLOCK, portalId)
+    private val portalItemKey = ResourceKey.create(Registries.ITEM, portalId)
+
+    val TORII_PORTAL: Block = Blocks.register(
+        portalKey,
+        ::ToriiPortalBlock,
+        BlockBehaviour.Properties.ofLegacyCopy(Blocks.OBSIDIAN).noCollision().noOcclusion().noLootTable(),
+    )
+
+    val TORII_PORTAL_ITEM: Item = Registry.register(
+        BuiltInRegistries.ITEM,
+        portalItemKey,
+        BlockItem(TORII_PORTAL, Item.Properties().setId(portalItemKey).useBlockDescriptionPrefix()),
+    )
+
+    fun init() {
+        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS).register { entries ->
+            entries.accept(TORII_PORTAL_ITEM)
+        }
+    }
 }
