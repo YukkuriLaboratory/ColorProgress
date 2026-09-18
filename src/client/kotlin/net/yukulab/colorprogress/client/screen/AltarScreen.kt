@@ -40,10 +40,20 @@ class AltarScreen(menu: AltarMenu, inventory: Inventory, title: Component) :
         inventoryLabelY = INVENTORY_LABEL_Y
     }
 
+    private val chaseButton: Button = Button.builder(
+        Component.translatable("screen.colorprogress.altar.chase_gontaro"),
+    ) { _ ->
+        minecraft.gameMode?.handleInventoryButtonClick(this.menu.containerId, CHASE_BUTTON_ID)
+    }.size(CHASE_BUTTON_WIDTH, BUTTON_HEIGHT).build()
+
     override fun init() {
         super.init()
         offerButton.setPosition(leftPos + BUTTON_X, topPos + BUTTON_Y)
         addRenderableWidget(offerButton)
+        chaseButton.setPosition(leftPos + CHASE_BUTTON_X, topPos + CHASE_BUTTON_Y)
+        chaseButton.visible = ClientUnlockState.bossUnlocked
+        chaseButton.active = ClientUnlockState.bossUnlocked
+        addRenderableWidget(chaseButton)
     }
 
     override fun extractBackground(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {
@@ -65,6 +75,8 @@ class AltarScreen(menu: AltarMenu, inventory: Inventory, title: Component) :
 
     override fun containerTick() {
         super.containerTick()
+        chaseButton.visible = ClientUnlockState.bossUnlocked
+        chaseButton.active = ClientUnlockState.bossUnlocked
         val inputStack = menu.getSlot(INPUT_SLOT_INDEX).item
         offerButton.active = !inputStack.isEmpty &&
             !ClientUnlockState.isUnlocked(ColorLookup.colorOf(inputStack))
@@ -193,6 +205,10 @@ class AltarScreen(menu: AltarMenu, inventory: Inventory, title: Component) :
 
         private const val INPUT_SLOT_INDEX = 0
         private const val OFFER_BUTTON_ID = 0
+        private const val CHASE_BUTTON_ID = 1
+        private const val CHASE_BUTTON_X = 176
+        private const val CHASE_BUTTON_Y = 182
+        private const val CHASE_BUTTON_WIDTH = 136
         private const val DEFAULT_REQUIRED = 16
 
         private const val BUTTON_WIDTH = 56

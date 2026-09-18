@@ -68,6 +68,8 @@ class ColorProgressState private constructor(
 
     fun unlockedMask(): Int = unlockedState.fold(0) { mask, color -> mask or (1 shl color.ordinal) }
 
+    fun allColorsUnlocked(): Boolean = unlocked.size == DyeColor.entries.size
+
     fun counts(): List<Int> = DyeColor.entries.map { color -> offeredState[color]?.size ?: 0 }
 
     companion object {

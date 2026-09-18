@@ -25,7 +25,7 @@ object ClientPayloadHandler {
         }
         ClientPlayConnectionEvents.DISCONNECT.register { _, _ -> ColorOverrides.load() }
         ClientPlayNetworking.registerGlobalReceiver(UnlockStateS2CPayload.TYPE) { payload, _ ->
-            ClientUnlockState.update(payload.unlockedMask, payload.counts, payload.requiredCounts, payload.offered)
+            ClientUnlockState.update(payload.unlockedMask, payload.counts, payload.requiredCounts, payload.offered, payload.bossUnlocked)
             ClientUnlockState.notify(payload.unlockedMask)
             logger.debug(
                 "Received unlock state: mask={}, counts={}, required={}",

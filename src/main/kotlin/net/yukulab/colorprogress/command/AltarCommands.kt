@@ -18,9 +18,12 @@ import net.minecraft.world.level.block.Block
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.HitResult
 import net.yukulab.colorprogress.altar.AltarBlock
+import net.yukulab.colorprogress.boss.BossFightController
+import net.yukulab.colorprogress.boss.BossFightState
 import net.yukulab.colorprogress.color.ColorLookup
 import net.yukulab.colorprogress.color.ColorOverrides
 import net.yukulab.colorprogress.network.ColorAssignmentSync
+import net.yukulab.colorprogress.network.UnlockSync
 import net.yukulab.colorprogress.registry.ModBlocks
 import net.yukulab.colorprogress.state.ColorProgressState
 import org.slf4j.LoggerFactory
@@ -37,6 +40,11 @@ object AltarCommands {
                 Commands.literal("colorprogress")
                     .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                     .then(colorCommands(buildContext))
+                    .then(
+                        Commands.literal("boss")
+                            .then(Commands.literal("unlock").executes { unlockBoss(it.source) })
+                            .then(Commands.literal("start").executes { startBoss(it.source) }),
+                    )
                     .then(
                         Commands.literal("altar")
                             .then(
@@ -71,13 +79,51 @@ object AltarCommands {
             return 0
         }
         val state = ColorProgressState.get(source.server)
-        val altarState = ModBlocks.ALTAR.defaultBlockState().setValue(AltarBlock.FOX, state.unlocked.size < DyeColor.entries.size)
+        val altarState = ModBlocks.ALTAR.defaultBlockState().setValue(AltarBlock.FOX, !state.allColorsUnlocked())
         level.setBlock(target, altarState, Block.UPDATE_ALL)
         state.setAltarPos(target)
         source.sendSuccess(
             { Component.translatable("commands.colorprogress.altar.place.success", target.x, target.y, target.z) },
             true,
         )
+        return 1
+    }
+
+    private fun unlockBoss(source: CommandSourceStack): Int {
+        val boss = BossFightState.get(source.server)
+        val progress = ColorProgressState.get(source.server)
+        val error = when {
+            boss.bossContentUnlocked -> "unlock.already_unlocked"
+            !progress.allColorsUnlocked() -> "unlock.incomplete"
+            else -> null
+        }
+        if (error != null) {
+            source.sendFailure(Component.translatable("commands.colorprogress.boss.$error"))
+            return 0
+        }
+        boss.bossContentUnlocked = true
+        UnlockSync.broadcast(source.server, progress.unlockedMask(), progress.counts())
+        source.sendSuccess({ Component.translatable("commands.colorprogress.boss.unlock.success") }, true)
+        return 1
+    }
+
+    private fun startBoss(source: CommandSourceStack): Int {
+        val boss = BossFightState.get(source.server)
+        val error = when {
+            !boss.bossContentUnlocked -> "start.locked"
+            boss.fightActive -> "start.already_active"
+            else -> null
+        }
+        if (error != null) {
+            source.sendFailure(Component.translatable("commands.colorprogress.boss.$error"))
+            return 0
+        }
+        BossFightController.start(source.server)
+        if (!boss.fightActive) {
+            source.sendFailure(Component.translatable("commands.colorprogress.boss.start.unavailable"))
+            return 0
+        }
+        source.sendSuccess({ Component.translatable("commands.colorprogress.boss.start.success") }, true)
         return 1
     }
 

@@ -26,6 +26,7 @@ data class UnlockStateS2CPayload(
     val counts: List<Int>,
     val requiredCounts: List<Int>,
     val offered: List<List<Identifier>> = List(16) { emptyList() },
+    val bossUnlocked: Boolean = false,
 ) : CustomPacketPayload {
     override fun type(): CustomPacketPayload.Type<out CustomPacketPayload> = TYPE
 
@@ -50,11 +51,13 @@ data class UnlockStateS2CPayload(
                 UnlockStateS2CPayload::requiredCounts,
                 OFFERED,
                 UnlockStateS2CPayload::offered,
-                { unlockedMask, counts, requiredCounts, offered ->
+                ByteBufCodecs.BOOL,
+                UnlockStateS2CPayload::bossUnlocked,
+                { unlockedMask, counts, requiredCounts, offered, bossUnlocked ->
                     require(counts.size == 16) { "Unlock state payload must contain exactly 16 counts" }
                     require(requiredCounts.size == 16) { "Unlock state payload must contain exactly 16 required counts" }
                     require(offered.size == 16) { "Unlock state payload must contain exactly 16 offered lists" }
-                    UnlockStateS2CPayload(unlockedMask, counts, requiredCounts, offered)
+                    UnlockStateS2CPayload(unlockedMask, counts, requiredCounts, offered, bossUnlocked)
                 },
             )
     }

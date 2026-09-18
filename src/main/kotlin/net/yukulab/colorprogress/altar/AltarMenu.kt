@@ -10,10 +10,10 @@ import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.inventory.AbstractContainerMenu
 import net.minecraft.world.inventory.Slot
-import net.minecraft.world.item.DyeColor
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.block.Block
 import net.yukulab.colorprogress.ModConfig
+import net.yukulab.colorprogress.boss.BossFightState
 import net.yukulab.colorprogress.color.ColorLookup
 import net.yukulab.colorprogress.network.UnlockSync
 import net.yukulab.colorprogress.registry.ModBlocks
@@ -50,7 +50,9 @@ class AltarMenu(containerId: Int, playerInventory: Inventory, private val blockE
     }
 
     override fun clickMenuButton(player: Player, buttonId: Int): Boolean {
-        if (buttonId != OFFER_BUTTON || player !is ServerPlayer) return false
+        if (player !is ServerPlayer) return false
+        if (buttonId == CHASE_BUTTON) return chase(player)
+        if (buttonId != OFFER_BUTTON) return false
         val stack = input.getItem(INPUT_SLOT)
         if (stack.isEmpty) return true
 
@@ -80,7 +82,7 @@ class AltarMenu(containerId: Int, playerInventory: Inventory, private val blockE
 
             is OfferResult.Unlocked -> {
                 consumeOffering()
-                if (state.unlocked.size == DyeColor.entries.size) {
+                if (state.allColorsUnlocked()) {
                     state.altarPos?.let { pos ->
                         val level = player.level()
                         val altarState = level.getBlockState(pos)
@@ -98,6 +100,22 @@ class AltarMenu(containerId: Int, playerInventory: Inventory, private val blockE
             is OfferResult.AlreadyOffered ->
                 player.sendOverlayMessage(Component.translatable("message.colorprogress.already_offered", colorName))
         }
+        return true
+    }
+
+    private fun chase(player: ServerPlayer): Boolean {
+        val server = player.level().server
+        fun reject(reason: String): Boolean {
+            player.sendOverlayMessage(Component.translatable("message.colorprogress.chase.$reason"))
+            return false
+        }
+        if (!BossFightState.get(server).bossContentUnlocked) return reject("locked")
+        val altar = ColorProgressState.get(server).altarPos ?: return reject("missing_altar")
+        val level = server.overworld()
+        val target = listOf(altar.north(), altar.south(), altar.west(), altar.east(), altar.above())
+            .firstOrNull { level.getBlockState(it).canBeReplaced() } ?: return reject("blocked")
+        if (!level.setBlock(target, ModBlocks.TORII_PORTAL.defaultBlockState(), Block.UPDATE_ALL)) return reject("blocked")
+        player.sendOverlayMessage(Component.translatable("message.colorprogress.chase.success"))
         return true
     }
 
@@ -126,6 +144,7 @@ class AltarMenu(containerId: Int, playerInventory: Inventory, private val blockE
         private const val INPUT_SLOT = 0
         private const val PLAYER_INVENTORY_START = 1
         private const val OFFER_BUTTON = 0
+        private const val CHASE_BUTTON = 1
         private const val DEFAULT_REQUIRED = 16
     }
 }

@@ -16,7 +16,8 @@
 			"net.yukulab.colorprogress.AltarGameTest",
 			"net.yukulab.colorprogress.CraftingGuardGameTest",
 			"net.yukulab.colorprogress.WorldGuardGameTest",
-			"net.yukulab.colorprogress.ProgressSyncGameTest"
+			"net.yukulab.colorprogress.ProgressSyncGameTest",
+			"net.yukulab.colorprogress.BossCommandsGameTest"
 		],
 		"fabric-client-gametest": [
 			"net.yukulab.colorprogress.GontaroBreathClientGameTest",

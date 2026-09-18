@@ -20,6 +20,10 @@ object ClientUnlockState {
     private val listeners = mutableListOf<(Int) -> Unit>()
 
     @Volatile
+    var bossUnlocked: Boolean = false
+        private set
+
+    @Volatile
     var offered: List<List<Identifier>> = List(16) { emptyList() }
         private set
 
@@ -29,12 +33,19 @@ object ClientUnlockState {
 
     fun isUnlocked(color: DyeColor): Boolean = unlockedMask and (1 shl color.ordinal) != 0
 
-    fun update(mask: Int, counts: List<Int>, required: List<Int>, offered: List<List<Identifier>> = List(16) { emptyList() }) {
+    fun update(
+        mask: Int,
+        counts: List<Int>,
+        required: List<Int>,
+        offered: List<List<Identifier>> = List(16) { emptyList() },
+        bossUnlocked: Boolean = false,
+    ) {
         require(offered.size == 16) { "Unlock state must contain exactly 16 offered lists" }
         unlockedMask = mask
         this.counts = counts.toIntArray()
         this.required = required.toIntArray()
         this.offered = offered.map { it.toList() }
+        this.bossUnlocked = bossUnlocked
     }
 
     fun notify(mask: Int) {

@@ -15,6 +15,44 @@ import org.junit.jupiter.api.Test
 
 class UnlockStatePayloadTest {
     @Test
+    fun `boss unlock boolean is appended and roundtrips both states`() {
+        for (bossUnlocked in listOf(false, true)) {
+            val buf = buffer()
+            val encoded = buffer()
+            try {
+                buf.writeVarInt(5)
+                repeat(2) {
+                    buf.writeVarInt(16)
+                    repeat(16) { index -> buf.writeVarInt(index) }
+                }
+                buf.writeVarInt(16)
+                repeat(16) { buf.writeVarInt(0) }
+                buf.writeBoolean(bossUnlocked)
+                val decoded = UnlockStateS2CPayload.CODEC.decode(buf)
+                assertEquals(bossUnlocked, decoded.bossUnlocked)
+                assertEquals(0, buf.readableBytes(), "The appended boss gate must be consumed")
+                assertEquals(5, decoded.unlockedMask)
+                assertEquals((0..15).toList(), decoded.counts)
+                assertEquals((0..15).toList(), decoded.requiredCounts)
+                assertEquals(List(16) { emptyList<Identifier>() }, decoded.offered)
+                UnlockStateS2CPayload.CODEC.encode(encoded, decoded)
+                encoded.readVarInt()
+                repeat(2) {
+                    assertEquals(16, encoded.readVarInt())
+                    repeat(16) { index -> assertEquals(index, encoded.readVarInt()) }
+                }
+                assertEquals(16, encoded.readVarInt())
+                repeat(16) { assertEquals(0, encoded.readVarInt()) }
+                assertEquals(bossUnlocked, encoded.readBoolean())
+                assertEquals(0, encoded.readableBytes())
+            } finally {
+                buf.release()
+                encoded.release()
+            }
+        }
+    }
+
+    @Test
     fun `roundtrip preserves offered color and item order`() {
         val offered = List(16) { color ->
             listOf(Identifier.parse("test:color_${color}_second"), Identifier.parse("test:color_${color}_first"))
@@ -36,6 +74,7 @@ class UnlockStatePayloadTest {
                 }
                 buf.writeVarInt(size)
                 repeat(size) { buf.writeVarInt(0) }
+                buf.writeBoolean(false)
                 val error = assertThrows(IllegalArgumentException::class.java) {
                     UnlockStateS2CPayload.CODEC.decode(buf)
                 }

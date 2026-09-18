@@ -8,16 +8,21 @@ import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.item.DyeColor
 import net.yukulab.colorprogress.ModConfig
+import net.yukulab.colorprogress.boss.BossFightState
 import net.yukulab.colorprogress.network.payload.UnlockStateS2CPayload
 import net.yukulab.colorprogress.state.ColorProgressState
 
 object UnlockSync {
     fun send(player: ServerPlayer, mask: Int, counts: List<Int>) {
-        ServerPlayNetworking.send(player, UnlockStateS2CPayload(mask, counts, requiredCounts(), offered(player.level().server)))
+        val server = player.level().server
+        ServerPlayNetworking.send(
+            player,
+            UnlockStateS2CPayload(mask, counts, requiredCounts(), offered(server), BossFightState.get(server).bossContentUnlocked),
+        )
     }
 
     fun broadcast(server: MinecraftServer, mask: Int, counts: List<Int>) {
-        val payload = UnlockStateS2CPayload(mask, counts, requiredCounts(), offered(server))
+        val payload = UnlockStateS2CPayload(mask, counts, requiredCounts(), offered(server), BossFightState.get(server).bossContentUnlocked)
         for (player in server.playerList.players) {
             ServerPlayNetworking.send(player, payload)
         }
