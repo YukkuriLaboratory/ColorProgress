@@ -24,6 +24,7 @@
   "commands.colorprogress.color.save_failed": "Unable to save color assignments. See the server log.",
   "container.colorprogress.altar": "Altar",
   "entity.colorprogress.gontaro": "Gontaro",
+  "item.colorprogress.color_brush": "Color Brush",
   "message.colorprogress.accepted_progress": "%s offering accepted: %s/%s",
   "message.colorprogress.already_offered": "This item type has already been offered for %s.",
   "message.colorprogress.already_unlocked": "%s is already unlocked.",

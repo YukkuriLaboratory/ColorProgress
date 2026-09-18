@@ -2,6 +2,7 @@ package net.yukulab.colorprogress
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest
 import net.minecraft.gametest.framework.GameTestHelper
+import net.minecraft.core.BlockPos
 import com.mojang.authlib.GameProfile
 import io.netty.channel.embedded.EmbeddedChannel
 import net.minecraft.network.Connection
@@ -39,6 +40,8 @@ class BossFightGameTest {
         val previous = arena.allEntities.map { it.uuid }.toSet()
         val unlocked = state.bossContentUnlocked
         val defeated = state.defeatedOnce
+        val exit = state.exitPortalPos
+        val centerColumn = (2..arena.maxY).associate { BlockPos(8, it, 8) to arena.getBlockState(BlockPos(8, it, 8)) }
         try {
             state.fightActive = false
             state.bossContentUnlocked = true
@@ -54,6 +57,8 @@ class BossFightGameTest {
             state.summonAliveIds = emptySet()
             state.bossContentUnlocked = unlocked
             state.defeatedOnce = defeated
+            state.exitPortalPos = exit
+            centerColumn.forEach { (pos, block) -> arena.setBlock(pos, block, 3) }
             arena.allEntities.toList().filter { it.uuid !in previous }.forEach { it.discard() }
         }
         helper.succeed()

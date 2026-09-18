@@ -10,6 +10,7 @@ import net.yukulab.colorprogress.network.PayloadRegistry
 import net.yukulab.colorprogress.registry.ModBlockEntities
 import net.yukulab.colorprogress.registry.ModBlocks
 import net.yukulab.colorprogress.registry.ModEntities
+import net.yukulab.colorprogress.registry.ModItems
 import net.yukulab.colorprogress.registry.ModMenus
 import net.yukulab.colorprogress.restriction.EventHooks
 
@@ -19,6 +20,7 @@ object ColorProgress : ModInitializer {
         ColorOverrides.load()
         ModBossDimension.init()
         ModBlocks.init()
+        ModItems.init()
         ModBlockEntities.init()
         ModEntities.init()
         ModMenus.init()

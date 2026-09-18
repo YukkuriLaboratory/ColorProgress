@@ -24,6 +24,7 @@
   "commands.colorprogress.color.save_failed": "色の設定を保存できませんでした。サーバーログを確認してください。",
   "container.colorprogress.altar": "祭壇",
   "entity.colorprogress.gontaro": "ゴンたろう",
+  "item.colorprogress.color_brush": "色彩の筆",
   "message.colorprogress.accepted_progress": "%sへの供物を受け取りました: %s/%s",
   "message.colorprogress.already_offered": "この種類は%sへの供物としてすでに捧げられています。",
   "message.colorprogress.already_unlocked": "%sはすでに解放されています。",

@@ -2,15 +2,20 @@ package net.yukulab.colorprogress.boss
 
 import me.shedaniel.autoconfig.AutoConfig
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents
+import net.minecraft.core.BlockPos
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.tags.DamageTypeTags
 import net.minecraft.world.damagesource.DamageSource
 import net.minecraft.world.entity.LivingEntity
+import net.minecraft.world.entity.item.ItemEntity
+import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.GameType
 import net.yukulab.colorprogress.ModConfig
 import net.yukulab.colorprogress.bossdim.ModBossDimension
 import net.yukulab.colorprogress.registry.ModEntities
+import net.yukulab.colorprogress.registry.ModBlocks
+import net.yukulab.colorprogress.registry.ModItems
 
 /** SavedData owns the gate and damage budget; entity health is only the total encounter HP. */
 object BossFightController {
@@ -81,9 +86,11 @@ object BossFightController {
         state.phaseCumulativeDamage = (state.phaseCumulativeDamage + damage).coerceAtMost(40f)
         if (state.phaseCumulativeDamage >= 40f) {
             if (state.currentPhase == 16) {
+                val wasFirstDefeat = !state.defeatedOnce
                 state.fightActive = false
                 state.defeatedOnce = true
                 clearSummons(arena, state)
+                if (wasFirstDefeat) rewardFirstVictory(arena, state, boss)
                 boss.discard()
             } else {
                 state.currentPhase++
@@ -92,6 +99,19 @@ object BossFightController {
             }
         }
         return true
+    }
+
+    private fun rewardFirstVictory(arena: ServerLevel, state: BossFightState, boss: GontaroEntity) {
+        val brush = ItemEntity(arena, boss.x, boss.y, boss.z, ItemStack(ModItems.COLOR_BRUSH), 0.0, 0.0, 0.0)
+        brush.setDefaultPickUpDelay()
+        arena.addFreshEntity(brush)
+        for (y in 2..arena.maxY) {
+            val pos = BlockPos(8, y, 8)
+            if (arena.getBlockState(pos).canBeReplaced()) {
+                if (arena.setBlock(pos, ModBlocks.TORII_PORTAL.defaultBlockState(), 3)) state.exitPortalPos = pos
+                return
+            }
+        }
     }
 
     private fun enterPhase(arena: ServerLevel, state: BossFightState, boss: GontaroEntity) {
