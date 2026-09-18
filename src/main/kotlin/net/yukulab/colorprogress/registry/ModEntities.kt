@@ -11,9 +11,25 @@ import net.minecraft.world.entity.Mob
 import net.minecraft.world.entity.MobCategory
 import net.minecraft.world.entity.ai.attributes.Attributes
 import net.yukulab.colorprogress.MOD_ID
+import net.yukulab.colorprogress.boss.GontaroBreathCloud
+import net.yukulab.colorprogress.boss.GontaroBreathEntity
 import net.yukulab.colorprogress.boss.GontaroEntity
 
 object ModEntities {
+    private val breathKey = ResourceKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(MOD_ID, "gontaro_breath"))
+    private val cloudKey = ResourceKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(MOD_ID, "gontaro_breath_cloud"))
+    val GONTARO_BREATH: EntityType<GontaroBreathEntity> = Registry.register(
+        BuiltInRegistries.ENTITY_TYPE,
+        breathKey,
+        EntityType.Builder.of(::GontaroBreathEntity, MobCategory.MISC).sized(0.25f, 0.25f)
+            .clientTrackingRange(10).updateInterval(1).build(breathKey),
+    )
+    val GONTARO_BREATH_CLOUD: EntityType<GontaroBreathCloud> = Registry.register(
+        BuiltInRegistries.ENTITY_TYPE,
+        cloudKey,
+        EntityType.Builder.of(::GontaroBreathCloud, MobCategory.MISC).sized(6f, 0.5f)
+            .clientTrackingRange(10).updateInterval(10).build(cloudKey),
+    )
     private val gontaroKey = ResourceKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(MOD_ID, "gontaro"))
 
     val GONTARO: EntityType<GontaroEntity> = Registry.register(

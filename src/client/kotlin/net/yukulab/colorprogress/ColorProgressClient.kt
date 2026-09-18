@@ -4,7 +4,9 @@ import net.fabricmc.api.ClientModInitializer
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry
 import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry
 import net.minecraft.client.gui.screens.MenuScreens
+import net.minecraft.client.renderer.entity.NoopRenderer
 import net.yukulab.colorprogress.client.colorname.ColorNameDisplay
+import net.yukulab.colorprogress.client.render.boss.GontaroBreathRenderer
 import net.yukulab.colorprogress.client.render.boss.GontaroFoxModel
 import net.yukulab.colorprogress.client.render.boss.GontaroRenderer
 import net.yukulab.colorprogress.client.screen.AltarScreen
@@ -24,5 +26,7 @@ object ColorProgressClient : ClientModInitializer {
         MenuScreens.register(ModMenus.ALTAR, ::AltarScreen)
         ModelLayerRegistry.registerModelLayer(GontaroFoxModel.LAYER_LOCATION, GontaroFoxModel<*>::createBodyLayer)
         EntityRendererRegistry.register(ModEntities.GONTARO, ::GontaroRenderer)
+        EntityRendererRegistry.register(ModEntities.GONTARO_BREATH, ::GontaroBreathRenderer)
+        EntityRendererRegistry.register(ModEntities.GONTARO_BREATH_CLOUD, ::NoopRenderer)
     }
 }

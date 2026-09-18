@@ -6,6 +6,7 @@
 	"environment": "*",
 	"entrypoints": {
 		"fabric-gametest": [
+			"net.yukulab.colorprogress.GontaroBreathGameTest",
 			"net.yukulab.colorprogress.BossKeepInventoryGameTest",
 			"net.yukulab.colorprogress.GontaroGameTest",
 			"net.yukulab.colorprogress.BossArenaGameTest",
@@ -16,6 +17,7 @@
 			"net.yukulab.colorprogress.ProgressSyncGameTest"
 		],
 		"fabric-client-gametest": [
+			"net.yukulab.colorprogress.GontaroBreathClientGameTest",
 			"net.yukulab.colorprogress.LavaColorClientGameTest",
 			"net.yukulab.colorprogress.DurabilityBarClientGameTest",
 			"net.yukulab.colorprogress.ConfigLangClientGameTest",

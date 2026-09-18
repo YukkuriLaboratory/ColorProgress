@@ -19,6 +19,8 @@ import net.minecraft.world.level.storage.ValueInput
 import net.minecraft.world.level.storage.ValueOutput
 import net.minecraft.world.phys.Vec3
 import net.yukulab.colorprogress.MOD_ID
+import net.yukulab.colorprogress.bossdim.ModBossDimension
+import net.yukulab.colorprogress.registry.ModEntities
 import java.util.UUID
 import kotlin.math.sin
 
@@ -48,6 +50,31 @@ class GontaroEntity(type: EntityType<out GontaroEntity>, level: Level) : Mob(typ
     }
 
     fun getSyncedPhase(): Int = entityData.get(PHASE)
+
+    fun fireBreathAt(target: Player): GontaroBreathEntity? {
+        val server = level() as? ServerLevel ?: return null
+        val phase = BossPhase.entries[getSyncedPhase() - 1]
+        if (!isAlive || phase.breathEffect == null || !target.isAlive ||
+            target.level() !== server || target.gameMode() != GameType.SURVIVAL
+        ) {
+            return null
+        }
+        val breath = GontaroBreathEntity(ModEntities.GONTARO_BREATH, server)
+        breath.phase = phase
+        breath.owner = this
+        breath.setPos(x, eyeY, z)
+        val direction = target.position().add(0.0, target.bbHeight / 2.0, 0.0).subtract(breath.position())
+        breath.shoot(direction.x, direction.y, direction.z, 0.8f, 0f)
+        return if (server.addFreshEntity(breath)) breath else null
+    }
+
+    fun fireBreathAtNearestSurvivalPlayer(): GontaroBreathEntity? {
+        val server = level() as? ServerLevel ?: return null
+        if (!ModBossDimension.isArena(server)) return null
+        val target = server.players().filter { it.isAlive && it.gameMode() == GameType.SURVIVAL }
+            .minByOrNull { distanceToSqr(it) } ?: return null
+        return fireBreathAt(target)
+    }
 
     fun setPhase(phase: Int) {
         require(phase in 1..16) { "Boss phase must be between 1 and 16" }
