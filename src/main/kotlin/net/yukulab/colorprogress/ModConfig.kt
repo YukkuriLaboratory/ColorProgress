@@ -16,8 +16,9 @@ private val logger = LoggerFactory.getLogger(MOD_ID)
 class ModConfig : ConfigData {
     var bossForcedPhaseTicks: Int = 24000
     var bossBreathIntervalTicks: Int = 100
-    var requiredTypesPerColor: MutableMap<String, Int> =
-        DyeColor.entries.associateTo(linkedMapOf()) { color -> color.getName() to 16 }
+
+    @ConfigEntry.Gui.CollapsibleObject
+    var requiredTypesPerColor: RequiredTypesPerColor = RequiredTypesPerColor()
     var bossColors: MutableList<String> =
         mutableListOf("minecraft:wither=black", "minecraft:ender_dragon=purple")
     var craftingExemptRecipes: MutableList<String> = mutableListOf()
@@ -28,6 +29,65 @@ class ModConfig : ConfigData {
      * always left untouched.
      */
     var autoDeployShaderpack: Boolean = true
+
+    fun requiredTypesFor(color: DyeColor): Int = when (color) {
+        DyeColor.WHITE -> requiredTypesPerColor.white
+        DyeColor.ORANGE -> requiredTypesPerColor.orange
+        DyeColor.MAGENTA -> requiredTypesPerColor.magenta
+        DyeColor.LIGHT_BLUE -> requiredTypesPerColor.light_blue
+        DyeColor.YELLOW -> requiredTypesPerColor.yellow
+        DyeColor.LIME -> requiredTypesPerColor.lime
+        DyeColor.PINK -> requiredTypesPerColor.pink
+        DyeColor.GRAY -> requiredTypesPerColor.gray
+        DyeColor.LIGHT_GRAY -> requiredTypesPerColor.light_gray
+        DyeColor.CYAN -> requiredTypesPerColor.cyan
+        DyeColor.PURPLE -> requiredTypesPerColor.purple
+        DyeColor.BLUE -> requiredTypesPerColor.blue
+        DyeColor.BROWN -> requiredTypesPerColor.brown
+        DyeColor.GREEN -> requiredTypesPerColor.green
+        DyeColor.RED -> requiredTypesPerColor.red
+        DyeColor.BLACK -> requiredTypesPerColor.black
+    }
+
+    data class RequiredTypesPerColor(
+        var white: Int = 16,
+        var orange: Int = 16,
+        var magenta: Int = 16,
+        var light_blue: Int = 16,
+        var yellow: Int = 16,
+        var lime: Int = 16,
+        var pink: Int = 16,
+        var gray: Int = 16,
+        var light_gray: Int = 16,
+        var cyan: Int = 16,
+        var purple: Int = 16,
+        var blue: Int = 16,
+        var brown: Int = 16,
+        var green: Int = 16,
+        var red: Int = 16,
+        var black: Int = 16,
+    ) {
+        fun set(color: DyeColor, value: Int) {
+            when (color) {
+                DyeColor.WHITE -> white = value
+                DyeColor.ORANGE -> orange = value
+                DyeColor.MAGENTA -> magenta = value
+                DyeColor.LIGHT_BLUE -> light_blue = value
+                DyeColor.YELLOW -> yellow = value
+                DyeColor.LIME -> lime = value
+                DyeColor.PINK -> pink = value
+                DyeColor.GRAY -> gray = value
+                DyeColor.LIGHT_GRAY -> light_gray = value
+                DyeColor.CYAN -> cyan = value
+                DyeColor.PURPLE -> purple = value
+                DyeColor.BLUE -> blue = value
+                DyeColor.BROWN -> brown = value
+                DyeColor.GREEN -> green = value
+                DyeColor.RED -> red = value
+                DyeColor.BLACK -> black = value
+            }
+        }
+    }
 
     fun bossColorEntries(): List<Pair<Identifier, DyeColor>> = bossColors.mapNotNull { entry ->
         val separator = entry.indexOf('=')

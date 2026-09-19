@@ -30,12 +30,12 @@ class AltarGameTest {
         val previousOffered = state.offered.mapValues { it.value.toSet() }
         val previousPos = state.altarPos
         val config = AutoConfig.getConfigHolder(ModConfig::class.java).config
-        val previousRequired = config.requiredTypesPerColor.toMap()
+        val saved = config.requiredTypesPerColor.copy()
         try {
             DyeColor.entries.forEach {
                 state.removeUnlocked(it)
                 state.removeOffered(it)
-                config.requiredTypesPerColor[it.getName()] = 1
+                config.requiredTypesPerColor.set(it, 1)
             }
             val position = BlockPos(1, 1, 1)
             val absolute = helper.absolutePos(position)
@@ -85,8 +85,7 @@ class AltarGameTest {
             previousUnlocked.forEach(state::unlock)
             previousOffered.forEach { (color, ids) -> ids.forEach { state.addOffered(color, it) } }
             state.setAltarPos(previousPos)
-            config.requiredTypesPerColor.clear()
-            config.requiredTypesPerColor.putAll(previousRequired)
+            config.requiredTypesPerColor = saved
         }
     }
 
@@ -189,11 +188,11 @@ class AltarGameTest {
 
     private fun withWhiteRequirement(helper: GameTestHelper, test: (ServerPlayer, AltarBlockEntity, ColorProgressState) -> Unit) {
         val config = AutoConfig.getConfigHolder(ModConfig::class.java).config
-        val previousRequired = config.requiredTypesPerColor[DyeColor.WHITE.getName()]
+        val saved = config.requiredTypesPerColor.copy()
         val state = ColorProgressState.get(helper.level.server)
         state.removeUnlocked(DyeColor.WHITE)
         state.removeOffered(DyeColor.WHITE)
-        config.requiredTypesPerColor[DyeColor.WHITE.getName()] = 2
+        config.requiredTypesPerColor.set(DyeColor.WHITE, 2)
 
         try {
             val position = BlockPos(1, 1, 1)
@@ -207,11 +206,7 @@ class AltarGameTest {
         } finally {
             state.removeUnlocked(DyeColor.WHITE)
             state.removeOffered(DyeColor.WHITE)
-            if (previousRequired == null) {
-                config.requiredTypesPerColor.remove(DyeColor.WHITE.getName())
-            } else {
-                config.requiredTypesPerColor[DyeColor.WHITE.getName()] = previousRequired
-            }
+            config.requiredTypesPerColor = saved
         }
     }
 }

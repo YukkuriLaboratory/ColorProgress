@@ -59,7 +59,7 @@ class AltarMenu(containerId: Int, playerInventory: Inventory, private val blockE
         val color = ColorLookup.colorOf(stack)
         val required = AutoConfig
             .getConfigHolder(ModConfig::class.java)
-            .config.requiredTypesPerColor[color.getName()] ?: DEFAULT_REQUIRED
+            .config.requiredTypesFor(color)
         val server = player.level().server
         val state = ColorProgressState.get(server)
         val result = UnlockManager.offer(
@@ -145,6 +145,5 @@ class AltarMenu(containerId: Int, playerInventory: Inventory, private val blockE
         private const val PLAYER_INVENTORY_START = 1
         private const val OFFER_BUTTON = 0
         private const val CHASE_BUTTON = 1
-        private const val DEFAULT_REQUIRED = 16
     }
 }

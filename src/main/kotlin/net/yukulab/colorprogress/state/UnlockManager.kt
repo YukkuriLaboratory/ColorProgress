@@ -40,5 +40,5 @@ object UnlockManager {
 
     fun requiredFor(color: DyeColor): Int = AutoConfig
         .getConfigHolder(ModConfig::class.java)
-        .config.requiredTypesPerColor[color.getName()] ?: 16
+        .config.requiredTypesFor(color)
 }

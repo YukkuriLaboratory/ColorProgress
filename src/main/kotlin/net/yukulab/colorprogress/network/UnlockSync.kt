@@ -38,13 +38,11 @@ object UnlockSync {
 
     private fun requiredCounts(): List<Int> {
         val config = AutoConfig.getConfigHolder(ModConfig::class.java).config
-        return DyeColor.entries.map { config.requiredTypesPerColor[it.getName()] ?: DEFAULT_REQUIRED }
+        return DyeColor.entries.map { config.requiredTypesFor(it) }
     }
 
     private fun offered(server: MinecraftServer): List<List<Identifier>> {
         val offered = ColorProgressState.get(server).offered
         return DyeColor.entries.map { offered[it]?.toList() ?: emptyList() }
     }
-
-    private const val DEFAULT_REQUIRED = 16
 }

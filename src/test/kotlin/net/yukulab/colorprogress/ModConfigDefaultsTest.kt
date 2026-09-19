@@ -10,8 +10,7 @@ class ModConfigDefaultsTest {
     fun `defaults cover all colors bosses exemptions shader deployment and restrictions`() {
         val config = ModConfig()
 
-        assertEquals(DyeColor.entries.map(DyeColor::getName).toSet(), config.requiredTypesPerColor.keys)
-        assertTrue(config.requiredTypesPerColor.values.all { it == 16 })
+        DyeColor.entries.forEach { assertEquals(16, config.requiredTypesFor(it)) }
         assertEquals(
             listOf("minecraft:wither=black", "minecraft:ender_dragon=purple"),
             config.bossColors,

@@ -51,7 +51,7 @@ MixinはJavaで記述する（Kotlin非対応）。互換レベルはJava 25（J
 
 **Cloth Config Auto Config** + **ModMenu** による設定管理を使用。
 
-- `ModConfig.kt`（`src/main/`） — `@Config` アノテーション付き設定クラス。`ConfigData` を実装し、フィールドを `var` で定義するだけで設定項目になる。シリアライズは TOML（`Toml4jConfigSerializer`）。保存先は `config/colorprogress.toml`。
+- `ModConfig.kt`（`src/main/`） — `@Config` アノテーション付き設定クラス。`ConfigData` を実装し、フィールドを `var` で定義するだけで設定項目になる。シリアライズは TOML（`Toml4jConfigSerializer`）。保存先は `config/colorprogress/general.toml`。
 - `ColorProgress.onInitialize()` で `AutoConfig.register(ModConfig::class.java, ::Toml4jConfigSerializer)` により登録。
 - `ModMenuIntegration.kt`（`src/client/`） — `ModMenuApi` を実装し、ModMenu の設定ボタンから Cloth Config の設定画面を開く。`fabric.mod.json` の `modmenu` エントリポイントとして登録。
 

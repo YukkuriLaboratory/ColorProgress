@@ -131,11 +131,11 @@ class ProgressSyncGameTest {
 
     private fun withWhiteRequirement(helper: GameTestHelper, test: (ServerPlayer, AltarBlockEntity, ColorProgressState) -> Unit) {
         val config = AutoConfig.getConfigHolder(ModConfig::class.java).config
-        val previousRequired = config.requiredTypesPerColor[DyeColor.WHITE.getName()]
+        val saved = config.requiredTypesPerColor.copy()
         val state = ColorProgressState.get(helper.level.server)
         state.removeUnlocked(DyeColor.WHITE)
         state.removeOffered(DyeColor.WHITE)
-        config.requiredTypesPerColor[DyeColor.WHITE.getName()] = 2
+        config.requiredTypesPerColor.set(DyeColor.WHITE, 2)
 
         try {
             val position = BlockPos(1, 1, 1)
@@ -149,11 +149,7 @@ class ProgressSyncGameTest {
         } finally {
             state.removeUnlocked(DyeColor.WHITE)
             state.removeOffered(DyeColor.WHITE)
-            if (previousRequired == null) {
-                config.requiredTypesPerColor.remove(DyeColor.WHITE.getName())
-            } else {
-                config.requiredTypesPerColor[DyeColor.WHITE.getName()] = previousRequired
-            }
+            config.requiredTypesPerColor = saved
         }
     }
 }
