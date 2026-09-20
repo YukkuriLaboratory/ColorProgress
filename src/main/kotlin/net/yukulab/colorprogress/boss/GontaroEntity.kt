@@ -46,6 +46,10 @@ class GontaroEntity(type: EntityType<out GontaroEntity>, level: Level) : Mob(typ
 
     override fun registerGoals() = Unit
 
+    // The arena boss must stay tracked/ticking regardless of chunk tickets so that
+    // allEntities/getEntity see it the moment it is spawned with a cold arena chunk.
+    override fun isAlwaysTicking(): Boolean = ModBossDimension.isArena(level())
+
     override fun defineSynchedData(builder: SynchedEntityData.Builder) {
         super.defineSynchedData(builder)
         builder.define(PHASE, 1)

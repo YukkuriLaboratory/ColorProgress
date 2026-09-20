@@ -30,6 +30,8 @@ class ColorBrushGameTest {
         val unlocked = state.bossContentUnlocked
         val defeated = state.defeatedOnce
         val exit = state.exitPortalPos
+        BossFightController.discardTrackedRewards(arena)
+        brushes(arena).forEach { it.discard() }
         val previous = arena.allEntities.map { it.uuid }.toSet()
         val column = (2..arena.maxY).associate { BlockPos(8, it, 8) to arena.getBlockState(BlockPos(8, it, 8)) }
         try {
@@ -49,6 +51,7 @@ class ColorBrushGameTest {
             state.bossContentUnlocked = unlocked
             state.defeatedOnce = defeated
             state.exitPortalPos = exit
+            BossFightController.discardTrackedRewards(arena)
             arena.allEntities.toList().filter { it.uuid !in previous }.forEach { it.discard() }
             column.forEach { (pos, block) -> arena.setBlock(pos, block, 3) }
         }

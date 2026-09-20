@@ -14,6 +14,7 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl
 import net.minecraft.world.entity.EntityReference
 import net.minecraft.world.entity.EntitySpawnReason
 import net.minecraft.world.entity.EntityTypes
+import net.minecraft.world.entity.MoverType
 import net.minecraft.world.entity.animal.golem.IronGolem
 import net.minecraft.world.entity.monster.Silverfish
 import net.minecraft.world.entity.monster.Vex
@@ -97,7 +98,7 @@ class BossSummonMaintenanceGameTest {
 
     @GameTest
     fun pillagerSpawnedWithCrossbow(helper: GameTestHelper) = encounter(helper) { arena, _, boss ->
-        val ids = BossSummonSpawner.spawn(arena, boss, BossPhase.BROWN)
+        val ids = BossSummonSpawner.spawn(arena, boss, BossPhase.BROWN).map { it.uuid }.toSet()
         val pillagers = ids.mapNotNull(arena::getEntity).filterIsInstance<Pillager>()
         check(ids.size == 8 && pillagers.size == 4) { "Expected eight summons including four pillagers" }
         check(pillagers.all { it.mainHandItem.`is`(Items.CROSSBOW) }) { "T-A: pillagers must spawn holding crossbows" }
@@ -106,7 +107,7 @@ class BossSummonMaintenanceGameTest {
     @GameTest
     fun summonsReacquireNearestPlayer(helper: GameTestHelper) = encounter(helper) { arena, _, boss ->
         val player = player(arena)
-        val ids = BossSummonSpawner.spawn(arena, boss, BossPhase.LIGHT_GRAY)
+        val ids = BossSummonSpawner.spawn(arena, boss, BossPhase.LIGHT_GRAY).map { it.uuid }.toSet()
         val entities = ids.mapNotNull(arena::getEntity)
         val golems = entities.filterIsInstance<IronGolem>()
         check(golems.size == 4)
@@ -126,9 +127,11 @@ class BossSummonMaintenanceGameTest {
     @GameTest
     fun escapedFlyerSteeredBack(helper: GameTestHelper) = encounter(helper) { arena, _, boss ->
         val vex = vex(arena, Vec3(30.5, 10.0, 8.5))
+        vex.isNoAi = true
+        vex.noPhysics = true
         repeat(60) {
             BossSummonMaintainer.maintain(arena, boss, setOf(vex.uuid), emptyList())
-            vex.tick()
+            vex.move(MoverType.SELF, vex.deltaMovement)
         }
         // Steering stops at the wall-block center plane (24.5); residual momentum may leave the
         // vex resting anywhere in (24.0, 24.5], so the pass boundary matches the trigger, not 24.0.

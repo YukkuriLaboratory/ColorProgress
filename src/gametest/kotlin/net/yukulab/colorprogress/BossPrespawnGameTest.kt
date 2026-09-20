@@ -29,6 +29,7 @@ class BossPrespawnGameTest {
     private fun encounter(helper: GameTestHelper, action: (ServerLevel, BossFightState) -> Unit) {
         val arena = requireNotNull(helper.level.server.getLevel(ModBossDimension.KEY))
         val state = BossFightState.get(arena.server)
+        BossFightController.discardTrackedRewards(arena)
         val previous = arena.allEntities.map { it.uuid }.toSet()
         val unlocked = state.bossContentUnlocked
         val active = state.fightActive
@@ -140,7 +141,9 @@ class BossPrespawnGameTest {
             BossFightController.tick(arena.server)
         }
         check(!state.fightActive && state.summonAliveIds.isEmpty()) { "Pre-start ticks must not activate combat or summons" }
-        check(arena.allEntities.all { it === boss || it === target }) { "Pre-start boss must not create combat entities" }
+        check(arena.allEntities.all { it === boss || it === target }) {
+            "Pre-start boss must not create combat entities: ${arena.allEntities.filter { it !== boss && it !== target }.map { it.type.toString() }}"
+        }
         check(
             arena.allEntities.none { it is GontaroBreathEntity || it is AreaEffectCloud },
         ) { "Pre-start boss must not fire breath or clouds" }
@@ -151,7 +154,8 @@ class BossPrespawnGameTest {
     }
 
     @GameTest
-    fun startReusesPrespawnedBoss(helper: GameTestHelper) = encounter(helper) { arena, state ->
+    fun startReusesPrespawnedBoss(helper: GameTestHelper) = helper.whenBossArenaReady {
+        encounter(helper) { arena, state ->
         val boss = prespawn(arena)
         boss.health = 1f
         BossFightController.start(arena.server)
@@ -161,5 +165,6 @@ class BossPrespawnGameTest {
         val bosses = arena.allEntities.filterIsInstance<GontaroEntity>()
         check(bosses.size == 1 && bosses.single() === boss) { "Starting must reuse the pre-spawned boss without duplication" }
         check(boss.health == boss.maxHealth) { "Starting must restore boss health to full" }
+        }
     }
 }

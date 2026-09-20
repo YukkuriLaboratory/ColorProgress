@@ -34,7 +34,10 @@ import net.yukulab.colorprogress.registry.ModEntities
 import java.util.UUID
 
 class BossFightGameTest {
-    private fun encounter(helper: GameTestHelper, action: (ServerLevel, BossFightState, GontaroEntity) -> Unit) {
+    private fun encounter(helper: GameTestHelper, action: (ServerLevel, BossFightState, GontaroEntity) -> Unit) =
+        helper.whenBossArenaReady { readyEncounter(helper, action) }
+
+    private fun readyEncounter(helper: GameTestHelper, action: (ServerLevel, BossFightState, GontaroEntity) -> Unit) {
         val arena = requireNotNull(helper.level.server.getLevel(ModBossDimension.KEY))
         val state = BossFightState.get(arena.server)
         val previous = arena.allEntities.map { it.uuid }.toSet()
@@ -208,14 +211,14 @@ class BossFightGameTest {
         check(drowned.hurtServer(arena, drowned.damageSources().genericKill(), 1000f))
         check(!drowned.isAlive)
         check(arena.allEntities.filter { it is ItemEntity || it is ExperienceOrb }.map { it.uuid }.toSet() == before)
-        val ids = BossSummonSpawner.spawn(arena, boss, BossPhase.GRAY)
+        val ids = BossSummonSpawner.spawn(arena, boss, BossPhase.GRAY).map { it.uuid }.toSet()
         check(ids.size == 12)
         check(ids.mapNotNull(arena::getEntity).count { it.isPassenger } == 4)
         check(ids.mapNotNull(arena::getEntity).all { it.x in -22.0..21.0 && it.z in -22.0..21.0 })
     }
 
     @GameTest
-    fun invincibilityGate(helper: GameTestHelper) {
+    fun invincibilityGate(helper: GameTestHelper) = helper.whenBossArenaReady {
         val arena = requireNotNull(helper.level.server.getLevel(ModBossDimension.KEY))
         val state = BossFightState.get(arena.server)
         val boss = GontaroEntity(ModEntities.GONTARO, arena)
