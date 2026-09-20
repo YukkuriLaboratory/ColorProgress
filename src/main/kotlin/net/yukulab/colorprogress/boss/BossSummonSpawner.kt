@@ -1,5 +1,7 @@
 package net.yukulab.colorprogress.boss
 
+import me.shedaniel.autoconfig.AutoConfig
+import net.yukulab.colorprogress.ModConfig
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.util.ProblemReporter
@@ -24,7 +26,8 @@ object BossSummonSpawner {
 
     fun spawn(arena: ServerLevel, boss: GontaroEntity, phase: BossPhase): Set<UUID> {
         val ids = mutableSetOf<UUID>()
-        val total = if (phase.tntFlood) 16 else phase.summons.sumOf { it.count }
+        val count = AutoConfig.getConfigHolder(ModConfig::class.java).config.bossSummonCount.coerceAtLeast(1)
+        val total = if (phase.tntFlood) 16 else phase.summons.size * count
         var index = 0
         fun place(entity: Entity) {
             val angle = 2 * PI * index++ / total
@@ -37,7 +40,7 @@ object BossSummonSpawner {
             repeat(total) { place(PrimedTnt(EntityTypes.TNT, arena)) }
         } else {
             phase.summons.forEach { spec ->
-                repeat(spec.count) {
+                repeat(count) {
                     val entity = BuiltInRegistries.ENTITY_TYPE.getValue(spec.entityTypeId).create(arena, EntitySpawnReason.EVENT)
                         ?: error("Cannot create summon ${spec.entityTypeId}")
                     applyFlags(entity, spec.flags, arena)

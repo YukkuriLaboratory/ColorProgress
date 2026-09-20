@@ -17,6 +17,12 @@ class ModConfig : ConfigData {
     var bossForcedPhaseTicks: Int = 24000
     var bossBreathIntervalTicks: Int = 100
 
+    /** ボスの最大体力。 */
+    var bossMaxHealth: Int = 640
+
+    /** フェーズごとの各種召喚モブ数(種ごと)。赤フェーズのTNT(16)には影響しない。 */
+    var bossSummonCount: Int = 4
+
     @ConfigEntry.Gui.CollapsibleObject
     var requiredTypesPerColor: RequiredTypesPerColor = RequiredTypesPerColor()
     var bossColors: MutableList<String> =

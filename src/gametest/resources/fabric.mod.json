@@ -18,7 +18,11 @@
 			"net.yukulab.colorprogress.WorldGuardGameTest",
 			"net.yukulab.colorprogress.ProgressSyncGameTest",
 			"net.yukulab.colorprogress.BossCommandsGameTest",
-			"net.yukulab.colorprogress.ColorBrushGameTest"
+			"net.yukulab.colorprogress.ColorBrushGameTest",
+			"net.yukulab.colorprogress.BossConfigGameTest",
+			"net.yukulab.colorprogress.BossSummonCountGameTest",
+			"net.yukulab.colorprogress.ShulkerTeleportGameTest",
+			"net.yukulab.colorprogress.GontaroBreathSoundGameTest"
 		],
 		"fabric-client-gametest": [
 			"net.yukulab.colorprogress.PotionTooltipClientGameTest",

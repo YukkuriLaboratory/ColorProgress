@@ -36,7 +36,10 @@ object BossFightController {
             it.setPos(8.0, 7.0, 8.0)
             arena.addFreshEntity(it)
         }
-        boss.health = 640f
+        val config = AutoConfig.getConfigHolder(ModConfig::class.java).config
+        val maxHealth = config.bossMaxHealth.coerceAtLeast(1)
+        boss.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH)?.baseValue = maxHealth.toDouble()
+        boss.health = maxHealth.toFloat()
         enterPhase(arena, state, boss)
     }
 
@@ -45,6 +48,7 @@ object BossFightController {
         if (!state.fightActive) return
         val arena = server.getLevel(ModBossDimension.KEY) ?: return
         val boss = boss(arena) ?: return
+        val config = AutoConfig.getConfigHolder(ModConfig::class.java).config
         val players = arena.players().filter { it.isAlive && it.gameMode() == GameType.SURVIVAL }
         if (players.isEmpty()) {
             if (state.awaitingReentry) return
@@ -52,7 +56,9 @@ object BossFightController {
             state.currentPhase = 1
             state.phaseCumulativeDamage = 0f
             state.phaseStartTick = now(server)
-            boss.health = 640f
+            val maxHealth = config.bossMaxHealth.coerceAtLeast(1)
+            boss.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH)?.baseValue = maxHealth.toDouble()
+            boss.health = maxHealth.toFloat()
             boss.setPhase(1)
             state.awaitingReentry = true
             return

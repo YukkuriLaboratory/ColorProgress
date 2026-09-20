@@ -7,6 +7,8 @@ import net.minecraft.network.syncher.SynchedEntityData
 import net.minecraft.resources.Identifier
 import net.minecraft.server.level.ServerBossEvent
 import net.minecraft.server.level.ServerLevel
+import net.minecraft.sounds.SoundEvents
+import net.minecraft.sounds.SoundSource
 import net.minecraft.world.BossEvent
 import net.minecraft.world.damagesource.DamageSource
 import net.minecraft.world.effect.MobEffectInstance
@@ -65,7 +67,12 @@ class GontaroEntity(type: EntityType<out GontaroEntity>, level: Level) : Mob(typ
         breath.setPos(x, eyeY, z)
         val direction = target.position().add(0.0, target.bbHeight / 2.0, 0.0).subtract(breath.position())
         breath.shoot(direction.x, direction.y, direction.z, 0.8f, 0f)
-        return if (server.addFreshEntity(breath)) breath else null
+        return if (server.addFreshEntity(breath)) {
+            server.playSound(null, x, eyeY, z, SoundEvents.SPLASH_POTION_THROW, SoundSource.HOSTILE, 1.0f, 0.9f + random.nextFloat() * 0.3f)
+            breath
+        } else {
+            null
+        }
     }
 
     fun fireBreathAtNearestSurvivalPlayer(): GontaroBreathEntity? {

@@ -47,7 +47,6 @@ class BossPhaseTest {
             assertEquals(phase.dye.textureDiffuseColor and 0xFFFFFF, phase.skyTintColor)
             phase.summons.forEach { summon ->
                 assertTrue(BuiltInRegistries.ENTITY_TYPE.containsKey(summon.entityTypeId), "$summon")
-                assertTrue(summon.count > 0)
                 summon.flags.jockeyMountId?.let { assertTrue(BuiltInRegistries.ENTITY_TYPE.containsKey(it)) }
             }
             phase.breathEffect?.effectId?.let { assertTrue(BuiltInRegistries.MOB_EFFECT.containsKey(it)) }

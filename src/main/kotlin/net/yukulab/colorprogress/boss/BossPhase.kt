@@ -12,7 +12,7 @@ data class SummonFlags(
     val jockeyMountId: Identifier? = null,
 )
 
-data class BossSummon(val entityTypeId: Identifier, val count: Int = 4, val flags: SummonFlags = SummonFlags())
+data class BossSummon(val entityTypeId: Identifier, val flags: SummonFlags = SummonFlags())
 
 sealed interface BreathEffect {
     val effectId: Identifier? get() = null
