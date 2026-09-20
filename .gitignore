@@ -48,3 +48,9 @@ replay_*.log
 
 # Sodium writes this to the JVM working directory during dev runtime boots
 /config/
+
+# project-local agent skills (override global ignores for .agents)
+!/.agents/
+/.agents/*
+!/.agents/skills/
+!/.agents/skills/**
