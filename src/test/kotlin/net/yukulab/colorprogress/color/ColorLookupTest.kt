@@ -18,7 +18,9 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeAll
+import org.junit.jupiter.api.DynamicTest.dynamicTest
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestFactory
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
@@ -107,7 +109,8 @@ class ColorLookupTest {
             stack.set(DataComponents.POTION_CONTENTS, stack.get(DataComponents.POTION_CONTENTS)!!.withPotion(Potions.POISON))
             assertEquals(DyeColor.RED, ColorLookup.colorOf(stack))
             stack.set(DataComponents.POTION_CONTENTS, PotionContents(Potions.POISON))
-            assertEquals(DyeColor.LIGHT_GRAY, ColorLookup.colorOf(stack))
+            // Poison is chromatic: the saturation gate excludes the old LIGHT_GRAY match.
+            assertEquals(DyeColor.GREEN, ColorLookup.colorOf(stack))
             assertEquals(DyeColor.RED, ColorLookup.colorOf(potion(item, 0xFFB02E26.toInt())))
         }
     }
@@ -177,11 +180,42 @@ class ColorLookupTest {
         set(DataComponents.POTION_CONTENTS, PotionContents(Optional.empty(), Optional.of(rgb), emptyList(), Optional.empty()))
     }
 
+    @TestFactory
+    fun `potion contents use perceptual nearest dye with saturation gate`() = listOf(
+        "slowness, 8BAFE0, LIGHT_BLUE",
+        "turtle_master, 8D82E6, BLUE",
+        "water_breathing, 98DAC0, CYAN",
+        "poison, 87A363, GREEN",
+        "oozing, 99FFA3, LIME",
+        "wind_charged, BDC9FF, LIGHT_BLUE",
+        "invisibility, F6F6F6, WHITE",
+        "weakness, 484D48, GRAY",
+        "infested, 8C9B8C, LIGHT_GRAY",
+        "healing, F82423, RED",
+        "custom_red, B02E26, RED",
+        "custom_blue, 3C44AA, BLUE",
+        "water, 385DC6, BLUE",
+        "mundane, 385DC6, BLUE",
+        "thick, 385DC6, BLUE",
+        "awkward, 385DC6, BLUE",
+        "black_zero_max, 000000, BLACK",
+        "below_gate_S_0.195, A1A1C8, LIGHT_GRAY",
+        "at_gate_S_0.200, A0A0C8, LIGHT_BLUE",
+        "above_gate_S_0.205, 9F9FC8, LIGHT_BLUE",
+    ).map { row ->
+        val (name, rgb, expected) = row.split(", ")
+        dynamicTest("$name #$rgb -> $expected") {
+            potionItems.forEach { item ->
+                assertEquals(DyeColor.valueOf(expected), ColorLookup.colorOf(potion(item, rgb.toInt(16))), "$name $item #$rgb")
+            }
+        }
+    }
+
     @Test
-    fun `gray blue boundary breaks equal distances in dye order`() {
-        assertEquals(DyeColor.GRAY, ColorLookup.colorOf(potion(Items.POTION, 0x002B71)))
-        // 0x002B72 is equally distant from GRAY and BLUE; GRAY appears first.
-        assertEquals(DyeColor.GRAY, ColorLookup.colorOf(potion(Items.POTION, 0x002B72)))
+    fun `old srgb gray blue tie is chromatic blue in Lab`() {
+        // The old sRGB tie at 0x002B72 no longer applies in Lab; all three have S=1.
+        assertEquals(DyeColor.BLUE, ColorLookup.colorOf(potion(Items.POTION, 0x002B71)))
+        assertEquals(DyeColor.BLUE, ColorLookup.colorOf(potion(Items.POTION, 0x002B72)))
         assertEquals(DyeColor.BLUE, ColorLookup.colorOf(potion(Items.POTION, 0x002B73)))
     }
 

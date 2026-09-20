@@ -8,11 +8,21 @@ import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.block.state.BlockState
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.cbrt
+import kotlin.math.pow
+import kotlin.math.sqrt
 
 /**
  * Resolves colors from overrides, curated colors, potion contents, then ID classification and gray default.
  */
 object ColorLookup {
+    // Measured potion contents permit 0.0968 < threshold <= 0.2387.
+    // Lab avoids the sRGB squared-distance sink at palette-center LIGHT_GRAY (#9D9D97) for chromatic pastels.
+    private const val CHROMATIC_SATURATION = 0.20
+    private val chromaticDyes = DyeColor.entries.filterNot {
+        it == DyeColor.WHITE || it == DyeColor.LIGHT_GRAY || it == DyeColor.GRAY || it == DyeColor.BLACK
+    }
+    private val dyeLabs = DyeColor.entries.associateWith { toLab(it.textureDiffuseColor) }
     private val itemCache = ConcurrentHashMap<Identifier, DyeColor>()
     private val blockCache = ConcurrentHashMap<Identifier, DyeColor>()
     private val potionIds = setOf("potion", "splash_potion", "lingering_potion", "tipped_arrow")
@@ -39,14 +49,45 @@ object ColorLookup {
         ColorOverrides.colorFor(id)?.let { return it }
         CuratedColorMap[id]?.let { return it }
         val contents = stack.get(DataComponents.POTION_CONTENTS) ?: return resolveSource(id).color
-        return DyeColor.entries.minBy { rgbDistance(contents.color, it.textureDiffuseColor) }
+        val rgb = contents.color
+        val candidates = if (saturation(rgb) >= CHROMATIC_SATURATION) chromaticDyes else DyeColor.entries
+        val lab = toLab(rgb)
+        return candidates.minBy { lab.distanceTo(dyeLabs.getValue(it)) }
     }
 
-    private fun rgbDistance(first: Int, second: Int): Int {
-        val red = (first shr 16 and 0xFF) - (second shr 16 and 0xFF)
-        val green = (first shr 8 and 0xFF) - (second shr 8 and 0xFF)
-        val blue = (first and 0xFF) - (second and 0xFF)
-        return red * red + green * green + blue * blue
+    private fun saturation(rgb: Int): Double {
+        val red = rgb shr 16 and 0xFF
+        val green = rgb shr 8 and 0xFF
+        val blue = rgb and 0xFF
+        val maximum = maxOf(red, green, blue)
+        return if (maximum == 0) 0.0 else (maximum - minOf(red, green, blue)).toDouble() / maximum
+    }
+
+    private fun toLab(rgb: Int): Lab {
+        fun linear(channel: Int): Double {
+            val value = channel / 255.0
+            return if (value <= 0.04045) value / 12.92 else ((value + 0.055) / 1.055).pow(2.4)
+        }
+        fun f(value: Double): Double {
+            val delta = 6.0 / 29.0
+            return if (value > delta * delta * delta) cbrt(value) else value / (3 * delta * delta) + 4.0 / 29.0
+        }
+        val red = linear(rgb shr 16 and 0xFF)
+        val green = linear(rgb shr 8 and 0xFF)
+        val blue = linear(rgb and 0xFF)
+        val x = f((0.4124564 * red + 0.3575761 * green + 0.1804375 * blue) / 0.95047)
+        val y = f(0.2126729 * red + 0.7151522 * green + 0.0721750 * blue)
+        val z = f((0.0193339 * red + 0.1191920 * green + 0.9503041 * blue) / 1.08883)
+        return Lab(116 * y - 16, 500 * (x - y), 200 * (y - z))
+    }
+
+    private data class Lab(val lightness: Double, val a: Double, val b: Double) {
+        fun distanceTo(other: Lab): Double {
+            val dl = lightness - other.lightness
+            val da = a - other.a
+            val db = b - other.b
+            return sqrt(dl * dl + da * da + db * db)
+        }
     }
 
     fun resolveSource(id: Identifier): ColorSource {
