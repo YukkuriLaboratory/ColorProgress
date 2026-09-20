@@ -68,7 +68,9 @@ object BossFightController {
             enterPhase(arena, state, boss)
         }
         prune(arena, state)
-        val config = AutoConfig.getConfigHolder(ModConfig::class.java).config
+        if (now(server) % BossSummonMaintainer.MAINTENANCE_INTERVAL == 0L) {
+            BossSummonMaintainer.maintain(arena, boss, state.summonAliveIds, players)
+        }
         val elapsed = now(server) - state.phaseStartTick
         if (elapsed >= config.bossForcedPhaseTicks.coerceAtLeast(1)) clearSummons(arena, state)
         boss.setPhase(state.currentPhase)

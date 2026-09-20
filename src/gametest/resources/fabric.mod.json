@@ -22,7 +22,8 @@
 			"net.yukulab.colorprogress.BossConfigGameTest",
 			"net.yukulab.colorprogress.BossSummonCountGameTest",
 			"net.yukulab.colorprogress.ShulkerTeleportGameTest",
-			"net.yukulab.colorprogress.GontaroBreathSoundGameTest"
+			"net.yukulab.colorprogress.GontaroBreathSoundGameTest",
+			"net.yukulab.colorprogress.BossSummonMaintenanceGameTest"
 		],
 		"fabric-client-gametest": [
 			"net.yukulab.colorprogress.PotionTooltipClientGameTest",

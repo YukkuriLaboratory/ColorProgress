@@ -1,7 +1,6 @@
 package net.yukulab.colorprogress.boss
 
 import me.shedaniel.autoconfig.AutoConfig
-import net.yukulab.colorprogress.ModConfig
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.util.ProblemReporter
@@ -11,11 +10,13 @@ import net.minecraft.world.entity.EntityTypes
 import net.minecraft.world.entity.EquipmentSlot
 import net.minecraft.world.entity.Mob
 import net.minecraft.world.entity.item.PrimedTnt
+import net.minecraft.world.entity.monster.illager.Pillager
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 import net.minecraft.world.level.GameType
 import net.minecraft.world.level.storage.TagValueInput
 import net.minecraft.world.level.storage.TagValueOutput
+import net.yukulab.colorprogress.ModConfig
 import java.util.UUID
 import kotlin.math.PI
 import kotlin.math.cos
@@ -73,6 +74,7 @@ object BossSummonSpawner {
         }
         if (entity is Mob) {
             if (flags.trident) entity.setItemSlot(EquipmentSlot.MAINHAND, ItemStack(Items.TRIDENT))
+            if (entity is Pillager && entity.mainHandItem.isEmpty) entity.setItemSlot(EquipmentSlot.MAINHAND, ItemStack(Items.CROSSBOW))
             if (flags.hostile) entity.target = arena.players().firstOrNull { it.isAlive && it.gameMode() == GameType.SURVIVAL }
         }
     }
