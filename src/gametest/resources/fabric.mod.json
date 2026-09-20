@@ -26,6 +26,8 @@
 			"net.yukulab.colorprogress.BossSummonMaintenanceGameTest"
 		],
 		"fabric-client-gametest": [
+			"net.yukulab.colorprogress.GrayscaleForcedClientGameTest",
+			"net.yukulab.colorprogress.ToriiPortalParticleClientGameTest",
 			"net.yukulab.colorprogress.PotionTooltipClientGameTest",
 			"net.yukulab.colorprogress.AltarFoxClientGameTest",
 			"net.yukulab.colorprogress.ConfigScreenClientGameTest",
