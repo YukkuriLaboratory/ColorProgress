@@ -32,10 +32,7 @@ object BossFightController {
         state.awaitingReentry = false
         state.currentPhase = 1
         state.phaseCumulativeDamage = 0f
-        val boss = boss(arena) ?: GontaroEntity(ModEntities.GONTARO, arena).also {
-            it.setPos(8.0, 7.0, 8.0)
-            arena.addFreshEntity(it)
-        }
+        val boss = boss(arena) ?: newBoss(arena)
         val config = AutoConfig.getConfigHolder(ModConfig::class.java).config
         val maxHealth = config.bossMaxHealth.coerceAtLeast(1)
         boss.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH)?.baseValue = maxHealth.toDouble()
@@ -45,6 +42,10 @@ object BossFightController {
 
     fun tick(server: MinecraftServer) {
         val state = BossFightState.get(server)
+        if (state.bossContentUnlocked && !state.defeatedOnce && !state.fightActive) {
+            val arena = server.getLevel(ModBossDimension.KEY) ?: return
+            if (boss(arena) == null) newBoss(arena)
+        }
         if (!state.fightActive) return
         val arena = server.getLevel(ModBossDimension.KEY) ?: return
         val boss = boss(arena) ?: return
@@ -128,6 +129,15 @@ object BossFightController {
         state.phaseStartTick = now(arena.server)
         boss.setPhase(state.currentPhase)
         state.summonAliveIds = BossSummonSpawner.spawn(arena, boss, BossPhase.entries[state.currentPhase - 1])
+    }
+
+    private fun newBoss(arena: ServerLevel): GontaroEntity = GontaroEntity(ModEntities.GONTARO, arena).also {
+        it.setPos(8.0, 7.0, 8.0)
+        val config = AutoConfig.getConfigHolder(ModConfig::class.java).config
+        val maxHealth = config.bossMaxHealth.coerceAtLeast(1)
+        it.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH)?.baseValue = maxHealth.toDouble()
+        it.health = maxHealth.toFloat()
+        arena.addFreshEntity(it)
     }
 
     private fun boss(arena: ServerLevel): GontaroEntity? = arena.allEntities.filterIsInstance<GontaroEntity>().firstOrNull { it.isAlive }
