@@ -2,12 +2,16 @@ package net.yukulab.colorprogress.color
 
 import net.minecraft.SharedConstants
 import net.minecraft.core.component.DataComponentMap
+import net.minecraft.core.component.DataComponents
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.resources.Identifier
 import net.minecraft.server.Bootstrap
 import net.minecraft.world.item.DyeColor
+import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
+import net.minecraft.world.item.alchemy.PotionContents
+import net.minecraft.world.item.alchemy.Potions
 import net.minecraft.world.level.block.Blocks
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -18,6 +22,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.Optional
 
 class ColorLookupTest {
     @TempDir
@@ -72,7 +77,112 @@ class ColorLookupTest {
             SharedConstants.tryDetectVersion()
             Bootstrap.bootStrap()
             Items.DIAMOND.builtInRegistryHolder().bindComponents(DataComponentMap.EMPTY)
+            potionItems.forEach { it.builtInRegistryHolder().bindComponents(DataComponentMap.EMPTY) }
         }
+
+        private val potionItems get() = listOf(Items.POTION, Items.SPLASH_POTION, Items.LINGERING_POTION, Items.TIPPED_ARROW)
+    }
+
+    @Test
+    fun `all potion containers classify near all sixteen dye endpoints`() {
+        val endpoints = listOf(
+            16383997 to DyeColor.WHITE, 16351260 to DyeColor.ORANGE, 13061820 to DyeColor.MAGENTA,
+            3847129 to DyeColor.LIGHT_BLUE, 16701500 to DyeColor.YELLOW, 8439582 to DyeColor.LIME,
+            15961001 to DyeColor.PINK, 4673361 to DyeColor.GRAY, 10329494 to DyeColor.LIGHT_GRAY,
+            1481883 to DyeColor.CYAN, 8991415 to DyeColor.PURPLE, 3949737 to DyeColor.BLUE,
+            8606769 to DyeColor.BROWN, 6192149 to DyeColor.GREEN, 11546149 to DyeColor.RED,
+            1908000 to DyeColor.BLACK,
+        )
+        potionItems.forEach { item ->
+            endpoints.forEach { (rgb, expected) ->
+                assertEquals(expected, ColorLookup.colorOf(potion(item, rgb)), "$item rgb=$rgb")
+            }
+        }
+    }
+
+    @Test
+    fun `custom color overrides potion effects and alpha is ignored`() {
+        potionItems.forEach { item ->
+            val stack = potion(item, 0xB02E26)
+            stack.set(DataComponents.POTION_CONTENTS, stack.get(DataComponents.POTION_CONTENTS)!!.withPotion(Potions.POISON))
+            assertEquals(DyeColor.RED, ColorLookup.colorOf(stack))
+            stack.set(DataComponents.POTION_CONTENTS, PotionContents(Potions.POISON))
+            assertEquals(DyeColor.LIGHT_GRAY, ColorLookup.colorOf(stack))
+            assertEquals(DyeColor.RED, ColorLookup.colorOf(potion(item, 0xFFB02E26.toInt())))
+        }
+    }
+
+    @Test
+    fun `water and empty contents are blue but missing component uses id fallback`() {
+        potionItems.forEach { item ->
+            val stack = ItemStack(item)
+            stack.set(DataComponents.POTION_CONTENTS, PotionContents(Potions.WATER))
+            assertEquals(DyeColor.BLUE, ColorLookup.colorOf(stack))
+            stack.set(DataComponents.POTION_CONTENTS, PotionContents.EMPTY)
+            assertEquals(DyeColor.BLUE, ColorLookup.colorOf(stack))
+            stack.remove(DataComponents.POTION_CONTENTS)
+            assertEquals(DyeColor.GRAY, ColorLookup.colorOf(stack))
+        }
+    }
+
+    @Test
+    fun `id cache and different contents never contaminate potion stack queries`() {
+        potionItems.forEach { item ->
+            ColorLookup.invalidateCache()
+            assertEquals(DyeColor.GRAY, ColorLookup.colorOf(item))
+            val red = potion(item, 0xB02E26)
+            val blue = potion(item, 0x3C44AA)
+            repeat(3) {
+                assertEquals(DyeColor.RED, ColorLookup.colorOf(red))
+                assertEquals(DyeColor.BLUE, ColorLookup.colorOf(blue))
+                assertEquals(DyeColor.GRAY, ColorLookup.colorOf(item))
+                assertEquals(
+                    ColorSource(DyeColor.GRAY, ColorSource.Kind.DEFAULT),
+                    ColorLookup.resolveSource(BuiltInRegistries.ITEM.getKey(item)),
+                )
+            }
+            red.set(DataComponents.POTION_CONTENTS, blue.get(DataComponents.POTION_CONTENTS))
+            assertEquals(DyeColor.BLUE, ColorLookup.colorOf(red))
+        }
+    }
+
+    @Test
+    fun `unrelated items ignore potion contents`() {
+        assertEquals(DyeColor.LIGHT_BLUE, ColorLookup.colorOf(potion(Items.DIAMOND, 0xB02E26)))
+    }
+
+    @Test
+    fun `toml assignments override contents for every potion container`() {
+        val path = directory.resolve("potions.toml")
+        val previous = ColorOverrides.entries()
+        Files.writeString(path, "[overrides]\n" + potionItems.joinToString("\n") { "\"${BuiltInRegistries.ITEM.getKey(it)}\" = \"lime\"" })
+        try {
+            ColorOverrides.load(path) { true }
+            potionItems.forEach { assertEquals(DyeColor.LIME, ColorLookup.colorOf(potion(it, 0xB02E26))) }
+        } finally {
+            ColorOverrides.applySynced(previous)
+        }
+    }
+
+    @Test
+    fun `curated potion assignments take precedence whenever present`() {
+        potionItems.forEach { item ->
+            val curated = CuratedColorMap[BuiltInRegistries.ITEM.getKey(item)]
+            assertEquals(curated ?: DyeColor.RED, ColorLookup.colorOf(potion(item, 0xB02E26)))
+            assertEquals(curated ?: DyeColor.BLUE, ColorLookup.colorOf(potion(item, 0x3C44AA)))
+        }
+    }
+
+    private fun potion(item: Item, rgb: Int): ItemStack = ItemStack(item).apply {
+        set(DataComponents.POTION_CONTENTS, PotionContents(Optional.empty(), Optional.of(rgb), emptyList(), Optional.empty()))
+    }
+
+    @Test
+    fun `gray blue boundary breaks equal distances in dye order`() {
+        assertEquals(DyeColor.GRAY, ColorLookup.colorOf(potion(Items.POTION, 0x002B71)))
+        // 0x002B72 is equally distant from GRAY and BLUE; GRAY appears first.
+        assertEquals(DyeColor.GRAY, ColorLookup.colorOf(potion(Items.POTION, 0x002B72)))
+        assertEquals(DyeColor.BLUE, ColorLookup.colorOf(potion(Items.POTION, 0x002B73)))
     }
 
     @Test

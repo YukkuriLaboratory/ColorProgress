@@ -21,6 +21,7 @@
 			"net.yukulab.colorprogress.ColorBrushGameTest"
 		],
 		"fabric-client-gametest": [
+			"net.yukulab.colorprogress.PotionTooltipClientGameTest",
 			"net.yukulab.colorprogress.AltarFoxClientGameTest",
 			"net.yukulab.colorprogress.ConfigScreenClientGameTest",
 			"net.yukulab.colorprogress.GontaroBreathClientGameTest",

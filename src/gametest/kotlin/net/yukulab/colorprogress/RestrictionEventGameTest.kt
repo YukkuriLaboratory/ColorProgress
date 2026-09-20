@@ -1,8 +1,10 @@
 package net.yukulab.colorprogress
 
+import me.shedaniel.autoconfig.AutoConfig
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback
 import net.fabricmc.fabric.api.gametest.v1.GameTest
 import net.minecraft.core.BlockPos
+import net.minecraft.core.component.DataComponents
 import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.InteractionResult
@@ -12,10 +14,52 @@ import net.minecraft.world.entity.boss.enderdragon.EnderDragon
 import net.minecraft.world.item.DyeColor
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
+import net.minecraft.world.item.alchemy.PotionContents
 import net.yukulab.colorprogress.color.ColorLookup
 import net.yukulab.colorprogress.state.ColorProgressState
+import java.util.Optional
 
 class RestrictionEventGameTest {
+    @GameTest
+    fun potionUseFollowsContentsUnlockAndCategoryToggles(helper: GameTestHelper) {
+        val player = helper.makeMockServerPlayerInLevel()
+        val state = ColorProgressState.get(helper.level.server)
+        val previousUnlocked = state.unlocked.toSet()
+        val restrictions = AutoConfig.getConfigHolder(ModConfig::class.java).config.restrictions
+        val previousConsume = restrictions.consumeUse
+        val previousEquip = restrictions.equip
+        val stack = ItemStack(Items.POTION, 2)
+        stack.set(DataComponents.POTION_CONTENTS, PotionContents(Optional.empty(), Optional.of(0xB02E26), emptyList(), Optional.empty()))
+        player.setItemInHand(InteractionHand.MAIN_HAND, stack)
+        fun use() = player.gameMode.useItem(player, helper.level, stack, InteractionHand.MAIN_HAND)
+        try {
+            restrictions.consumeUse = true
+            restrictions.equip = true
+            state.unlock(DyeColor.GRAY)
+            state.removeUnlocked(DyeColor.RED)
+            helper.assertValueEqual(use(), InteractionResult.FAIL, "red potion denied even when ID fallback gray is unlocked")
+            helper.assertValueEqual(stack.count, 2, "denied potion count")
+            helper.assertFalse(player.isUsingItem, "denied potion must not start drinking")
+            state.removeUnlocked(DyeColor.GRAY)
+            state.unlock(DyeColor.RED)
+            helper.assertTrue(use().consumesAction(), "red unlock allows drinking despite gray being locked")
+            helper.assertTrue(player.isUsingItem, "allowed potion starts drinking")
+            player.stopUsingItem()
+            state.removeUnlocked(DyeColor.RED)
+            restrictions.consumeUse = false
+            restrictions.equip = false
+            helper.assertTrue(use().consumesAction(), "disabled item-use categories allow locked potion")
+            helper.assertTrue(player.isUsingItem, "disabled restrictions allow drinking")
+            helper.succeed()
+        } finally {
+            player.stopUsingItem()
+            DyeColor.entries.forEach(state::removeUnlocked)
+            previousUnlocked.forEach(state::unlock)
+            restrictions.consumeUse = previousConsume
+            restrictions.equip = previousEquip
+        }
+    }
+
     @GameTest
     fun lockedFoodUseIsRejected(helper: GameTestHelper) {
         val player = helper.makeMockServerPlayerInLevel()

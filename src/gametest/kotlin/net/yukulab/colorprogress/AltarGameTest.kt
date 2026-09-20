@@ -4,6 +4,7 @@ import me.shedaniel.autoconfig.AutoConfig
 import net.fabricmc.fabric.api.gametest.v1.GameTest
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
+import net.minecraft.core.component.DataComponents
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.resources.Identifier
@@ -12,6 +13,7 @@ import net.minecraft.world.InteractionHand
 import net.minecraft.world.item.DyeColor
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
+import net.minecraft.world.item.alchemy.PotionContents
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.Vec3
 import net.yukulab.colorprogress.altar.AltarBlock
@@ -20,8 +22,57 @@ import net.yukulab.colorprogress.altar.AltarMenu
 import net.yukulab.colorprogress.color.ColorLookup
 import net.yukulab.colorprogress.registry.ModBlocks
 import net.yukulab.colorprogress.state.ColorProgressState
+import java.util.Optional
 
 class AltarGameTest {
+    @GameTest
+    fun sameIdDifferentPotionContentsDeduplicateWithinColorOnly(helper: GameTestHelper) {
+        val state = ColorProgressState.get(helper.level.server)
+        val previousUnlocked = state.unlocked.toSet()
+        val previousOffered = state.offered.mapValues { it.value.toList() }
+        val config = AutoConfig.getConfigHolder(ModConfig::class.java).config
+        val saved = config.requiredTypesPerColor.copy()
+        try {
+            DyeColor.entries.forEach {
+                state.removeUnlocked(it)
+                state.removeOffered(it)
+                config.requiredTypesPerColor.set(it, 16)
+            }
+            val position = BlockPos(1, 1, 1)
+            helper.setBlock(position, ModBlocks.ALTAR)
+            val altar = helper.getBlockEntity(position, AltarBlockEntity::class.java)
+            val player = helper.makeMockServerPlayerInLevel()
+            val menu = AltarMenu(6, player.inventory, altar)
+            val id = BuiltInRegistries.ITEM.getKey(Items.POTION)
+            fun offer(rgb: Int): ItemStack {
+                val stack = ItemStack(Items.POTION)
+                stack.set(DataComponents.POTION_CONTENTS, PotionContents(Optional.empty(), Optional.of(rgb), emptyList(), Optional.empty()))
+                altar.container.setItem(0, stack)
+                println("Potion altar evidence: rgb=${rgb.toString(16)} before=${stack.count} color=${ColorLookup.colorOf(stack)}")
+                check(menu.clickMenuButton(player, 0))
+                println("Potion altar evidence: after=${altar.container.getItem(0).count} offered=${state.offered}")
+                return altar.container.getItem(0)
+            }
+            check(offer(0xB02E26).isEmpty)
+            check(state.offered[DyeColor.RED] == listOf(id)) { "Red potion must contribute to RED, not GRAY: ${state.offered}" }
+            check(offer(0xB02E27).count == 1) { "Same id with different red contents must not be consumed" }
+            check(state.offered[DyeColor.RED] == listOf(id))
+            check(offer(0x3C44AA).isEmpty) { "Same id with blue contents must be accepted" }
+            check(state.offered[DyeColor.BLUE] == listOf(id))
+            check(state.offered[DyeColor.RED] == listOf(id))
+            check(offer(0x3C44AB).count == 1)
+            helper.succeed()
+        } finally {
+            DyeColor.entries.forEach {
+                state.removeUnlocked(it)
+                state.removeOffered(it)
+            }
+            previousUnlocked.forEach(state::unlock)
+            previousOffered.forEach { (color, ids) -> ids.forEach { state.addOffered(color, it) } }
+            config.requiredTypesPerColor = saved
+        }
+    }
+
     @GameTest(maxTicks = 100)
     fun finalColorOfferingRemovesFoxAndCompletedPlacementIsFoxless(helper: GameTestHelper) {
         val server = helper.level.server
