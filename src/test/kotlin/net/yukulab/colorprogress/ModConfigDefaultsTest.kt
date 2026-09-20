@@ -12,7 +12,14 @@ class ModConfigDefaultsTest {
 
         DyeColor.entries.forEach { assertEquals(16, config.requiredTypesFor(it)) }
         assertEquals(
-            listOf("minecraft:wither=black", "minecraft:ender_dragon=purple"),
+            listOf(
+                "minecraft:wither=black",
+                "minecraft:ender_dragon=purple",
+                "minecraft:evoker=gray",
+                "minecraft:piglin_brute=yellow",
+                "minecraft:elder_guardian=cyan",
+                "minecraft:warden=green",
+            ),
             config.bossColors,
         )
         assertTrue(config.craftingExemptRecipes.isEmpty())

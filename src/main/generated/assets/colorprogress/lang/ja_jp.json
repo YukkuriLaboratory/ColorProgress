@@ -44,7 +44,7 @@
   "text.autoconfig.colorprogress/general.option.bossBreathIntervalTicks": "ボスのブレス間隔(tick)",
   "text.autoconfig.colorprogress/general.option.bossBreathIntervalTicks.@Tooltip": "現在のボスフェーズの経過中、N tick ごとにアリーナ内の生存プレイヤー全員へブレスを放ちます(既定: 100、最小: 1)。",
   "text.autoconfig.colorprogress/general.option.bossColors": "ボスの対応色",
-  "text.autoconfig.colorprogress/general.option.bossColors.@Tooltip": "エンティティID=色名で指定します（既定: minecraft:wither=black、minecraft:ender_dragon=purple）。ボスへのダメージ制限が有効な間は、対応色を解放するまでダメージを与えられません。討伐による色の解放ではありません。",
+  "text.autoconfig.colorprogress/general.option.bossColors.@Tooltip": "エンティティID=色名で指定します（既定: minecraft:wither=black、minecraft:ender_dragon=purple、minecraft:evoker=gray、minecraft:piglin_brute=yellow、minecraft:elder_guardian=cyan、minecraft:warden=green）。ボスへのダメージ制限が有効な間は、対応色を解放するまでダメージを与えられません。討伐による色の解放ではありません。",
   "text.autoconfig.colorprogress/general.option.bossForcedPhaseTicks": "ボス各フェーズの召喚体クリアまでの時間(tick)",
   "text.autoconfig.colorprogress/general.option.bossForcedPhaseTicks.@Tooltip": "現在のボスフェーズの経過時間に達すると召喚体を全て消去します(既定: 24000、最小: 1)。",
   "text.autoconfig.colorprogress/general.option.craftingExemptRecipes": "クラフト制限の対象外レシピ",

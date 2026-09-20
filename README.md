@@ -46,7 +46,7 @@
 ModMenu の設定ボタン（Cloth Config）または `config/colorprogress/general.toml` を直接編集できます。
 
 - `requiredTypesPerColor`: 色ごとの解放に必要なアイテム種類数（既定: 各色 16）
-- `bossColors`: ボスと対応色のマッピング（`エンティティID=色名` のリスト。既定: `minecraft:wither=black`, `minecraft:ender_dragon=purple`）
+- `bossColors`: ボスと対応色のマッピング（`エンティティID=色名` のリスト。既定: `minecraft:wither=black`, `minecraft:ender_dragon=purple`, `minecraft:evoker=gray`, `minecraft:piglin_brute=yellow`, `minecraft:elder_guardian=cyan`, `minecraft:warden=green`）
 - `restrictions`: 未解放色の各使用制限の ON/OFF（11 カテゴリのトグル。詳しくは次節）
 - `autoDeployShaderpack`: Iris 導入時に同梱シェーダーパックを自動デプロイ・有効化するか（既定: true。Iris を他の用途に使っていて自動選択を外したい場合は false に）
 - `craftingExemptRecipes`: クラフト制限から免除するレシピ ID の一覧（既定: 空）
@@ -69,7 +69,7 @@ ModMenu の設定ボタン（Cloth Config）または `config/colorprogress/gene
 
 一方で、採掘・拾得・設置・Q キーでの破棄は制限されません。
 
-また、ボスは対応色が未解放の間はダメージを与えられず、実質無敵です（既定はウィザー=黒、エンダードラゴン=紫）。
+また、ボスは対応色が未解放の間はダメージを与えられず、実質無敵です（既定はウィザー=黒、エンダードラゴン=紫、エヴォーカー=灰色、ピグリンブルート=黄色、エルダーガーディアン=青緑色、ウォーデン=緑色）。
 
 グレースケール表示の例外:
 

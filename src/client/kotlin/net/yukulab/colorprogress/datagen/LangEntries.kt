@@ -109,9 +109,11 @@ internal val langEntries = listOf(
     LangEntry("text.autoconfig.colorprogress/general.option.bossColors", "Boss color requirements", "ボスの対応色"),
     LangEntry(
         "text.autoconfig.colorprogress/general.option.bossColors.@Tooltip",
-        "Entries use entity_id=color (defaults: minecraft:wither=black, minecraft:ender_dragon=purple). " +
+        "Entries use entity_id=color (defaults: minecraft:wither=black, minecraft:ender_dragon=purple, " +
+            "minecraft:evoker=gray, minecraft:piglin_brute=yellow, minecraft:elder_guardian=cyan, minecraft:warden=green). " +
             "With boss damage restriction enabled, each boss is invulnerable until its color is unlocked. Defeating it does not unlock the color.",
-        "エンティティID=色名で指定します（既定: minecraft:wither=black、minecraft:ender_dragon=purple）。" +
+        "エンティティID=色名で指定します（既定: minecraft:wither=black、minecraft:ender_dragon=purple、" +
+            "minecraft:evoker=gray、minecraft:piglin_brute=yellow、minecraft:elder_guardian=cyan、minecraft:warden=green）。" +
             "ボスへのダメージ制限が有効な間は、対応色を解放するまでダメージを与えられません。討伐による色の解放ではありません。",
     ),
     LangEntry("text.autoconfig.colorprogress/general.option.craftingExemptRecipes", "Exempt crafting recipes", "クラフト制限の対象外レシピ"),

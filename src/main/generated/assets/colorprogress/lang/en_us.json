@@ -44,7 +44,7 @@
   "text.autoconfig.colorprogress/general.option.bossBreathIntervalTicks": "Boss breath interval (ticks)",
   "text.autoconfig.colorprogress/general.option.bossBreathIntervalTicks.@Tooltip": "Fire breath at all surviving players in the arena every N ticks of the current boss phase (default: 100; minimum: 1).",
   "text.autoconfig.colorprogress/general.option.bossColors": "Boss color requirements",
-  "text.autoconfig.colorprogress/general.option.bossColors.@Tooltip": "Entries use entity_id=color (defaults: minecraft:wither=black, minecraft:ender_dragon=purple). With boss damage restriction enabled, each boss is invulnerable until its color is unlocked. Defeating it does not unlock the color.",
+  "text.autoconfig.colorprogress/general.option.bossColors.@Tooltip": "Entries use entity_id=color (defaults: minecraft:wither=black, minecraft:ender_dragon=purple, minecraft:evoker=gray, minecraft:piglin_brute=yellow, minecraft:elder_guardian=cyan, minecraft:warden=green). With boss damage restriction enabled, each boss is invulnerable until its color is unlocked. Defeating it does not unlock the color.",
   "text.autoconfig.colorprogress/general.option.bossForcedPhaseTicks": "Summon timeout per boss phase (ticks)",
   "text.autoconfig.colorprogress/general.option.bossForcedPhaseTicks.@Tooltip": "Clear all summoned mobs once this many ticks have passed in the current boss phase (default: 24000; minimum: 1).",
   "text.autoconfig.colorprogress/general.option.craftingExemptRecipes": "Exempt crafting recipes",

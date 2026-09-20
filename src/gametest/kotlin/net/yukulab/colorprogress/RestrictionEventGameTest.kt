@@ -7,6 +7,8 @@ import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.InteractionResult
 import net.minecraft.world.entity.EntityTypes
+import net.minecraft.world.entity.Mob
+import net.minecraft.world.entity.boss.enderdragon.EnderDragon
 import net.minecraft.world.item.DyeColor
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
@@ -44,6 +46,62 @@ class RestrictionEventGameTest {
 
         helper.assertValueEqual(result, InteractionResult.FAIL, "locked attack result")
         helper.succeed()
+    }
+
+    @GameTest
+    fun evokerDamageRequiresGrayUnlock(helper: GameTestHelper) {
+        assertBossDamageRequiresUnlock(helper, helper.spawnWithNoFreeWill(EntityTypes.EVOKER, BlockPos(1, 1, 1)), DyeColor.GRAY)
+    }
+
+    @GameTest
+    fun piglinBruteDamageRequiresYellowUnlock(helper: GameTestHelper) {
+        assertBossDamageRequiresUnlock(helper, helper.spawnWithNoFreeWill(EntityTypes.PIGLIN_BRUTE, BlockPos(1, 1, 1)), DyeColor.YELLOW)
+    }
+
+    @GameTest
+    fun elderGuardianDamageRequiresCyanUnlock(helper: GameTestHelper) {
+        assertBossDamageRequiresUnlock(helper, helper.spawnWithNoFreeWill(EntityTypes.ELDER_GUARDIAN, BlockPos(1, 1, 1)), DyeColor.CYAN)
+    }
+
+    @GameTest
+    fun wardenDamageRequiresGreenUnlock(helper: GameTestHelper) {
+        assertBossDamageRequiresUnlock(helper, helper.spawnWithNoFreeWill(EntityTypes.WARDEN, BlockPos(1, 1, 1)), DyeColor.GREEN)
+    }
+
+    @GameTest
+    fun enderDragonDamageRequiresPurpleUnlock(helper: GameTestHelper) {
+        assertBossDamageRequiresUnlock(helper, helper.spawnWithNoFreeWill(EntityTypes.ENDER_DRAGON, BlockPos(1, 1, 1)), DyeColor.PURPLE)
+    }
+
+    private fun assertBossDamageRequiresUnlock(helper: GameTestHelper, boss: Mob, color: DyeColor) {
+        val level = helper.level
+        val player = helper.makeMockServerPlayerInLevel()
+        val damageSource = level.damageSources().playerAttack(player)
+        val initialHealth = boss.health
+        val state = ColorProgressState.get(level.server)
+        val previousUnlocked = state.unlocked.toSet()
+        fun hurt(): Boolean = if (boss is EnderDragon) {
+            boss.hurt(level, boss.head, damageSource, 4.0f)
+        } else {
+            boss.hurtServer(level, damageSource, 4.0f)
+        }
+        try {
+            state.removeUnlocked(color)
+            boss.invulnerableTime = 0
+            val lockedResult = hurt()
+            helper.assertValueEqual(boss.health, initialHealth, "locked ${boss.type} health")
+            helper.assertFalse(lockedResult, "locked ${boss.type} damage must be rejected")
+
+            state.unlock(color)
+            boss.invulnerableTime = 0
+            val unlockedResult = hurt()
+            helper.assertTrue(boss.health < initialHealth, "unlocked ${boss.type} must take damage")
+            helper.assertTrue(unlockedResult, "unlocked ${boss.type} damage must be accepted")
+            helper.succeed()
+        } finally {
+            DyeColor.entries.forEach(state::removeUnlocked)
+            previousUnlocked.forEach(state::unlock)
+        }
     }
 
     @GameTest

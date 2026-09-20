@@ -20,7 +20,14 @@ class ModConfig : ConfigData {
     @ConfigEntry.Gui.CollapsibleObject
     var requiredTypesPerColor: RequiredTypesPerColor = RequiredTypesPerColor()
     var bossColors: MutableList<String> =
-        mutableListOf("minecraft:wither=black", "minecraft:ender_dragon=purple")
+        mutableListOf(
+            "minecraft:wither=black",
+            "minecraft:ender_dragon=purple",
+            "minecraft:evoker=gray",
+            "minecraft:piglin_brute=yellow",
+            "minecraft:elder_guardian=cyan",
+            "minecraft:warden=green",
+        )
     var craftingExemptRecipes: MutableList<String> = mutableListOf()
 
     /**
