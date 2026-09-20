@@ -35,7 +35,11 @@ class AltarScreenClientGameTest : FabricClientGameTest {
                 val required = IntArray(16) { 16 }
                 val offered = List(16) { index ->
                     if (index == 0) {
-                        listOf(Identifier.parse("minecraft:snow_block"), Identifier.parse("minecraft:white_wool"))
+                        listOf(
+                            Identifier.parse("minecraft:snow_block"),
+                            Identifier.parse("minecraft:white_wool"),
+                            Identifier.parse("minecraft:quartz_block"),
+                        )
                     } else {
                         emptyList()
                     }

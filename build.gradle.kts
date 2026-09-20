@@ -147,6 +147,10 @@ tasks.test {
     useJUnitPlatform()
 }
 
+kotlin.target.compilations.named("test") {
+    associateWith(kotlin.target.compilations.getByName("client"))
+}
+
 tasks.processResources {
     inputs.property("version", project.version)
 

@@ -6,6 +6,7 @@ import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.network.chat.Component
+import net.minecraft.resources.Identifier
 import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.item.DyeColor
 import net.minecraft.world.item.ItemStack
@@ -90,14 +91,7 @@ class AltarScreen(menu: AltarMenu, inventory: Inventory, title: Component) :
 
         val index = (y / CELL_HEIGHT) * COLUMNS + x / CELL_WIDTH
         val offered = ClientUnlockState.offered[index]
-        val lines = offered.take(MAX_OFFERED_NAMES).map { itemId ->
-            ItemStack(BuiltInRegistries.ITEM.getValue(itemId)).hoverName
-        }.toMutableList()
-        if (offered.isEmpty()) {
-            lines += Component.translatable("screen.colorprogress.altar.no_offered_items")
-        } else if (offered.size > MAX_OFFERED_NAMES) {
-            lines += Component.translatable("screen.colorprogress.altar.offered_more", offered.size - MAX_OFFERED_NAMES)
-        }
+        val lines = offeredTooltipLines(offered)
         graphics.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY)
     }
 
@@ -183,6 +177,12 @@ class AltarScreen(menu: AltarMenu, inventory: Inventory, title: Component) :
     }
 
     companion object {
+        internal fun offeredTooltipLines(offered: List<Identifier>): List<Component> = if (offered.isEmpty()) {
+            listOf(Component.translatable("screen.colorprogress.altar.no_offered_items"))
+        } else {
+            offered.asReversed().map { ItemStack(BuiltInRegistries.ITEM.getValue(it)).hoverName }
+        }
+
         private const val IMAGE_WIDTH = 320
         private const val IMAGE_HEIGHT = 254
 
@@ -191,7 +191,6 @@ class AltarScreen(menu: AltarMenu, inventory: Inventory, title: Component) :
         private const val BORDER_LIGHT = 0xFFFFFFFF.toInt()
 
         private const val COLOR_COUNT = 16
-        private const val MAX_OFFERED_NAMES = 8
         private const val COLUMNS = 4
         private const val CELL_WIDTH = 76
         private const val CELL_HEIGHT = 28

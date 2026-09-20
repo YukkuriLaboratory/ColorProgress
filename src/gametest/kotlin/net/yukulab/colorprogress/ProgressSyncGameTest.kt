@@ -52,7 +52,7 @@ class ProgressSyncGameTest {
             ).computeIfAbsent(ColorProgressState.TYPE)
 
             check(DyeColor.LIME in reloaded.unlocked)
-            check(reloaded.offered[DyeColor.LIME] == setOf(limeItemId))
+            check(reloaded.offered[DyeColor.LIME] == listOf(limeItemId))
             helper.assertValueEqual(
                 (reloaded.unlockedMask() and (1 shl DyeColor.LIME.ordinal)) != 0,
                 true,

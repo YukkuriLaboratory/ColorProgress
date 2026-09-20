@@ -35,7 +35,6 @@ internal val langEntries = listOf(
     LangEntry("message.colorprogress.chase.blocked", "There is no room for a portal next to the altar.", "祭壇のそばにポータルを設置する空間がありません。"),
     LangEntry("message.colorprogress.chase.success", "A torii portal appeared next to the altar.", "祭壇のそばに鳥居ポータルが現れました。"),
     LangEntry("screen.colorprogress.altar.no_offered_items", "No items offered yet.", "まだ何も捧げられていません。"),
-    LangEntry("screen.colorprogress.altar.offered_more", "+%s", "+%s"),
     LangEntry("screen.colorprogress.altar.unlocked", "UNLOCKED", "解放済み"),
     LangEntry("screen.colorprogress.altar.already_unlocked", "That color is already unlocked.", "その色はすでに解放されています。"),
     LangEntry("screen.colorprogress.altar.already_offered", "That item type has already been offered.", "その種類はすでに捧げられています。"),

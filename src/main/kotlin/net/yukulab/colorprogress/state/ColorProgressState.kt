@@ -15,7 +15,7 @@ import java.util.Optional
 
 class ColorProgressState private constructor(
     private val unlockedState: EnumSet<DyeColor>,
-    private val offeredState: MutableMap<DyeColor, MutableSet<Identifier>>,
+    private val offeredState: MutableMap<DyeColor, MutableList<Identifier>>,
     private var altarPosition: BlockPos?,
 ) : SavedData() {
     constructor() : this(EnumSet.noneOf(DyeColor::class.java), mutableMapOf(), null)
@@ -29,9 +29,9 @@ class ColorProgressState private constructor(
     }
 
     val unlocked: Set<DyeColor> = Collections.unmodifiableSet(unlockedState)
-    val offered: Map<DyeColor, Set<Identifier>>
+    val offered: Map<DyeColor, List<Identifier>>
         get() = Collections.unmodifiableMap(
-            offeredState.mapValues { (_, itemIds) -> Collections.unmodifiableSet(itemIds) },
+            offeredState.mapValues { (_, itemIds) -> Collections.unmodifiableList(itemIds) },
         )
 
     fun unlock(color: DyeColor): Boolean {
@@ -51,11 +51,11 @@ class ColorProgressState private constructor(
     }
 
     fun addOffered(color: DyeColor, itemId: Identifier): Boolean {
-        val changed = offeredState.getOrPut(color) { mutableSetOf() }.add(itemId)
-        if (changed) {
-            setDirty()
-        }
-        return changed
+        val itemIds = offeredState.getOrPut(color) { mutableListOf() }
+        if (itemId in itemIds) return false
+        itemIds.add(itemId)
+        setDirty()
+        return true
     }
 
     fun removeOffered(color: DyeColor): Boolean {
@@ -112,7 +112,7 @@ class ColorProgressState private constructor(
             altarPos: Optional<BlockPos>,
         ): ColorProgressState = ColorProgressState(
             EnumSet.copyOf(unlocked.ifEmpty { EnumSet.noneOf(DyeColor::class.java) }),
-            offered.associateTo(mutableMapOf()) { entry -> entry.color to entry.itemIds.toMutableSet() },
+            offered.associateTo(mutableMapOf()) { entry -> entry.color to entry.itemIds.toMutableList() },
             altarPos.orElse(null),
         )
     }

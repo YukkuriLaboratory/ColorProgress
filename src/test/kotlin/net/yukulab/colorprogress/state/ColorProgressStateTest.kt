@@ -8,6 +8,7 @@ import net.minecraft.resources.Identifier
 import net.minecraft.server.Bootstrap
 import net.minecraft.world.item.DyeColor
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -22,6 +23,30 @@ class ColorProgressStateTest {
             SharedConstants.tryDetectVersion()
             Bootstrap.bootStrap()
         }
+    }
+
+    @Test
+    fun `offered insertion order survives codec round trip`() {
+        val state = ColorProgressState()
+        val ids = listOf("snow_block", "white_wool", "quartz_block").map { Identifier.parse("minecraft:$it") }
+        ids.forEach { assertTrue(state.addOffered(DyeColor.WHITE, it)) }
+
+        val encoded = ColorProgressState.CODEC.encodeStart(NbtOps.INSTANCE, state).getOrThrow()
+        val decoded = ColorProgressState.CODEC.parse(NbtOps.INSTANCE, encoded).getOrThrow()
+
+        assertEquals(ids, decoded.offered.getValue(DyeColor.WHITE).toList())
+    }
+
+    @Test
+    fun `re-offering a duplicate id keeps its original position and returns false`() {
+        val state = ColorProgressState()
+        val ids = listOf("snow_block", "white_wool", "quartz_block").map { Identifier.parse("minecraft:$it") }
+        ids.forEach { assertTrue(state.addOffered(DyeColor.WHITE, it)) }
+        state.setDirty(false)
+
+        assertFalse(state.addOffered(DyeColor.WHITE, ids.first()))
+        assertEquals(ids, state.offered.getValue(DyeColor.WHITE).toList())
+        assertFalse(state.isDirty)
     }
 
     @Test
@@ -74,11 +99,11 @@ class ColorProgressStateTest {
         }
         assertThrows(UnsupportedOperationException::class.java) {
             @Suppress("UNCHECKED_CAST")
-            (state.offered as MutableMap<DyeColor, Set<Identifier>>).remove(DyeColor.RED)
+            (state.offered as MutableMap<DyeColor, List<Identifier>>).remove(DyeColor.RED)
         }
         assertThrows(UnsupportedOperationException::class.java) {
             @Suppress("UNCHECKED_CAST")
-            (state.offered.getValue(DyeColor.RED) as MutableSet<Identifier>).remove(redWool)
+            (state.offered.getValue(DyeColor.RED) as MutableList<Identifier>).remove(redWool)
         }
     }
 }

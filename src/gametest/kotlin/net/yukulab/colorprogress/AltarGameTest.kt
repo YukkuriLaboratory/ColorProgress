@@ -27,7 +27,7 @@ class AltarGameTest {
         val server = helper.level.server
         val state = ColorProgressState.get(server)
         val previousUnlocked = state.unlocked.toSet()
-        val previousOffered = state.offered.mapValues { it.value.toSet() }
+        val previousOffered = state.offered.mapValues { it.value.toList() }
         val previousPos = state.altarPos
         val config = AutoConfig.getConfigHolder(ModConfig::class.java).config
         val saved = config.requiredTypesPerColor.copy()
@@ -121,7 +121,7 @@ class AltarGameTest {
         AltarMenu(3, player.inventory, altar).clickMenuButton(player, 0)
 
         check(altar.container.getItem(0).count == 3)
-        check(state.offered.getValue(DyeColor.WHITE) == setOf(snowBlockId))
+        check(state.offered.getValue(DyeColor.WHITE) == listOf(snowBlockId))
         check(DyeColor.WHITE !in state.unlocked)
     }
 
