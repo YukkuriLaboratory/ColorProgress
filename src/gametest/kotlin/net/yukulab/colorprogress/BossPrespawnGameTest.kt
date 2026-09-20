@@ -142,7 +142,9 @@ class BossPrespawnGameTest {
         }
         check(!state.fightActive && state.summonAliveIds.isEmpty()) { "Pre-start ticks must not activate combat or summons" }
         check(arena.allEntities.all { it === boss || it === target }) {
-            "Pre-start boss must not create combat entities: ${arena.allEntities.filter { it !== boss && it !== target }.map { it.type.toString() }}"
+            "Pre-start boss must not create combat entities: ${arena.allEntities.filter {
+                it !== boss && it !== target
+            }.map { it.type.toString() }}"
         }
         check(
             arena.allEntities.none { it is GontaroBreathEntity || it is AreaEffectCloud },
@@ -156,15 +158,15 @@ class BossPrespawnGameTest {
     @GameTest
     fun startReusesPrespawnedBoss(helper: GameTestHelper) = helper.whenBossArenaReady {
         encounter(helper) { arena, state ->
-        val boss = prespawn(arena)
-        boss.health = 1f
-        BossFightController.start(arena.server)
-        check(state.fightActive && state.currentPhase == 1 && boss.getSyncedPhase() == 1)
-        check(state.summonAliveIds.isNotEmpty()) { "Starting must spawn phase-1 summons" }
-        check(state.summonAliveIds.all { arena.getEntity(it)?.isAlive == true })
-        val bosses = arena.allEntities.filterIsInstance<GontaroEntity>()
-        check(bosses.size == 1 && bosses.single() === boss) { "Starting must reuse the pre-spawned boss without duplication" }
-        check(boss.health == boss.maxHealth) { "Starting must restore boss health to full" }
+            val boss = prespawn(arena)
+            boss.health = 1f
+            BossFightController.start(arena.server)
+            check(state.fightActive && state.currentPhase == 1 && boss.getSyncedPhase() == 1)
+            check(state.summonAliveIds.isNotEmpty()) { "Starting must spawn phase-1 summons" }
+            check(state.summonAliveIds.all { arena.getEntity(it)?.isAlive == true })
+            val bosses = arena.allEntities.filterIsInstance<GontaroEntity>()
+            check(bosses.size == 1 && bosses.single() === boss) { "Starting must reuse the pre-spawned boss without duplication" }
+            check(boss.health == boss.maxHealth) { "Starting must restore boss health to full" }
         }
     }
 }
