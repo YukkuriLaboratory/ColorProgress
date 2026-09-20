@@ -89,6 +89,7 @@ ModMenu の設定ボタン（Cloth Config）または `config/colorprogress/gene
 
 - 設置: `/colorprogress altar place [pos]`（座標省略時は実行者の現在位置）
 - 撤去: `/colorprogress altar remove [pos]`（座標省略時は実行者の視線先。コンソールから実行する場合は座標の指定が必要）
+- グレースケール: `/colorprogress grayscale on|off`（世界のグレースケールを強制ON/OFF。通常は全色解放時に自動でONになり、`off` で色を取り戻します）
 - いずれのコマンドも権限レベル 2 が必要です
 
 ### 色名の表示

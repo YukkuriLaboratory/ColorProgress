@@ -22,6 +22,8 @@
   "commands.colorprogress.color.remove.missing": "%s の色の上書きはありません。",
   "commands.colorprogress.color.remove.success": "色の上書きを削除しました: %s",
   "commands.colorprogress.color.save_failed": "色の設定を保存できませんでした。サーバーログを確認してください。",
+  "commands.colorprogress.grayscale.off.success": "世界のグレースケール強制表示をOFFにしました。",
+  "commands.colorprogress.grayscale.on.success": "世界のグレースケール強制表示をONにしました。",
   "container.colorprogress.altar": "祭壇",
   "entity.colorprogress.gontaro": "ゴンたろう",
   "item.colorprogress.color_brush": "色彩の筆",

@@ -87,6 +87,51 @@ class ColorProgressStateTest {
     }
 
     @Test
+    fun `codec round trip preserves forced grayscale`() {
+        val state = ColorProgressState()
+        state.unlock(DyeColor.BLUE)
+        state.setGrayscaleForced(true)
+
+        val encoded = ColorProgressState.CODEC.encodeStart(NbtOps.INSTANCE, state).getOrThrow()
+        val decoded = ColorProgressState.CODEC.parse(NbtOps.INSTANCE, encoded).getOrThrow()
+
+        assertTrue(decoded.grayscaleForced)
+        assertEquals(1 shl DyeColor.BLUE.ordinal, decoded.unlockedMask())
+    }
+
+    @Test
+    fun `old saves without grayscale forced default to false`() {
+        val state = ColorProgressState()
+        state.setGrayscaleForced(true)
+        val encoded = ColorProgressState.CODEC.encodeStart(NbtOps.INSTANCE, state).getOrThrow() as CompoundTag
+        encoded.remove("grayscale_forced")
+
+        val decoded = ColorProgressState.CODEC.parse(NbtOps.INSTANCE, encoded).getOrThrow()
+
+        assertFalse(decoded.grayscaleForced)
+    }
+
+    @Test
+    fun `grayscale forced marks dirty only when changed`() {
+        val state = ColorProgressState()
+        assertFalse(state.grayscaleForced)
+        state.setDirty(false)
+
+        state.setGrayscaleForced(true)
+        assertTrue(state.grayscaleForced)
+        assertTrue(state.isDirty)
+
+        state.setDirty(false)
+        state.setGrayscaleForced(true)
+        assertFalse(state.isDirty)
+        assertTrue(state.grayscaleForced)
+
+        state.setGrayscaleForced(false)
+        assertTrue(state.isDirty)
+        assertFalse(state.grayscaleForced)
+    }
+
+    @Test
     fun `collection views reject external mutation`() {
         val state = ColorProgressState()
         val redWool = Identifier.parse("minecraft:red_wool")

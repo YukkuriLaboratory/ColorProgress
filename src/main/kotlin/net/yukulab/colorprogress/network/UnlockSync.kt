@@ -15,14 +15,30 @@ import net.yukulab.colorprogress.state.ColorProgressState
 object UnlockSync {
     fun send(player: ServerPlayer, mask: Int, counts: List<Int>) {
         val server = player.level().server
+        val state = ColorProgressState.get(server)
         ServerPlayNetworking.send(
             player,
-            UnlockStateS2CPayload(mask, counts, requiredCounts(), offered(server), BossFightState.get(server).bossContentUnlocked),
+            UnlockStateS2CPayload(
+                mask,
+                counts,
+                requiredCounts(),
+                offered(state),
+                BossFightState.get(server).bossContentUnlocked,
+                state.grayscaleForced,
+            ),
         )
     }
 
     fun broadcast(server: MinecraftServer, mask: Int, counts: List<Int>) {
-        val payload = UnlockStateS2CPayload(mask, counts, requiredCounts(), offered(server), BossFightState.get(server).bossContentUnlocked)
+        val state = ColorProgressState.get(server)
+        val payload = UnlockStateS2CPayload(
+            mask,
+            counts,
+            requiredCounts(),
+            offered(state),
+            BossFightState.get(server).bossContentUnlocked,
+            state.grayscaleForced,
+        )
         for (player in server.playerList.players) {
             ServerPlayNetworking.send(player, payload)
         }
@@ -41,8 +57,8 @@ object UnlockSync {
         return DyeColor.entries.map { config.requiredTypesFor(it) }
     }
 
-    private fun offered(server: MinecraftServer): List<List<Identifier>> {
-        val offered = ColorProgressState.get(server).offered
+    private fun offered(state: ColorProgressState): List<List<Identifier>> {
+        val offered = state.offered
         return DyeColor.entries.map { offered[it]?.toList() ?: emptyList() }
     }
 }

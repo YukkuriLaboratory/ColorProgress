@@ -60,7 +60,7 @@ public final class GuiGrayscalePass {
 	}
 
 	public static void process() {
-		process(ClientUnlockState.INSTANCE.getUnlockedMask() & 0xFFFF);
+		process(ClientUnlockState.INSTANCE.getEffectiveMask() & 0xFFFF);
 	}
 
 	public static void processColored() {

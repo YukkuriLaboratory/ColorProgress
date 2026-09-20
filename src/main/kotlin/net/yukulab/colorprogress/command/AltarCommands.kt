@@ -41,6 +41,11 @@ object AltarCommands {
                     .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                     .then(colorCommands(buildContext))
                     .then(
+                        Commands.literal("grayscale")
+                            .then(Commands.literal("on").executes { setGrayscale(it.source, true) })
+                            .then(Commands.literal("off").executes { setGrayscale(it.source, false) }),
+                    )
+                    .then(
                         Commands.literal("boss")
                             .then(Commands.literal("unlock").executes { unlockBoss(it.source) })
                             .then(Commands.literal("start").executes { startBoss(it.source) }),
@@ -86,6 +91,15 @@ object AltarCommands {
             { Component.translatable("commands.colorprogress.altar.place.success", target.x, target.y, target.z) },
             true,
         )
+        return 1
+    }
+
+    private fun setGrayscale(source: CommandSourceStack, forced: Boolean): Int {
+        val state = ColorProgressState.get(source.server)
+        state.setGrayscaleForced(forced)
+        UnlockSync.broadcast(source.server, state.unlockedMask(), state.counts())
+        val action = if (forced) "on" else "off"
+        source.sendSuccess({ Component.translatable("commands.colorprogress.grayscale.$action.success") }, true)
         return 1
     }
 

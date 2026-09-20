@@ -10,6 +10,13 @@ object ClientUnlockState {
         private set
 
     @Volatile
+    var grayscaleForced: Boolean = false
+        private set
+
+    val effectiveMask: Int
+        get() = if (grayscaleForced) 0 else unlockedMask
+
+    @Volatile
     var counts: IntArray = IntArray(16)
         private set
 
@@ -39,6 +46,7 @@ object ClientUnlockState {
         required: List<Int>,
         offered: List<List<Identifier>> = List(16) { emptyList() },
         bossUnlocked: Boolean = false,
+        grayscaleForced: Boolean = false,
     ) {
         require(offered.size == 16) { "Unlock state must contain exactly 16 offered lists" }
         unlockedMask = mask
@@ -46,6 +54,7 @@ object ClientUnlockState {
         this.required = required.toIntArray()
         this.offered = offered.map { it.toList() }
         this.bossUnlocked = bossUnlocked
+        this.grayscaleForced = grayscaleForced
     }
 
     fun notify(mask: Int) {

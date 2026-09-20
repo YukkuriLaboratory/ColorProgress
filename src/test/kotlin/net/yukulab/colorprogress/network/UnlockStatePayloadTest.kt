@@ -16,7 +16,8 @@ import org.junit.jupiter.api.Test
 class UnlockStatePayloadTest {
     @Test
     fun `boss unlock boolean is appended and roundtrips both states`() {
-        for (bossUnlocked in listOf(false, true)) {
+        val flagStates = listOf(false, true).flatMap { boss -> listOf(false, true).map { forced -> boss to forced } }
+        for ((bossUnlocked, grayscaleForced) in flagStates) {
             val buf = buffer()
             val encoded = buffer()
             try {
@@ -28,9 +29,11 @@ class UnlockStatePayloadTest {
                 buf.writeVarInt(16)
                 repeat(16) { buf.writeVarInt(0) }
                 buf.writeBoolean(bossUnlocked)
+                buf.writeBoolean(grayscaleForced)
                 val decoded = UnlockStateS2CPayload.CODEC.decode(buf)
                 assertEquals(bossUnlocked, decoded.bossUnlocked)
-                assertEquals(0, buf.readableBytes(), "The appended boss gate must be consumed")
+                assertEquals(grayscaleForced, decoded.grayscaleForced)
+                assertEquals(0, buf.readableBytes(), "The appended boss gate and grayscale flag must be consumed")
                 assertEquals(5, decoded.unlockedMask)
                 assertEquals((0..15).toList(), decoded.counts)
                 assertEquals((0..15).toList(), decoded.requiredCounts)
@@ -44,6 +47,7 @@ class UnlockStatePayloadTest {
                 assertEquals(16, encoded.readVarInt())
                 repeat(16) { assertEquals(0, encoded.readVarInt()) }
                 assertEquals(bossUnlocked, encoded.readBoolean())
+                assertEquals(grayscaleForced, encoded.readBoolean())
                 assertEquals(0, encoded.readableBytes())
             } finally {
                 buf.release()
@@ -74,6 +78,7 @@ class UnlockStatePayloadTest {
                 }
                 buf.writeVarInt(size)
                 repeat(size) { buf.writeVarInt(0) }
+                buf.writeBoolean(false)
                 buf.writeBoolean(false)
                 val error = assertThrows(IllegalArgumentException::class.java) {
                     UnlockStateS2CPayload.CODEC.decode(buf)

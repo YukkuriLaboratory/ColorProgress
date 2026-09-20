@@ -22,6 +22,8 @@
   "commands.colorprogress.color.remove.missing": "No color override exists for %s.",
   "commands.colorprogress.color.remove.success": "Color override removed: %s",
   "commands.colorprogress.color.save_failed": "Unable to save color assignments. See the server log.",
+  "commands.colorprogress.grayscale.off.success": "Forced world grayscale disabled.",
+  "commands.colorprogress.grayscale.on.success": "Forced world grayscale enabled.",
   "container.colorprogress.altar": "Altar",
   "entity.colorprogress.gontaro": "Gontaro",
   "item.colorprogress.color_brush": "Color Brush",

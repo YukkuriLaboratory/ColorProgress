@@ -30,6 +30,8 @@ internal val langEntries = listOf(
     LangEntry("commands.colorprogress.boss.start.already_active", "The boss fight is already active.", "ボス戦はすでに開始されています。"),
     LangEntry("commands.colorprogress.boss.start.unavailable", "The boss arena is unavailable.", "ボスアリーナを利用できません。"),
     LangEntry("commands.colorprogress.boss.start.success", "Boss fight started.", "ボス戦を開始しました。"),
+    LangEntry("commands.colorprogress.grayscale.on.success", "Forced world grayscale enabled.", "世界のグレースケール強制表示をONにしました。"),
+    LangEntry("commands.colorprogress.grayscale.off.success", "Forced world grayscale disabled.", "世界のグレースケール強制表示をOFFにしました。"),
     LangEntry("message.colorprogress.chase.locked", "Boss content is still locked.", "ボスコンテンツはまだ解放されていません。"),
     LangEntry("message.colorprogress.chase.missing_altar", "No altar position is registered.", "祭壇の位置が登録されていません。"),
     LangEntry("message.colorprogress.chase.blocked", "There is no room for a portal next to the altar.", "祭壇のそばにポータルを設置する空間がありません。"),

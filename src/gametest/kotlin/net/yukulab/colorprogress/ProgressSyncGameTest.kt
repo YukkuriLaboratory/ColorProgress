@@ -6,9 +6,11 @@ import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking
 import net.minecraft.core.BlockPos
+import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.resources.Identifier
 import net.minecraft.server.level.ServerPlayer
+import net.minecraft.server.permissions.LevelBasedPermissionSet
 import net.minecraft.world.item.DyeColor
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
@@ -16,6 +18,7 @@ import net.minecraft.world.level.Level
 import net.minecraft.world.level.dimension.DimensionType
 import net.minecraft.world.level.storage.LevelResource
 import net.minecraft.world.level.storage.SavedDataStorage
+import net.yukulab.colorprogress.altar.AltarBlock
 import net.yukulab.colorprogress.altar.AltarBlockEntity
 import net.yukulab.colorprogress.altar.AltarMenu
 import net.yukulab.colorprogress.network.UnlockSync
@@ -24,6 +27,104 @@ import net.yukulab.colorprogress.registry.ModBlocks
 import net.yukulab.colorprogress.state.ColorProgressState
 
 class ProgressSyncGameTest {
+    @GameTest
+    fun grayscaleCommandTogglesForcedState(helper: GameTestHelper) {
+        val state = ColorProgressState.get(helper.level.server)
+        val previous = state.grayscaleForced
+        try {
+            state.setGrayscaleForced(false)
+            grayscaleCommand(helper, "on")
+            check(state.grayscaleForced) { "grayscale on must enable the persistent forced flag" }
+            grayscaleCommand(helper, "off")
+            check(!state.grayscaleForced) { "grayscale off must disable the persistent forced flag" }
+        } finally {
+            state.setGrayscaleForced(previous)
+        }
+        helper.succeed()
+    }
+
+    @GameTest(maxTicks = 100)
+    fun grayscaleCommandPersistsToDiskAndReloads(helper: GameTestHelper) {
+        val server = helper.level.server
+        val overworld = server.overworld()
+        val state = ColorProgressState.get(server)
+        val previous = state.grayscaleForced
+        try {
+            state.setGrayscaleForced(false)
+            overworld.dataStorage.saveAndJoin()
+            grayscaleCommand(helper, "on")
+            overworld.dataStorage.saveAndJoin()
+            check(!state.isDirty) { "save must clear the dirty flag" }
+            val reloaded = SavedDataStorage(
+                DimensionType.getStorageFolder(Level.OVERWORLD, server.getWorldPath(LevelResource.ROOT)).resolve("data"),
+                server.fixerUpper,
+                overworld.registryAccess(),
+            ).computeIfAbsent(ColorProgressState.TYPE)
+            check(reloaded.grayscaleForced) { "grayscale on must survive a fresh SavedDataStorage reload" }
+        } finally {
+            state.setGrayscaleForced(previous)
+            overworld.dataStorage.saveAndJoin()
+        }
+        helper.succeed()
+    }
+
+    @GameTest(maxTicks = 100)
+    fun lastAltarOfferingForcesGrayscaleAndRemovesFox(helper: GameTestHelper) {
+        val config = AutoConfig.getConfigHolder(ModConfig::class.java).config
+        val requirements = config.requiredTypesPerColor.copy()
+        val state = ColorProgressState.get(helper.level.server)
+        val unlocked = state.unlocked.toSet()
+        val offered = state.offered
+        val forced = state.grayscaleForced
+        val altarPos = state.altarPos
+        try {
+            DyeColor.entries.forEach { color ->
+                state.removeUnlocked(color)
+                state.removeOffered(color)
+                config.requiredTypesPerColor.set(color, 1)
+            }
+            state.setGrayscaleForced(false)
+            val position = BlockPos(1, 1, 1)
+            helper.setBlock(position, ModBlocks.ALTAR)
+            state.setAltarPos(helper.absolutePos(position))
+            val altar = helper.getBlockEntity(position, AltarBlockEntity::class.java)
+
+            @Suppress("DEPRECATION")
+            val player = helper.makeMockServerPlayerInLevel()
+            val menu = AltarMenu(1, player.inventory, altar)
+            DyeColor.entries.forEachIndexed { index, color ->
+                check(!state.grayscaleForced) { "grayscale must not be forced before the final offering" }
+                check(helper.getBlockState(position).getValue(AltarBlock.FOX))
+                val wool = BuiltInRegistries.ITEM.getValue(Identifier.parse("minecraft:${color.getName()}_wool"))
+                altar.container.setItem(0, ItemStack(wool))
+                check(menu.clickMenuButton(player, 0))
+                check(altar.container.getItem(0).isEmpty)
+                check(color in state.unlocked) { "$color wool must unlock its color" }
+                check(state.unlocked.size == index + 1)
+            }
+            check(state.allColorsUnlocked())
+            check(!helper.getBlockState(position).getValue(AltarBlock.FOX)) { "final unlock must remove the altar fox" }
+            check(state.grayscaleForced) { "final altar unlock must force grayscale" }
+        } finally {
+            DyeColor.entries.forEach { color ->
+                state.removeUnlocked(color)
+                state.removeOffered(color)
+            }
+            unlocked.forEach(state::unlock)
+            offered.forEach { (color, items) -> items.forEach { state.addOffered(color, it) } }
+            state.setGrayscaleForced(forced)
+            state.setAltarPos(altarPos)
+            config.requiredTypesPerColor = requirements
+        }
+        helper.succeed()
+    }
+
+    private fun grayscaleCommand(helper: GameTestHelper, action: String) {
+        val server = helper.level.server
+        val source = server.createCommandSourceStack().withPermission(LevelBasedPermissionSet.GAMEMASTER)
+        server.commands.performPrefixedCommand(source, "colorprogress grayscale $action")
+    }
+
     @GameTest(maxTicks = 100)
     fun unlockedStatePersistsToDiskAndReloadsFromStorage(helper: GameTestHelper) {
         val server = helper.level.server

@@ -20,6 +20,8 @@ import net.yukulab.colorprogress.id
  *   types for the color at ordinal i.
  * - [requiredCounts] has exactly 16 entries; `requiredCounts[i]` is the server-configured
  *   number of distinct item types required to unlock the color at ordinal i.
+ * - [grayscaleForced] forces grayscale rendering without changing [unlockedMask].
+ *   It is encoded last, after [bossUnlocked].
  */
 data class UnlockStateS2CPayload(
     val unlockedMask: Int,
@@ -27,6 +29,7 @@ data class UnlockStateS2CPayload(
     val requiredCounts: List<Int>,
     val offered: List<List<Identifier>> = List(16) { emptyList() },
     val bossUnlocked: Boolean = false,
+    val grayscaleForced: Boolean = false,
 ) : CustomPacketPayload {
     override fun type(): CustomPacketPayload.Type<out CustomPacketPayload> = TYPE
 
@@ -53,11 +56,13 @@ data class UnlockStateS2CPayload(
                 UnlockStateS2CPayload::offered,
                 ByteBufCodecs.BOOL,
                 UnlockStateS2CPayload::bossUnlocked,
-                { unlockedMask, counts, requiredCounts, offered, bossUnlocked ->
+                ByteBufCodecs.BOOL,
+                UnlockStateS2CPayload::grayscaleForced,
+                { unlockedMask, counts, requiredCounts, offered, bossUnlocked, grayscaleForced ->
                     require(counts.size == 16) { "Unlock state payload must contain exactly 16 counts" }
                     require(requiredCounts.size == 16) { "Unlock state payload must contain exactly 16 required counts" }
                     require(offered.size == 16) { "Unlock state payload must contain exactly 16 offered lists" }
-                    UnlockStateS2CPayload(unlockedMask, counts, requiredCounts, offered, bossUnlocked)
+                    UnlockStateS2CPayload(unlockedMask, counts, requiredCounts, offered, bossUnlocked, grayscaleForced)
                 },
             )
     }

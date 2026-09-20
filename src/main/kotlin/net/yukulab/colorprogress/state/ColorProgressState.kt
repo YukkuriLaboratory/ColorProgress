@@ -17,11 +17,25 @@ class ColorProgressState private constructor(
     private val unlockedState: EnumSet<DyeColor>,
     private val offeredState: MutableMap<DyeColor, MutableList<Identifier>>,
     private var altarPosition: BlockPos?,
+    private var grayscaleForcedState: Boolean = false,
 ) : SavedData() {
     constructor() : this(EnumSet.noneOf(DyeColor::class.java), mutableMapOf(), null)
 
     val altarPos: BlockPos?
         get() = altarPosition
+
+    @set:JvmName("setGrayscaleForcedValue")
+    var grayscaleForced: Boolean
+        get() = grayscaleForcedState
+        private set(value) {
+            grayscaleForcedState = value
+        }
+
+    fun setGrayscaleForced(forced: Boolean) {
+        if (grayscaleForced == forced) return
+        grayscaleForced = forced
+        setDirty()
+    }
 
     fun setAltarPos(pos: BlockPos?) {
         altarPosition = pos?.immutable()
@@ -93,6 +107,7 @@ class ColorProgressState private constructor(
                         state.offeredState.map { (color, itemIds) -> OfferedItems(color, itemIds.toList()) }
                     },
                     BlockPos.CODEC.optionalFieldOf("altar_pos").forGetter { Optional.ofNullable(it.altarPosition) },
+                    Codec.BOOL.optionalFieldOf("grayscale_forced", false).forGetter(ColorProgressState::grayscaleForced),
                 ).apply(instance, ::fromSerialized)
         }
 
@@ -110,10 +125,12 @@ class ColorProgressState private constructor(
             unlocked: List<DyeColor>,
             offered: List<OfferedItems>,
             altarPos: Optional<BlockPos>,
+            grayscaleForced: Boolean,
         ): ColorProgressState = ColorProgressState(
             EnumSet.copyOf(unlocked.ifEmpty { EnumSet.noneOf(DyeColor::class.java) }),
             offered.associateTo(mutableMapOf()) { entry -> entry.color to entry.itemIds.toMutableList() },
             altarPos.orElse(null),
+            grayscaleForced,
         )
     }
 }

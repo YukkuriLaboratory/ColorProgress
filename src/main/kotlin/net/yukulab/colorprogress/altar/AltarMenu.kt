@@ -83,6 +83,7 @@ class AltarMenu(containerId: Int, playerInventory: Inventory, private val blockE
             is OfferResult.Unlocked -> {
                 consumeOffering()
                 if (state.allColorsUnlocked()) {
+                    state.setGrayscaleForced(true)
                     state.altarPos?.let { pos ->
                         val level = player.level()
                         val altarState = level.getBlockState(pos)
