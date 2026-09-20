@@ -90,6 +90,27 @@ internal val langEntries = listOf(
             "minimum: 1).",
         "現在のボスフェーズの経過中、N tick ごとにアリーナ内の生存プレイヤー全員へブレスを放ちます(既定: 100、最小: 1)。",
     ),
+    LangEntry(
+        "text.autoconfig.colorprogress/general.option.bossMaxHealth",
+        "Boss max health",
+        "ボスの最大体力",
+    ),
+    LangEntry(
+        "text.autoconfig.colorprogress/general.option.bossMaxHealth.@Tooltip",
+        "Set the boss's maximum health for boss fights (default: 640; minimum: 1).",
+        "ボス戦でのボスの最大体力を設定します(既定: 640、最小: 1)。",
+    ),
+    LangEntry(
+        "text.autoconfig.colorprogress/general.option.bossSummonCount",
+        "Summoned mobs per species",
+        "フェーズごとの各種召喚モブ数",
+    ),
+    LangEntry(
+        "text.autoconfig.colorprogress/general.option.bossSummonCount.@Tooltip",
+        "Number of mobs summoned per species in each boss phase (default: 4; minimum: 1). " +
+            "TNT flood phases always summon 16 regardless.",
+        "ボス各フェーズで1種類あたり召喚されるモブの数を設定します(既定: 4、最小: 1)。TNTフェーズはこの値に関係なく常に16体です。",
+    ),
     LangEntry("text.autoconfig.colorprogress/general.option.requiredTypesPerColor.white", "White", "白色"),
     LangEntry("text.autoconfig.colorprogress/general.option.requiredTypesPerColor.orange", "Orange", "橙色"),
     LangEntry("text.autoconfig.colorprogress/general.option.requiredTypesPerColor.magenta", "Magenta", "赤紫色"),

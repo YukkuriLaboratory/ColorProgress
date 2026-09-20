@@ -60,6 +60,18 @@ class ConfigLangClientGameTest : FabricClientGameTest {
                 "Fire breath at all surviving players in the arena every N ticks",
                 "ごとにアリーナ内の生存プレイヤー全員へブレスを放ちます",
             ),
+            Translation("option.bossMaxHealth", "Boss max health", "ボスの最大体力"),
+            Translation(
+                "option.bossMaxHealth.@Tooltip",
+                "Set the boss's maximum health for boss fights",
+                "ボス戦でのボスの最大体力を設定します",
+            ),
+            Translation("option.bossSummonCount", "Summoned mobs per species", "フェーズごとの各種召喚モブ数"),
+            Translation(
+                "option.bossSummonCount.@Tooltip",
+                "Number of mobs summoned per species in each boss phase",
+                "1種類あたり召喚されるモブの数",
+            ),
             Translation("option.requiredTypesPerColor.white", "White", "白色"),
             Translation("option.requiredTypesPerColor.orange", "Orange", "橙色"),
             Translation("option.requiredTypesPerColor.magenta", "Magenta", "赤紫色"),
