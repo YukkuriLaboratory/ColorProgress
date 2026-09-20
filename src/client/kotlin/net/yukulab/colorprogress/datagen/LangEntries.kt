@@ -74,41 +74,42 @@ internal val langEntries = listOf(
         "Map each dye color name to the number of distinct item types that must be offered at the altar to unlock it (default: 16).",
         "染料の色名ごとに、解放に必要な供物の種類数を設定します。祭壇に同じ種類を複数捧げても増えません。既定は各色16種類です。",
     ),
+    LangEntry("text.autoconfig.colorprogress/general.option.gontaro", "Gontaro boss", "ボス「ゴンたろう」"),
     LangEntry(
-        "text.autoconfig.colorprogress/general.option.bossForcedPhaseTicks",
+        "text.autoconfig.colorprogress/general.option.gontaro.forcedPhaseTicks",
         "Summon timeout per boss phase (ticks)",
         "ボス各フェーズの召喚体クリアまでの時間(tick)",
     ),
     LangEntry(
-        "text.autoconfig.colorprogress/general.option.bossForcedPhaseTicks.@Tooltip",
+        "text.autoconfig.colorprogress/general.option.gontaro.forcedPhaseTicks.@Tooltip",
         "Clear all summoned mobs once this many ticks have passed in the current boss phase (default: 24000; " +
             "minimum: 1).",
         "現在のボスフェーズの経過時間に達すると召喚体を全て消去します(既定: 24000、最小: 1)。",
     ),
-    LangEntry("text.autoconfig.colorprogress/general.option.bossBreathIntervalTicks", "Boss breath interval (ticks)", "ボスのブレス間隔(tick)"),
+    LangEntry("text.autoconfig.colorprogress/general.option.gontaro.breathIntervalTicks", "Boss breath interval (ticks)", "ボスのブレス間隔(tick)"),
     LangEntry(
-        "text.autoconfig.colorprogress/general.option.bossBreathIntervalTicks.@Tooltip",
+        "text.autoconfig.colorprogress/general.option.gontaro.breathIntervalTicks.@Tooltip",
         "Fire breath at all surviving players in the arena every N ticks of the current boss phase (default: 100; " +
             "minimum: 1).",
         "現在のボスフェーズの経過中、N tick ごとにアリーナ内の生存プレイヤー全員へブレスを放ちます(既定: 100、最小: 1)。",
     ),
     LangEntry(
-        "text.autoconfig.colorprogress/general.option.bossMaxHealth",
+        "text.autoconfig.colorprogress/general.option.gontaro.maxHealth",
         "Boss max health",
         "ボスの最大体力",
     ),
     LangEntry(
-        "text.autoconfig.colorprogress/general.option.bossMaxHealth.@Tooltip",
+        "text.autoconfig.colorprogress/general.option.gontaro.maxHealth.@Tooltip",
         "Set the boss's maximum health for boss fights (default: 640; minimum: 1).",
         "ボス戦でのボスの最大体力を設定します(既定: 640、最小: 1)。",
     ),
     LangEntry(
-        "text.autoconfig.colorprogress/general.option.bossSummonCount",
+        "text.autoconfig.colorprogress/general.option.gontaro.summonCount",
         "Summoned mobs per species",
         "フェーズごとの各種召喚モブ数",
     ),
     LangEntry(
-        "text.autoconfig.colorprogress/general.option.bossSummonCount.@Tooltip",
+        "text.autoconfig.colorprogress/general.option.gontaro.summonCount.@Tooltip",
         "Number of mobs summoned per species in each boss phase (default: 4; minimum: 1). " +
             "TNT flood phases always summon 16 regardless.",
         "ボス各フェーズで1種類あたり召喚されるモブの数を設定します(既定: 4、最小: 1)。TNTフェーズはこの値に関係なく常に16体です。",

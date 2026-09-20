@@ -14,14 +14,9 @@ private val logger = LoggerFactory.getLogger(MOD_ID)
 // top-level colorprogress.toml.
 @Config(name = "$MOD_ID/general")
 class ModConfig : ConfigData {
-    var bossForcedPhaseTicks: Int = 24000
-    var bossBreathIntervalTicks: Int = 100
-
-    /** ボスの最大体力。 */
-    var bossMaxHealth: Int = 640
-
-    /** フェーズごとの各種召喚モブ数(種ごと)。赤フェーズのTNT(16)には影響しない。 */
-    var bossSummonCount: Int = 4
+    /** ボス「ゴンたろう」関連の設定。汎用ボスの対応色(bossColors)とは別物。 */
+    @ConfigEntry.Gui.CollapsibleObject
+    var gontaro: GontaroBoss = GontaroBoss()
 
     @ConfigEntry.Gui.CollapsibleObject
     var requiredTypesPerColor: RequiredTypesPerColor = RequiredTypesPerColor()
@@ -122,6 +117,17 @@ class ModConfig : ConfigData {
         } else {
             id to color
         }
+    }
+
+    class GontaroBoss {
+        var forcedPhaseTicks: Int = 24000
+        var breathIntervalTicks: Int = 100
+
+        /** ボスの最大体力。 */
+        var maxHealth: Int = 640
+
+        /** フェーズごとの各種召喚モブ数(種ごと)。赤フェーズのTNT(16)には影響しない。 */
+        var summonCount: Int = 4
     }
 
     @ConfigEntry.Gui.CollapsibleObject

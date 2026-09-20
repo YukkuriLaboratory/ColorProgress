@@ -47,8 +47,11 @@ ModMenu の設定ボタン（Cloth Config）または `config/colorprogress/gene
 
 - `requiredTypesPerColor`: 色ごとの解放に必要なアイテム種類数（既定: 各色 16）
 - `bossColors`: ボスと対応色のマッピング（`エンティティID=色名` のリスト。既定: `minecraft:wither=black`, `minecraft:ender_dragon=purple`, `minecraft:evoker=gray`, `minecraft:piglin_brute=yellow`, `minecraft:elder_guardian=cyan`, `minecraft:warden=green`）
-- `bossMaxHealth`: ボス「ゴンたろう」の最大体力（既定: 640）
-- `bossSummonCount`: ボス戦フェーズごとの各種召喚モブ数（既定: 4。赤フェーズで降らせる着火済みTNTは16個固定でこの設定の影響を受けません）
+- `gontaro`: ボス「ゴンたろう」関連の設定（汎用ボスの対応色 `bossColors` とは別枠の折りたたみカテゴリ）
+    - `gontaro.maxHealth`: 最大体力（既定: 640）
+    - `gontaro.summonCount`: ボス戦フェーズごとの各種召喚モブ数（既定: 4。赤フェーズで降らせる着火済みTNTは16個固定でこの設定の影響を受けません）
+    - `gontaro.forcedPhaseTicks`: 現在のフェーズの経過時間に達すると召喚体を全て消去する時間 tick（既定: 24000）
+    - `gontaro.breathIntervalTicks`: ブレス発射間隔 tick（既定: 100）
 - `restrictions`: 未解放色の各使用制限の ON/OFF（11 カテゴリのトグル。詳しくは次節）
 - `autoDeployShaderpack`: Iris 導入時に同梱シェーダーパックを自動デプロイ・有効化するか（既定: true。Iris を他の用途に使っていて自動選択を外したい場合は false に）
 - `craftingExemptRecipes`: クラフト制限から免除するレシピ ID の一覧（既定: 空）

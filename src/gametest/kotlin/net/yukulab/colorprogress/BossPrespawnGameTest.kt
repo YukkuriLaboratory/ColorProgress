@@ -101,7 +101,7 @@ class BossPrespawnGameTest {
         state.defeatedOnce = false
         val boss = prespawn(arena)
         check(boss.position().distanceToSqr(net.minecraft.world.phys.Vec3(8.0, 7.0, 8.0)) < 0.0001)
-        val maxHealth = AutoConfig.getConfigHolder(ModConfig::class.java).config.bossMaxHealth.coerceAtLeast(1).toFloat()
+        val maxHealth = AutoConfig.getConfigHolder(ModConfig::class.java).config.gontaro.maxHealth.coerceAtLeast(1).toFloat()
         check(boss.maxHealth == maxHealth && boss.health == maxHealth)
         check(prespawn(arena) === boss) { "Repeated idle ticks must reuse the same boss" }
         repeat(10) { boss.tick() }
@@ -133,7 +133,7 @@ class BossPrespawnGameTest {
         val target = player(arena)
         val playerHealth = target.health
         val bossHealth = boss.health
-        val interval = AutoConfig.getConfigHolder(ModConfig::class.java).config.bossBreathIntervalTicks.coerceAtLeast(1)
+        val interval = AutoConfig.getConfigHolder(ModConfig::class.java).config.gontaro.breathIntervalTicks.coerceAtLeast(1)
         state.phaseStartTick = arena.server.overworld().gameTime - interval
         repeat(20) {
             boss.tick()

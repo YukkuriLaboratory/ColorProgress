@@ -27,7 +27,7 @@ object BossSummonSpawner {
 
     fun spawn(arena: ServerLevel, boss: GontaroEntity, phase: BossPhase): Set<UUID> {
         val ids = mutableSetOf<UUID>()
-        val count = AutoConfig.getConfigHolder(ModConfig::class.java).config.bossSummonCount.coerceAtLeast(1)
+        val count = AutoConfig.getConfigHolder(ModConfig::class.java).config.gontaro.summonCount.coerceAtLeast(1)
         val total = if (phase.tntFlood) 16 else phase.summons.size * count
         var index = 0
         fun place(entity: Entity) {

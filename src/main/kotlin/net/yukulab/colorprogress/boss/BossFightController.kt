@@ -34,7 +34,7 @@ object BossFightController {
         state.phaseCumulativeDamage = 0f
         val boss = boss(arena) ?: newBoss(arena)
         val config = AutoConfig.getConfigHolder(ModConfig::class.java).config
-        val maxHealth = config.bossMaxHealth.coerceAtLeast(1)
+        val maxHealth = config.gontaro.maxHealth.coerceAtLeast(1)
         boss.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH)?.baseValue = maxHealth.toDouble()
         boss.health = maxHealth.toFloat()
         enterPhase(arena, state, boss)
@@ -57,7 +57,7 @@ object BossFightController {
             state.currentPhase = 1
             state.phaseCumulativeDamage = 0f
             state.phaseStartTick = now(server)
-            val maxHealth = config.bossMaxHealth.coerceAtLeast(1)
+            val maxHealth = config.gontaro.maxHealth.coerceAtLeast(1)
             boss.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH)?.baseValue = maxHealth.toDouble()
             boss.health = maxHealth.toFloat()
             boss.setPhase(1)
@@ -73,9 +73,9 @@ object BossFightController {
             BossSummonMaintainer.maintain(arena, boss, state.summonAliveIds, players)
         }
         val elapsed = now(server) - state.phaseStartTick
-        if (elapsed >= config.bossForcedPhaseTicks.coerceAtLeast(1)) clearSummons(arena, state)
+        if (elapsed >= config.gontaro.forcedPhaseTicks.coerceAtLeast(1)) clearSummons(arena, state)
         boss.setPhase(state.currentPhase)
-        if (elapsed > 0 && elapsed % config.bossBreathIntervalTicks.coerceAtLeast(1) == 0L) {
+        if (elapsed > 0 && elapsed % config.gontaro.breathIntervalTicks.coerceAtLeast(1) == 0L) {
             players.forEach(boss::fireBreathAt)
         }
     }
@@ -134,7 +134,7 @@ object BossFightController {
     private fun newBoss(arena: ServerLevel): GontaroEntity = GontaroEntity(ModEntities.GONTARO, arena).also {
         it.setPos(8.0, 7.0, 8.0)
         val config = AutoConfig.getConfigHolder(ModConfig::class.java).config
-        val maxHealth = config.bossMaxHealth.coerceAtLeast(1)
+        val maxHealth = config.gontaro.maxHealth.coerceAtLeast(1)
         it.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH)?.baseValue = maxHealth.toDouble()
         it.health = maxHealth.toFloat()
         arena.addFreshEntity(it)

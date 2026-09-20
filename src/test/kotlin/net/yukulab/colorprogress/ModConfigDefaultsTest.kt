@@ -10,8 +10,8 @@ class ModConfigDefaultsTest {
     fun `defaults cover all colors bosses exemptions shader deployment and restrictions`() {
         val config = ModConfig()
 
-        assertEquals(640, config.bossMaxHealth)
-        assertEquals(4, config.bossSummonCount)
+        assertEquals(640, config.gontaro.maxHealth)
+        assertEquals(4, config.gontaro.summonCount)
         DyeColor.entries.forEach { assertEquals(16, config.requiredTypesFor(it)) }
         assertEquals(
             listOf(

@@ -48,7 +48,7 @@ class BossConfigGameTest {
     fun configuredMaxHealth(helper: GameTestHelper) {
         val config = AutoConfig.getConfigHolder(ModConfig::class.java).config
         try {
-            config.bossMaxHealth = 320
+            config.gontaro.maxHealth = 320
             encounter(helper) { boss ->
                 check(boss.health == 320f) { "Configured boss health: expected 320, got ${boss.health}" }
                 check(boss.getAttributeValue(Attributes.MAX_HEALTH) == 320.0) {
@@ -56,7 +56,7 @@ class BossConfigGameTest {
                 }
             }
         } finally {
-            config.bossMaxHealth = 640
+            config.gontaro.maxHealth = 640
         }
         helper.succeed()
     }

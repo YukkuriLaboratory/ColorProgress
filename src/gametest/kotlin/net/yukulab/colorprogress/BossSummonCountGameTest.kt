@@ -42,7 +42,7 @@ class BossSummonCountGameTest {
         val boss = helper.spawn(ModEntities.GONTARO, BlockPos(1, 30, 1))
         var ids = emptySet<UUID>()
         try {
-            config.bossSummonCount = count
+            config.gontaro.summonCount = count
             ids = BossSummonSpawner.spawn(helper.level, boss, phase)
             check(ids.size == expected) { "$phase returned ${ids.size} summon UUIDs, expected $expected" }
             val entities = helper.level.allEntities.filter { it.uuid in ids }.toList()
@@ -54,7 +54,7 @@ class BossSummonCountGameTest {
             check(taggedIds == ids) { "World summon tags must match the returned UUID set" }
             verify(entities)
         } finally {
-            config.bossSummonCount = 4
+            config.gontaro.summonCount = 4
             ids.forEach { helper.level.getEntity(it)?.discard() }
             // Also clean partial spawns if spawn() throws before returning its UUID set.
             helper.level.allEntities.filter {
