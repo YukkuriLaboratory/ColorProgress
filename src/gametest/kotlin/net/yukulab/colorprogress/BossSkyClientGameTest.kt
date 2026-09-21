@@ -2,23 +2,30 @@ package net.yukulab.colorprogress
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext
+import net.minecraft.client.Minecraft
 import net.minecraft.core.BlockPos
 import net.minecraft.world.item.DyeColor
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 import net.minecraft.world.level.GameType
+import net.minecraft.world.level.Level
 import net.minecraft.world.level.block.Blocks
 import net.yukulab.colorprogress.boss.BossFightState
 import net.yukulab.colorprogress.boss.BossPhase
 import net.yukulab.colorprogress.boss.ClientBossState
 import net.yukulab.colorprogress.bossdim.ModBossDimension
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.Rgb
+import net.yukulab.colorprogress.support.ClientShaderTestSupport.SHADER_STATE_TIMEOUT_TICKS
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.applyMask
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.readScreenshot
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.setIrisShadersEnabled
+import net.yukulab.colorprogress.support.ClientShaderTestSupport.setShaderState
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.takeScreenshot
+import net.yukulab.colorprogress.support.ClientShaderTestSupport.waitForSceneCompiledAndVisible
 import org.apache.commons.lang3.function.FailableConsumer
 import java.awt.image.BufferedImage
+import java.util.function.Predicate
+import kotlin.math.abs
 
 class BossSkyClientGameTest : FabricClientGameTest {
     override fun runTest(context: ClientGameTestContext) {
@@ -54,10 +61,12 @@ class BossSkyClientGameTest : FabricClientGameTest {
             world.connection.waitForChunksRender()
             applyMask(context, 0)
             setIrisShadersEnabled(context, false)
+            waitForSceneCompiledAndVisible(context, BlockPos(0, 127, 2))
             val baseline = readScreenshot(takeScreenshot(context, "boss-arena-vanilla"))
             assertSky(baseline, BossPhase.GREEN)
-            setIrisShadersEnabled(context, true)
+            setShaderState(context, 0)
             world.connection.waitForChunksRender(false)
+            waitForSceneCompiledAndVisible(context, BlockPos(0, 127, 2))
             val locked = readScreenshot(takeScreenshot(context, "boss-arena-all-locked"))
             assertRed(baseline, locked, false)
             assertRed(baseline, locked, true)
@@ -78,6 +87,7 @@ class BossSkyClientGameTest : FabricClientGameTest {
             }
             println("Boss sky phase sweep: IrisReloader.reloadCount after=${IrisReloader.reloadCount}")
             applyMask(context, 65535)
+            waitForSceneCompiledAndVisible(context, BlockPos(0, 127, 2))
             val unlocked = readScreenshot(takeScreenshot(context, "boss-arena-all-unlocked"))
             assertRed(locked, unlocked, false)
             assertRed(locked, unlocked, true)
@@ -87,8 +97,26 @@ class BossSkyClientGameTest : FabricClientGameTest {
                     world.connection.serverPlayer.teleportTo(server.overworld(), 0.5, 125.0, -4.5, emptySet(), 0f, 0f, false)
                 },
             )
-            context.waitTicks(80)
+            try {
+                context.waitFor(
+                    Predicate<Minecraft> { minecraft ->
+                        val position = minecraft.player?.position()
+                        minecraft.level?.dimension() == Level.OVERWORLD && position != null &&
+                            abs(position.x - 0.5) <= 0.1 &&
+                            abs(position.y - 125.0) <= 0.1 &&
+                            abs(position.z - -4.5) <= 0.1
+                    },
+                    SHADER_STATE_TIMEOUT_TICKS,
+                )
+            } catch (cause: AssertionError) {
+                throw AssertionError(
+                    "Boss arena exit timed out after ${SHADER_STATE_TIMEOUT_TICKS}t: expected OVERWORLD at (0.5, 125.0, -4.5)",
+                    cause,
+                )
+            }
             world.connection.waitForClientboundPackets()
+            world.connection.waitForChunksRender(false)
+            context.waitTicks(3)
             val exited = readScreenshot(takeScreenshot(context, "boss-arena-exit"))
             val samples = redSamples(locked, true)
             val gray = samples.count { (x, y) -> Rgb.fromArgb(exited.getRGB(x, y)).channelSpread <= 8 }
