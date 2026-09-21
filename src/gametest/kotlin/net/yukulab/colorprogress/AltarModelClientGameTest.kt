@@ -9,7 +9,7 @@ import net.minecraft.world.level.GameType
 import net.minecraft.world.level.block.Blocks
 import net.yukulab.colorprogress.registry.ModBlocks
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.Rgb
-import net.yukulab.colorprogress.support.ClientShaderTestSupport.setIrisShadersEnabled
+import net.yukulab.colorprogress.support.ClientShaderTestSupport.setShaderState
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.takeScreenshot
 import org.apache.commons.lang3.function.FailableConsumer
 import java.awt.Color
@@ -52,9 +52,10 @@ class AltarModelClientGameTest : FabricClientGameTest {
             context.input.lookAt(BlockPos(0, 66, 0))
             singleplayer.connection.waitForChunksRender()
             if (FabricLoader.getInstance().isModLoaded("iris")) {
-                setIrisShadersEnabled(context, true)
+                setShaderState(context, 65535)
+            } else {
+                net.yukulab.colorprogress.support.ClientShaderTestSupport.applyMask(context, 65535)
             }
-            net.yukulab.colorprogress.support.ClientShaderTestSupport.applyMask(context, 65535)
             singleplayer.connection.waitForChunksRender()
 
             val screenshot = takeScreenshot(context, "altar-model-test")

@@ -8,9 +8,8 @@ import net.minecraft.world.level.GameType
 import net.minecraft.world.level.block.Blocks
 import net.yukulab.colorprogress.registry.ModBlocks
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.Rgb
-import net.yukulab.colorprogress.support.ClientShaderTestSupport.applyMask
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.readScreenshot
-import net.yukulab.colorprogress.support.ClientShaderTestSupport.setIrisShadersEnabled
+import net.yukulab.colorprogress.support.ClientShaderTestSupport.setShaderState
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.takeScreenshot
 import org.apache.commons.lang3.function.FailableConsumer
 import java.awt.image.BufferedImage
@@ -47,8 +46,7 @@ class ToriiPortalParticleClientGameTest : FabricClientGameTest {
             )
             context.input.lookAt(portalPos)
             world.connection.waitForChunksRender()
-            applyMask(context, 65535)
-            setIrisShadersEnabled(context, false)
+            setShaderState(context, 65535, false)
             try {
                 context.waitTicks(60)
                 val control = purplePixels(readScreenshot(takeScreenshot(context, "$artifactPrefix-control")))
@@ -89,8 +87,7 @@ class ToriiPortalParticleClientGameTest : FabricClientGameTest {
                     "Torii PORTAL particles missing: purple=$counts, control=${control.size}, required delta >= 24"
                 }
             } finally {
-                setIrisShadersEnabled(context, true)
-                applyMask(context, 0)
+                setShaderState(context, 0, true)
             }
         }
     }

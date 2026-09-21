@@ -9,9 +9,8 @@ import net.yukulab.colorprogress.boss.BossPhase
 import net.yukulab.colorprogress.boss.GontaroBreathEntity
 import net.yukulab.colorprogress.registry.ModEntities
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.Rgb
-import net.yukulab.colorprogress.support.ClientShaderTestSupport.applyMask
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.readScreenshot
-import net.yukulab.colorprogress.support.ClientShaderTestSupport.setIrisShadersEnabled
+import net.yukulab.colorprogress.support.ClientShaderTestSupport.setShaderState
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.takeScreenshot
 import org.apache.commons.lang3.function.FailableConsumer
 
@@ -46,8 +45,7 @@ class GontaroBreathClientGameTest : FabricClientGameTest {
             world.connection.waitForClientboundPackets()
             context.input.lookAt(BlockPos(0, 121, 0))
             world.connection.waitForChunksRender()
-            applyMask(context, 65535)
-            setIrisShadersEnabled(context, false)
+            setShaderState(context, 65535, false)
             for (phase in listOf(BossPhase.GREEN, BossPhase.MAGENTA)) {
                 world.server.runOnServer(
                     FailableConsumer { server ->
