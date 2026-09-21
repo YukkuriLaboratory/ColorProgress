@@ -72,6 +72,18 @@ class AltarScreenClientGameTest : FabricClientGameTest {
     private fun scenario1(context: ClientGameTestContext) {
         open(context)
         val image = screenshot(context, "S1-layout-locked")
+        check(AltarLayout.INVENTORY_X == 27 && AltarLayout.PANEL_WIDTH - AltarLayout.INVENTORY_X - 9 * AltarLayout.SLOT_PITCH == 27)
+        for (y in AltarLayout.INVENTORY_ROWS + AltarLayout.HOTBAR_Y) {
+            expect("S1 left margin strip is panel background", image, Rect(2, y, 25, 16), 25 * 16, 25 * 16) { _, rgb ->
+                rgb.value == PANEL_BACKGROUND
+            }
+            expect("S1 right margin strip is panel background", image, Rect(189, y, 25, 16), 25 * 16, 25 * 16) { _, rgb ->
+                rgb.value == PANEL_BACKGROUND
+            }
+            expect("S1 centered inventory starts at margin end", image, Rect(AltarLayout.INVENTORY_X, y, 1, 16), 16, 16) { _, rgb ->
+                rgb.value == 0x8B8B8B
+            }
+        }
         expect(
             "S1 inventory label has no pedestal tint",
             image,
@@ -88,7 +100,7 @@ class AltarScreenClientGameTest : FabricClientGameTest {
             rgb.red > 150 && rgb.green in 30..110 && rgb.blue < 80
         }
         for (color in DyeColor.entries) {
-            val rect = AltarLayout.pedestalRect(color.ordinal)
+            val rect = AltarLayout.pedestalRect(color)
             val target = Rgb(color.textureDiffuseColor)
             expect("S1 ${color.name} pedestal tint >=8", image, rect, minimum = 8) { point, rgb ->
                 // Only the support layer: exclude the black top and transparent texture margins.
@@ -115,14 +127,30 @@ class AltarScreenClientGameTest : FabricClientGameTest {
 
     private fun scenario2(context: ClientGameTestContext) {
         open(context)
+        // Keep the offer button inactive in both captures; only the plaque should change.
+        state(context, 1 shl DyeColor.LIGHT_BLUE.ordinal)
         val empty = screenshot(context, "S2-empty")
         setInput(context, true)
         val filled = screenshot(context, "S2-red-input")
         diff("S2 red color-name text appears >=8", empty, filled, AltarLayout.COLOR_NAME_ZONE, 8)
+        setInput(context, true, DyeColor.LIGHT_BLUE)
+        val lightBlue = screenshot(context, "S2-light-blue-input")
+        expect("S2 light-blue plaque text drawn", lightBlue, AltarLayout.COLOR_NAME_ZONE, 8) { point, rgb ->
+            rgb.value == 0xFFFFFF && rgb.value != Rgb(empty.getRGB(LEFT + point.first, TOP + point.second)).value
+        }
+        diff("S2 light-blue input backing unchanged", empty, lightBlue, AltarLayout.INPUT_BACKING, 0, 0, AltarLayout.INPUT_SLOT)
+        diff("S2 light-blue offer button unchanged", empty, lightBlue, AltarLayout.OFFER_BUTTON, 0, 0)
+        diff(
+            "S2 light-blue inventory label unchanged",
+            empty,
+            lightBlue,
+            Rect(AltarLayout.INVENTORY_X, AltarLayout.INVENTORY_LABEL_Y - 9, 80, 9),
+            0,
+            0,
+        )
         setInput(context, false)
         val cleared = screenshot(context, "S2-cleared")
         diff("S2 empty text restores exactly", empty, cleared, AltarLayout.COLOR_NAME_ZONE, 0, 0)
-        expect("S2 empty text has no drawn pixels", cleared, AltarLayout.COLOR_NAME_ZONE, 0, 0) { _, rgb -> rgb.value != PANEL_BACKGROUND }
     }
 
     private fun scenario3(context: ClientGameTestContext) {
@@ -131,11 +159,11 @@ class AltarScreenClientGameTest : FabricClientGameTest {
         val unlockedColors = setOf(DyeColor.RED, DyeColor.BLUE)
         state(context, unlockedColors.sumOf { 1 shl it.ordinal })
         val unlocked = screenshot(context, "S3-red-blue-unlocked")
-        expect("S3 LIGHT_BLUE has no RED contamination", unlocked, AltarLayout.pedestalRect(DyeColor.LIGHT_BLUE.ordinal), 0, 0) { _, rgb ->
+        expect("S3 LIGHT_BLUE has no RED contamination", unlocked, AltarLayout.pedestalRect(DyeColor.LIGHT_BLUE), 0, 0) { _, rgb ->
             rgb.isRed
         }
         for (color in DyeColor.entries) {
-            val rect = AltarLayout.fireRect(color.ordinal)
+            val rect = AltarLayout.fireRect(color)
             if (color in unlockedColors) {
                 diff("S3 ${color.name} flame appears >=8", locked, unlocked, rect, 8)
                 expect("S3 ${color.name} flame hue >=8", unlocked, rect, 8) { _, rgb ->
@@ -150,14 +178,14 @@ class AltarScreenClientGameTest : FabricClientGameTest {
         val relocked = screenshot(context, "S3-relocked")
         for (color in unlockedColors) {
             expectNoFlame("S3 ${color.name} relocked", relocked, color)
-            diff("S3 ${color.name} flame removed exactly", locked, relocked, AltarLayout.fireRect(color.ordinal), 0, 0)
+            diff("S3 ${color.name} flame removed exactly", locked, relocked, AltarLayout.fireRect(color), 0, 0)
         }
     }
 
     private fun scenario4(context: ClientGameTestContext) {
         open(context)
         val baseline = screenshot(context, "S4-before-hover")
-        val pedestal = AltarLayout.pedestalRect(DyeColor.MAGENTA.ordinal)
+        val pedestal = AltarLayout.pedestalRect(DyeColor.MAGENTA)
         val tooltip = Rect(pedestal.x + 16, pedestal.y - 8, 160, 50)
         cursor(context, pedestal.x + 4, pedestal.y + 4)
         val locked = screenshot(context, "S4-locked-hover")
@@ -228,7 +256,7 @@ class AltarScreenClientGameTest : FabricClientGameTest {
 
     private fun scenario7(context: ClientGameTestContext) {
         open(context)
-        val rect = AltarLayout.pedestalRect(DyeColor.BLACK.ordinal)
+        val rect = AltarLayout.pedestalRect(DyeColor.BLACK)
         check(AltarLayout.OVERLAY.contains(rect.x + 4, rect.y + 4)) { "BLACK click must be covered by overlay" }
         val baseline = screenshot(context, "S7-covered-baseline")
         clickPedestal(context, DyeColor.BLACK)
@@ -323,11 +351,11 @@ class AltarScreenClientGameTest : FabricClientGameTest {
         context.waitTicks(3)
     }
 
-    private fun setInput(context: ClientGameTestContext, filled: Boolean) {
+    private fun setInput(context: ClientGameTestContext, filled: Boolean, color: DyeColor = DyeColor.RED) {
         context.runOnClient(
             FailableConsumer { client ->
                 val screen = client.gui.screen() as AltarScreen
-                screen.menu.getSlot(0).set(if (filled) ItemStack(Items.WOOL.pick(DyeColor.RED)) else ItemStack.EMPTY)
+                screen.menu.getSlot(0).set(if (filled) ItemStack(Items.WOOL.pick(color)) else ItemStack.EMPTY)
             },
         )
         context.waitTicks(3)
@@ -339,14 +367,14 @@ class AltarScreenClientGameTest : FabricClientGameTest {
     }
 
     private fun clickPedestal(context: ClientGameTestContext, color: DyeColor = DyeColor.PINK) {
-        val rect = AltarLayout.pedestalRect(color.ordinal)
+        val rect = AltarLayout.pedestalRect(color)
         cursor(context, rect.x + 4, rect.y + 4)
         context.input.pressMouse(0)
         cursor(context, -LEFT, -TOP)
     }
 
     private fun expectNoFlame(label: String, image: BufferedImage, color: DyeColor) {
-        expect("$label has no colored flame", image, AltarLayout.fireRect(color.ordinal), 0, 0) { point, rgb ->
+        expect("$label has no colored flame", image, AltarLayout.fireRect(color), 0, 0) { point, rgb ->
             AltarLayout.pedestalIndexAt(point.first, point.second) == null && rgb.spread > 24
         }
     }
@@ -363,9 +391,18 @@ class AltarScreenClientGameTest : FabricClientGameTest {
         evidence(label, rect, samples, image, image, samples.size in minimum..maximum)
     }
 
-    private fun diff(label: String, before: BufferedImage, after: BufferedImage, rect: Rect, minimum: Int, maximum: Int = Int.MAX_VALUE) {
+    private fun diff(
+        label: String,
+        before: BufferedImage,
+        after: BufferedImage,
+        rect: Rect,
+        minimum: Int,
+        maximum: Int = Int.MAX_VALUE,
+        exclude: Rect? = null,
+    ) {
         val samples = pixels(rect).filter {
-            before.getRGB(LEFT + it.first, TOP + it.second) != after.getRGB(LEFT + it.first, TOP + it.second)
+            exclude?.contains(it.first, it.second) != true &&
+                before.getRGB(LEFT + it.first, TOP + it.second) != after.getRGB(LEFT + it.first, TOP + it.second)
         }
         evidence(label, rect, samples, before, after, samples.size in minimum..maximum)
     }

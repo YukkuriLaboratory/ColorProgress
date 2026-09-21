@@ -36,6 +36,7 @@ class AltarScreen(menu: AltarMenu, inventory: Inventory, title: Component) :
 
     override fun init() {
         super.init()
+        inventoryLabelX = AltarLayout.INVENTORY_X
         inventoryLabelY = AltarLayout.INVENTORY_LABEL_Y - font.lineHeight
         offerButton.setPosition(leftPos + AltarLayout.OFFER_BUTTON.x, topPos + AltarLayout.OFFER_BUTTON.y)
         addRenderableWidget(offerButton)
@@ -53,13 +54,23 @@ class AltarScreen(menu: AltarMenu, inventory: Inventory, title: Component) :
         // the desaturated world and HUD that must stay visible behind the altar panel.
         minecraft.gui.hud.extractDeferredSubtitles()
         renderPanelBackground(graphics, leftPos, topPos, AltarLayout.PANEL_WIDTH, AltarLayout.PANEL_HEIGHT)
+        // Draw order: non-RED pedestals -> torii -> RED pedestal -> fires.
+        // The RED pedestal stands inside the gate frame on purpose (user-approved overlap),
+        // so it is composited AFTER the torii instead of being buried by the roof art.
         for (color in DyeColor.entries) {
-            val rect = AltarLayout.pedestalRect(color.ordinal)
+            if (color == DyeColor.RED) continue
+            val rect = AltarLayout.pedestalRect(color)
             texture(graphics, SUPPORT, rect, color.textureDiffuseColor)
             texture(graphics, CAP, rect)
-            if (ClientUnlockState.isUnlocked(color)) texture(graphics, FIRES[color.ordinal], AltarLayout.fireRect(color.ordinal))
         }
         texture(graphics, TORII, AltarLayout.TORII)
+        val redRect = AltarLayout.pedestalRect(DyeColor.RED)
+        texture(graphics, SUPPORT, redRect, DyeColor.RED.textureDiffuseColor)
+        texture(graphics, CAP, redRect)
+        // Fires render in front of everything so each flame visibly rises out of its pedestal crown.
+        for (color in DyeColor.entries) {
+            if (ClientUnlockState.isUnlocked(color)) texture(graphics, FIRES.getValue(color), AltarLayout.fireRect(color))
+        }
         texture(graphics, SANPOU, AltarLayout.SANPOU)
         fill(graphics, AltarLayout.INPUT_BACKING, BORDER_LIGHT)
         renderSlotBackings(graphics)
@@ -192,12 +203,27 @@ class AltarScreen(menu: AltarMenu, inventory: Inventory, title: Component) :
             return
         }
 
-        val color = ColorLookup.colorOf(inputStack)
-        val name = colorName(color)
-        val zone = AltarLayout.COLOR_NAME_ZONE
-        graphics.enableScissor(zone.x, zone.y, zone.right, zone.bottom)
-        graphics.text(font, name, AltarLayout.COLOR_NAME_CENTER_X - font.width(name) / 2, AltarLayout.COLOR_NAME_Y, LABEL_COLOR, false)
-        graphics.disableScissor()
+        val columns = AltarLayout.verticalColumns(colorName(ColorLookup.colorOf(inputStack)).string)
+        if (columns.isEmpty()) return
+        val maxGlyphWidth = columns.maxOf { column -> column.maxOf { font.width(it.toString()) } }
+        val words = AltarLayout.capColumns(columns, maxGlyphWidth).map { column -> column.map { it.toString() } }
+        if (words.isEmpty()) return
+        val columnStep = maxGlyphWidth + AltarLayout.PLAQUE_COLUMN_GAP
+        val plaque = AltarLayout.plaqueRect(words.size, words.maxOf { it.size }, maxGlyphWidth)
+        graphics.fill(plaque.x, plaque.y, plaque.right, plaque.bottom, PLAQUE_COLOR)
+        words.forEachIndexed { column, glyphs ->
+            val centerX = plaque.x + AltarLayout.PLAQUE_PADDING + column * columnStep + columnStep / 2
+            glyphs.forEachIndexed { row, glyph ->
+                graphics.text(
+                    font,
+                    glyph,
+                    centerX - font.width(glyph) / 2,
+                    plaque.y + AltarLayout.PLAQUE_PADDING + row * AltarLayout.GLYPH_STEP,
+                    PLAQUE_TEXT_COLOR,
+                    false,
+                )
+            }
+        }
     }
 
     companion object {
@@ -215,7 +241,7 @@ class AltarScreen(menu: AltarMenu, inventory: Inventory, title: Component) :
         private val CAP = textureId("ui_daiza0")
         private val TORII = textureId("ui_torii")
         private val SANPOU = textureId("ui_sanpou")
-        private val FIRES = DyeColor.entries.map { textureId("fox_fire_${it.getName()}") }
+        private val FIRES = DyeColor.entries.associateWith { textureId("fox_fire_${it.getName()}") }
 
         private const val PANEL_BG = 0xFFC6C6C6.toInt()
         private const val BORDER_DARK = 0xFF373737.toInt()
@@ -227,6 +253,8 @@ class AltarScreen(menu: AltarMenu, inventory: Inventory, title: Component) :
         private const val DEFAULT_REQUIRED = 16
 
         private const val LABEL_COLOR = 0xFF404040.toInt()
+        private const val PLAQUE_COLOR = 0xFF202024.toInt()
+        private const val PLAQUE_TEXT_COLOR = 0xFFFFFFFF.toInt()
         private const val SLOT_BACKING_COLOR = 0xFF8B8B8B.toInt()
     }
 }

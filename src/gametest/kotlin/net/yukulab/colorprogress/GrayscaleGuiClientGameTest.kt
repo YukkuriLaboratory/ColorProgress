@@ -12,6 +12,7 @@ import net.minecraft.world.item.DyeColor
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 import net.yukulab.colorprogress.altar.AltarMenu
+import net.yukulab.colorprogress.client.screen.AltarLayout
 import net.yukulab.colorprogress.client.screen.AltarScreen
 import org.apache.commons.lang3.function.FailableConsumer
 import java.awt.image.BufferedImage
@@ -284,10 +285,10 @@ class GrayscaleGuiClientGameTest : FabricClientGameTest {
         private const val INVENTORY_SLOT_X = 8
         private const val INVENTORY_SLOT_Y = 84
         private const val ALTAR_INPUT_SLOT = 0
-        private const val ALTAR_WIDTH = 320
-        private const val ALTAR_HEIGHT = 236
-        private const val ALTAR_SLOT_X = 152
-        private const val ALTAR_SLOT_Y = 96
+        private const val ALTAR_WIDTH = AltarLayout.PANEL_WIDTH
+        private const val ALTAR_HEIGHT = AltarLayout.PANEL_HEIGHT
+        private val ALTAR_SLOT_X = AltarLayout.INPUT_SLOT.x
+        private val ALTAR_SLOT_Y = AltarLayout.INPUT_SLOT.y
         private const val HUD_BOTTOM_OFFSET = 45
         private const val HUD_WIDTH = 100
         private const val HUD_HEIGHT = 20
