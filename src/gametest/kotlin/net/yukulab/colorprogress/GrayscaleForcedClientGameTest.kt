@@ -2,6 +2,7 @@ package net.yukulab.colorprogress
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext
+import net.fabricmc.loader.api.FabricLoader
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.inventory.InventoryScreen
 import net.minecraft.core.BlockPos
@@ -13,10 +14,9 @@ import net.minecraft.world.level.block.Blocks
 import net.yukulab.colorprogress.network.payload.UnlockStateS2CPayload
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.PixelEvidence
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.Rgb
-import net.yukulab.colorprogress.support.ClientShaderTestSupport.SHADER_RELOAD_TICKS
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.readScreenshot
-import net.yukulab.colorprogress.support.ClientShaderTestSupport.setIrisShadersEnabled
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.takeScreenshot
+import net.yukulab.colorprogress.support.ClientShaderTestSupport.waitForShaderState
 import org.apache.commons.lang3.function.FailableConsumer
 import java.awt.image.BufferedImage
 import java.nio.file.Files
@@ -78,12 +78,10 @@ class GrayscaleForcedClientGameTest : FabricClientGameTest {
                 )
                 context.input.lookAt(BlockPos(0, 127, 3))
                 world.connection.waitForChunksRender()
-                applyPayload(context, payload(false))
-                setIrisShadersEnabled(context, false)
+                applyPayload(context, payload(false), shadersEnabled = false)
                 world.connection.waitForChunksRender(false)
                 val baseline = readScreenshot(takeScreenshot(context, "$prefix-world-baseline"))
-                setIrisShadersEnabled(context, true)
-                applyPayload(context, payload(true))
+                applyPayload(context, payload(true), shadersEnabled = true)
                 assertStateAndInclude(context, true)
                 world.connection.waitForChunksRender(false)
                 val forcedWorld = readScreenshot(takeScreenshot(context, "$prefix-world-forced"))
@@ -109,8 +107,7 @@ class GrayscaleForcedClientGameTest : FabricClientGameTest {
                     client.resizeGui()
                 },
             )
-            applyPayload(context, saved)
-            setIrisShadersEnabled(context, shadersEnabled)
+            applyPayload(context, saved, shadersEnabled = shadersEnabled)
         }
     }
 
@@ -123,23 +120,30 @@ class GrayscaleForcedClientGameTest : FabricClientGameTest {
         grayscaleForced = forced,
     )
 
-    private fun applyPayload(context: ClientGameTestContext, payload: UnlockStateS2CPayload) {
-        context.runOnClient(
-            FailableConsumer {
-                // The registered receiver is an inline lambda, not a callable handler. Mirror its
-                // payload-to-state entry point, including the effective-mask listener notification.
-                ClientUnlockState.update(
-                    payload.unlockedMask,
-                    payload.counts,
-                    payload.requiredCounts,
-                    payload.offered,
-                    payload.bossUnlocked,
-                    payload.grayscaleForced,
-                )
-                ClientUnlockState.notify(ClientUnlockState.effectiveMask)
-            },
-        )
-        context.waitTicks(SHADER_RELOAD_TICKS)
+    private fun applyPayload(context: ClientGameTestContext, payload: UnlockStateS2CPayload, shadersEnabled: Boolean? = null) {
+        val effectiveMask = if (payload.grayscaleForced) 0 else payload.unlockedMask
+        waitForShaderState(context, expectedMask = effectiveMask, expectedShadersOn = shadersEnabled) {
+            // The registered receiver is an inline lambda, not a callable handler. Mirror its
+            // payload-to-state entry point, including the effective-mask listener notification.
+            ClientUnlockState.update(
+                payload.unlockedMask,
+                payload.counts,
+                payload.requiredCounts,
+                payload.offered,
+                payload.bossUnlocked,
+                payload.grayscaleForced,
+            )
+            ClientUnlockState.notify(ClientUnlockState.effectiveMask)
+            if (shadersEnabled != null) {
+                Files.createDirectories(FabricLoader.getInstance().gameDir.resolve("config"))
+                val apiClass = Class.forName("net.irisshaders.iris.api.v0.IrisApi")
+                val api = apiClass.getMethod("getInstance").invoke(null)
+                val config = apiClass.getMethod("getConfig").invoke(api)
+                Class.forName("net.irisshaders.iris.api.v0.IrisApiConfig")
+                    .getMethod("setShadersEnabledAndApply", java.lang.Boolean.TYPE)
+                    .invoke(config, shadersEnabled)
+            }
+        }
     }
 
     private fun assertStateAndInclude(context: ClientGameTestContext, forced: Boolean) {
