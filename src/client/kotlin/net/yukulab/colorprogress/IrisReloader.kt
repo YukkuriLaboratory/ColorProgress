@@ -11,6 +11,10 @@ object IrisReloader {
     var reloadCount = 0
         private set
 
+    // Client-thread only: coalesced reload queue state; test observation only.
+    val isIdle: Boolean
+        get() = requests == 0
+
     fun register() {
         ClientTickEvents.END_CLIENT_TICK.register {
             if (requests > 0) {
