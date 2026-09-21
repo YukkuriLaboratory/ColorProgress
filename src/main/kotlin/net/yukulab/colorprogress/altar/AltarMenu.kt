@@ -31,14 +31,15 @@ class AltarMenu(containerId: Int, playerInventory: Inventory, private val blockE
     init {
         checkContainerSize(input, 1)
         input.startOpen(playerInventory.player)
-        addSlot(Slot(input, INPUT_SLOT, 232, 140))
+        // must match client AltarLayout
+        addSlot(Slot(input, INPUT_SLOT, 152, 96))
         for (row in 0 until 3) {
             for (column in 0 until 9) {
-                addSlot(Slot(playerInventory, column + row * 9 + 9, 8 + column * 18, 182 + row * 18))
+                addSlot(Slot(playerInventory, column + row * 9 + 9, 8 + column * 18, 160 + row * 18))
             }
         }
         for (column in 0 until 9) {
-            addSlot(Slot(playerInventory, column, 8 + column * 18, 236))
+            addSlot(Slot(playerInventory, column, 8 + column * 18, 218))
         }
     }
 

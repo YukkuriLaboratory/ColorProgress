@@ -285,9 +285,9 @@ class GrayscaleGuiClientGameTest : FabricClientGameTest {
         private const val INVENTORY_SLOT_Y = 84
         private const val ALTAR_INPUT_SLOT = 0
         private const val ALTAR_WIDTH = 320
-        private const val ALTAR_HEIGHT = 254
-        private const val ALTAR_SLOT_X = 232
-        private const val ALTAR_SLOT_Y = 140
+        private const val ALTAR_HEIGHT = 236
+        private const val ALTAR_SLOT_X = 152
+        private const val ALTAR_SLOT_Y = 96
         private const val HUD_BOTTOM_OFFSET = 45
         private const val HUD_WIDTH = 100
         private const val HUD_HEIGHT = 20

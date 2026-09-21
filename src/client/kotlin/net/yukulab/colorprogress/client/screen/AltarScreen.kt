@@ -4,54 +4,42 @@ import net.minecraft.ChatFormatting
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
+import net.minecraft.client.input.MouseButtonEvent
+import net.minecraft.client.renderer.RenderPipelines
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
 import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.item.DyeColor
 import net.minecraft.world.item.ItemStack
-import net.minecraft.world.item.Items
 import net.yukulab.colorprogress.ClientUnlockState
 import net.yukulab.colorprogress.altar.AltarMenu
 import net.yukulab.colorprogress.color.ColorLookup
 
-/**
- * 16-color altar overview panel.
- *
- * Layout (coordinates relative to panel top-left):
- * - 4x4 color grid at (8, 18), cells 76x28
- * - offer info / input slot / offer button row at y=140
- * - player inventory label at y=170, slots at y=182/200/218, hotbar at y=236
- *
- * Panel size: 320x254. Background is a flat vanilla-style beveled panel drawn
- * programmatically so it works at any width without texture clamping issues.
- */
 class AltarScreen(menu: AltarMenu, inventory: Inventory, title: Component) :
-    AbstractContainerScreen<AltarMenu>(menu, inventory, title, IMAGE_WIDTH, IMAGE_HEIGHT) {
+    AbstractContainerScreen<AltarMenu>(menu, inventory, title, AltarLayout.PANEL_WIDTH, AltarLayout.PANEL_HEIGHT) {
+    private var openOverlayColor: Int? = null
+    private var overlayScroll = 0
     private val offerButton: Button = Button.builder(
         Component.translatable("screen.colorprogress.altar.offer"),
     ) { _ ->
         minecraft.gameMode?.handleInventoryButtonClick(this.menu.containerId, OFFER_BUTTON_ID)
     }
-        .size(BUTTON_WIDTH, BUTTON_HEIGHT)
+        .size(AltarLayout.OFFER_BUTTON.width, AltarLayout.OFFER_BUTTON.height)
         .build()
-
-    init {
-        titleLabelY = TITLE_LABEL_Y
-        inventoryLabelY = INVENTORY_LABEL_Y
-    }
 
     private val chaseButton: Button = Button.builder(
         Component.translatable("screen.colorprogress.altar.chase_gontaro"),
     ) { _ ->
         minecraft.gameMode?.handleInventoryButtonClick(this.menu.containerId, CHASE_BUTTON_ID)
-    }.size(CHASE_BUTTON_WIDTH, BUTTON_HEIGHT).build()
+    }.size(AltarLayout.CHASE_BUTTON.width, AltarLayout.CHASE_BUTTON.height).build()
 
     override fun init() {
         super.init()
-        offerButton.setPosition(leftPos + BUTTON_X, topPos + BUTTON_Y)
+        inventoryLabelY = AltarLayout.INVENTORY_LABEL_Y - font.lineHeight
+        offerButton.setPosition(leftPos + AltarLayout.OFFER_BUTTON.x, topPos + AltarLayout.OFFER_BUTTON.y)
         addRenderableWidget(offerButton)
-        chaseButton.setPosition(leftPos + CHASE_BUTTON_X, topPos + CHASE_BUTTON_Y)
+        chaseButton.setPosition(leftPos + AltarLayout.CHASE_BUTTON.x, topPos + AltarLayout.CHASE_BUTTON.y)
         chaseButton.visible = ClientUnlockState.bossUnlocked
         chaseButton.active = ClientUnlockState.bossUnlocked
         addRenderableWidget(chaseButton)
@@ -64,13 +52,21 @@ class AltarScreen(menu: AltarMenu, inventory: Inventory, title: Component) :
         // Skipping super here is deliberate: its fullscreen dimming gradient would cover
         // the desaturated world and HUD that must stay visible behind the altar panel.
         minecraft.gui.hud.extractDeferredSubtitles()
-        renderPanelBackground(graphics, leftPos, topPos, IMAGE_WIDTH, IMAGE_HEIGHT)
+        renderPanelBackground(graphics, leftPos, topPos, AltarLayout.PANEL_WIDTH, AltarLayout.PANEL_HEIGHT)
+        for (color in DyeColor.entries) {
+            val rect = AltarLayout.pedestalRect(color.ordinal)
+            texture(graphics, SUPPORT, rect, color.textureDiffuseColor)
+            texture(graphics, CAP, rect)
+            if (ClientUnlockState.isUnlocked(color)) texture(graphics, FIRES[color.ordinal], AltarLayout.fireRect(color.ordinal))
+        }
+        texture(graphics, TORII, AltarLayout.TORII)
+        texture(graphics, SANPOU, AltarLayout.SANPOU)
+        fill(graphics, AltarLayout.INPUT_BACKING, BORDER_LIGHT)
         renderSlotBackings(graphics)
     }
 
     override fun extractLabels(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
         super.extractLabels(graphics, mouseX, mouseY)
-        renderColorGrid(graphics)
         renderInputInfo(graphics)
     }
 
@@ -84,15 +80,86 @@ class AltarScreen(menu: AltarMenu, inventory: Inventory, title: Component) :
     }
 
     override fun extractTooltip(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
+        if (openOverlayColor != null && AltarLayout.OVERLAY.contains(mouseX - leftPos, mouseY - topPos)) return
         super.extractTooltip(graphics, mouseX, mouseY)
-        val x = mouseX - leftPos - GRID_X
-        val y = mouseY - topPos - GRID_Y
-        if (x !in 0 until COLUMNS * CELL_WIDTH || y !in 0 until (COLOR_COUNT / COLUMNS) * CELL_HEIGHT) return
-
-        val index = (y / CELL_HEIGHT) * COLUMNS + x / CELL_WIDTH
-        val offered = ClientUnlockState.offered[index]
-        val lines = offeredTooltipLines(offered)
+        val index = AltarLayout.pedestalIndexAt(mouseX - leftPos, mouseY - topPos) ?: return
+        val color = DyeColor.entries[index]
+        val count = ClientUnlockState.counts.getOrElse(index) { 0 }
+        val required = ClientUnlockState.required.getOrElse(index) { DEFAULT_REQUIRED }
+        val lines = buildList {
+            add(colorName(color).append(": $count/$required"))
+            if (ClientUnlockState.isUnlocked(color)) {
+                add(Component.translatable("screen.colorprogress.altar.devotion_completed").withStyle(ChatFormatting.RED))
+            }
+        }
         graphics.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY)
+    }
+
+    override fun mouseClicked(event: MouseButtonEvent, doubleClick: Boolean): Boolean {
+        val x = (event.x() - leftPos).toInt()
+        val y = (event.y() - topPos).toInt()
+        val index = AltarLayout.pedestalIndexAt(x, y)
+        if (index != null) {
+            openOverlayColor = if (openOverlayColor == index) null else index
+            overlayScroll = 0
+            return true
+        }
+        if (openOverlayColor != null && AltarLayout.OVERLAY.contains(x, y)) return true
+        openOverlayColor = null
+        return super.mouseClicked(event, doubleClick)
+    }
+
+    override fun mouseScrolled(mouseX: Double, mouseY: Double, horizontalAmount: Double, verticalAmount: Double): Boolean {
+        val index = openOverlayColor ?: return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount)
+        if (!AltarLayout.OVERLAY_CONTENT.contains((mouseX - leftPos).toInt(), (mouseY - topPos).toInt())) {
+            return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount)
+        }
+        val maximum = (ClientUnlockState.offered[index].size - overlayCapacity).coerceAtLeast(0)
+        overlayScroll = (overlayScroll - verticalAmount.toInt()).coerceIn(0, maximum)
+        return true
+    }
+
+    private val overlayCapacity: Int get() = AltarLayout.OVERLAY_CONTENT.height / AltarLayout.SLOT_PITCH
+
+    override fun extractRenderState(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick)
+        val index = openOverlayColor ?: return
+        graphics.nextStratum()
+        val rect = AltarLayout.OVERLAY
+        val content = AltarLayout.OVERLAY_CONTENT
+        renderPanelBackground(graphics, leftPos + rect.x, topPos + rect.y, rect.width, rect.height)
+        graphics.text(font, colorName(DyeColor.entries[index]), leftPos + content.x, topPos + rect.y + font.lineHeight, LABEL_COLOR, false)
+        val offered = ClientUnlockState.offered[index].asReversed()
+        val maximum = (offered.size - overlayCapacity).coerceAtLeast(0)
+        overlayScroll = overlayScroll.coerceIn(0, maximum)
+        graphics.enableScissor(leftPos + content.x, topPos + content.y, leftPos + content.right - 4, topPos + content.bottom)
+        if (offered.isEmpty()) {
+            graphics.text(font, offeredTooltipLines(emptyList()).single(), leftPos + content.x, topPos + content.y, LABEL_COLOR, false)
+        }
+        for ((row, id) in offered.drop(overlayScroll).take(overlayCapacity).withIndex()) {
+            val stack = ItemStack(BuiltInRegistries.ITEM.getValue(id))
+            val y = topPos + content.y + row * AltarLayout.SLOT_PITCH
+            graphics.item(stack, leftPos + content.x, y)
+            graphics.text(font, stack.hoverName, leftPos + content.x + AltarLayout.SLOT_PITCH, y, LABEL_COLOR, false)
+        }
+        graphics.disableScissor()
+        if (maximum > 0) {
+            val thumbHeight = (content.height * overlayCapacity / offered.size).coerceAtLeast(4)
+            val thumbY = content.y + (content.height - thumbHeight) * overlayScroll / maximum
+            fill(graphics, AltarLayout.Rect(content.right - 3, content.y, 3, content.height), BORDER_DARK)
+            fill(graphics, AltarLayout.Rect(content.right - 3, thumbY, 3, thumbHeight), BORDER_LIGHT)
+        }
+    }
+
+    private fun texture(graphics: GuiGraphicsExtractor, id: Identifier, rect: AltarLayout.Rect, tint: Int = -1) {
+        graphics.blit(
+            RenderPipelines.GUI_TEXTURED, id, leftPos + rect.x, topPos + rect.y,
+            0f, 0f, rect.width, rect.height, rect.width, rect.height, tint,
+        )
+    }
+
+    private fun fill(graphics: GuiGraphicsExtractor, rect: AltarLayout.Rect, color: Int) {
+        graphics.fill(leftPos + rect.x, topPos + rect.y, leftPos + rect.right, topPos + rect.bottom, color)
     }
 
     private fun renderPanelBackground(graphics: GuiGraphicsExtractor, x: Int, y: Int, width: Int, height: Int) {
@@ -112,50 +179,10 @@ class AltarScreen(menu: AltarMenu, inventory: Inventory, title: Component) :
     }
 
     private fun renderSlotBackings(graphics: GuiGraphicsExtractor) {
-        for (slot in menu.slots) {
-            if (!slot.isActive) continue
-            graphics.fill(
-                leftPos + slot.x,
-                topPos + slot.y,
-                leftPos + slot.x + SLOT_SIZE,
-                topPos + slot.y + SLOT_SIZE,
-                SLOT_BACKING_COLOR,
-            )
-        }
-    }
-
-    private fun renderColorGrid(graphics: GuiGraphicsExtractor) {
-        for (index in 0 until COLOR_COUNT) {
-            val row = index / COLUMNS
-            val column = index % COLUMNS
-            val cellX = GRID_X + column * CELL_WIDTH
-            val cellY = GRID_Y + row * CELL_HEIGHT
-            val color = DyeColor.entries[index]
-
-            graphics.fill(
-                cellX + SLOT_PAD,
-                cellY + SLOT_PAD,
-                cellX + SLOT_PAD + SLOT_SIZE,
-                cellY + SLOT_PAD + SLOT_SIZE,
-                SLOT_BACKING_COLOR,
-            )
-
-            val wool = Items.WOOL.pick(color)
-            graphics.item(ItemStack(wool), cellX + SLOT_PAD, cellY + SLOT_PAD)
-
-            val text = if (ClientUnlockState.isUnlocked(color)) {
-                Component.translatable("screen.colorprogress.altar.unlocked")
-                    .withStyle(ChatFormatting.RED)
-            } else {
-                val count = ClientUnlockState.counts.getOrElse(index) { 0 }
-                val required = ClientUnlockState.required.getOrElse(index) { DEFAULT_REQUIRED }
-                Component.literal("$count/$required")
+        for (y in AltarLayout.INVENTORY_ROWS + AltarLayout.HOTBAR_Y) {
+            for (column in 0 until 9) {
+                fill(graphics, AltarLayout.inventorySlot(column, y), SLOT_BACKING_COLOR)
             }
-
-            val textColor = if (ClientUnlockState.isUnlocked(color)) 0xFFFFFFFF.toInt() else LABEL_COLOR
-            val textWidth = font.width(text)
-            val textX = cellX + TEXT_OFFSET_X + (TEXT_AREA_WIDTH - textWidth) / 2
-            graphics.text(font, text, textX, cellY + TEXT_OFFSET_Y, textColor, false)
         }
     }
 
@@ -166,14 +193,11 @@ class AltarScreen(menu: AltarMenu, inventory: Inventory, title: Component) :
         }
 
         val color = ColorLookup.colorOf(inputStack)
-        val colorName = Component.translatable("color.minecraft.${color.getName()}")
-        graphics.text(font, colorName, INFO_LABEL_X, INFO_LABEL_Y, LABEL_COLOR, false)
-
-        if (ClientUnlockState.isUnlocked(color)) {
-            val warning = Component.translatable("screen.colorprogress.altar.already_unlocked")
-                .withStyle(ChatFormatting.RED)
-            graphics.text(font, warning, INFO_LABEL_X, INFO_LABEL_Y + LINE_HEIGHT, LABEL_COLOR, false)
-        }
+        val name = colorName(color)
+        val zone = AltarLayout.COLOR_NAME_ZONE
+        graphics.enableScissor(zone.x, zone.y, zone.right, zone.bottom)
+        graphics.text(font, name, AltarLayout.COLOR_NAME_CENTER_X - font.width(name) / 2, AltarLayout.COLOR_NAME_Y, LABEL_COLOR, false)
+        graphics.disableScissor()
     }
 
     companion object {
@@ -183,45 +207,26 @@ class AltarScreen(menu: AltarMenu, inventory: Inventory, title: Component) :
             offered.asReversed().map { ItemStack(BuiltInRegistries.ITEM.getValue(it)).hoverName }
         }
 
-        private const val IMAGE_WIDTH = 320
-        private const val IMAGE_HEIGHT = 254
+        private fun colorName(color: DyeColor) = Component.translatable("color.minecraft.${color.getName()}")
+
+        private fun textureId(name: String) = Identifier.fromNamespaceAndPath("colorprogress", "textures/gui/$name.png")
+
+        private val SUPPORT = textureId("ui_daiza1")
+        private val CAP = textureId("ui_daiza0")
+        private val TORII = textureId("ui_torii")
+        private val SANPOU = textureId("ui_sanpou")
+        private val FIRES = DyeColor.entries.map { textureId("fox_fire_${it.getName()}") }
 
         private const val PANEL_BG = 0xFFC6C6C6.toInt()
         private const val BORDER_DARK = 0xFF373737.toInt()
         private const val BORDER_LIGHT = 0xFFFFFFFF.toInt()
 
-        private const val COLOR_COUNT = 16
-        private const val COLUMNS = 4
-        private const val CELL_WIDTH = 76
-        private const val CELL_HEIGHT = 28
-        private const val GRID_X = 8
-        private const val GRID_Y = 18
-        private const val SLOT_PAD = 4
-        private const val SLOT_SIZE = 16
-        private const val TEXT_OFFSET_X = 24
-        private const val TEXT_OFFSET_Y = 10
-        private const val TEXT_AREA_WIDTH = CELL_WIDTH - TEXT_OFFSET_X
-
         private const val INPUT_SLOT_INDEX = 0
         private const val OFFER_BUTTON_ID = 0
         private const val CHASE_BUTTON_ID = 1
-        private const val CHASE_BUTTON_X = 176
-        private const val CHASE_BUTTON_Y = 182
-        private const val CHASE_BUTTON_WIDTH = 136
         private const val DEFAULT_REQUIRED = 16
 
-        private const val BUTTON_WIDTH = 56
-        private const val BUTTON_HEIGHT = 20
-        private const val BUTTON_X = 256
-        private const val BUTTON_Y = 140
-
-        private const val INFO_LABEL_X = 12
-        private const val INFO_LABEL_Y = 142
-        private const val LINE_HEIGHT = 10
         private const val LABEL_COLOR = 0xFF404040.toInt()
         private const val SLOT_BACKING_COLOR = 0xFF8B8B8B.toInt()
-
-        private const val TITLE_LABEL_Y = 8
-        private const val INVENTORY_LABEL_Y = 170
     }
 }
