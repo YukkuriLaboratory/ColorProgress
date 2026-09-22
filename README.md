@@ -8,23 +8,23 @@
 
 ### 動作環境
 
-- Minecraft 26.2
+- Minecraft 26.3
 - Java 25 以上
 
 ### 前提MOD（必須）
 
-- [Fabric Loader](https://fabricmc.net/use/) 0.19.3 以上（インストーラーはリンク先から）
-- [Fabric API](https://modrinth.com/mod/fabric-api) 0.159.0+26.2 以上
+- [Fabric Loader](https://fabricmc.net/use/) 0.19.5 以上（インストーラーはリンク先から）
+- [Fabric API](https://modrinth.com/mod/fabric-api) 0.161.0+26.3 以上
 - [Fabric Language Kotlin](https://modrinth.com/mod/fabric-language-kotlin)
-- [Cloth Config](https://modrinth.com/mod/cloth-config) 26.2.155 以上
+- [Cloth Config](https://modrinth.com/mod/cloth-config) 26.3.158 以上
 
 ### 推奨MOD（任意）
 
-- [Iris](https://modrinth.com/mod/iris) 1.11.2+26.2-fabric ＋ [Sodium](https://modrinth.com/mod/sodium) mc26.2-0.9.1-fabric
+- [Iris](https://modrinth.com/mod/iris) 1.11.6+26.3-fabric ＋ [Sodium](https://modrinth.com/mod/sodium) mc26.3-0.9.2-fabric
     - グレースケール表現の本体です。Iris 導入時は同梱のシェーダーパックが初回起動時に自動デプロイ・自動有効化されます
     - 無くても起動・進行は可能ですが、世界はカラーのまま表示されます
-    - Sodium 0.9.2 系は Iris 1.11.2 以下と非互換のため、26.2 ではこのペアを使ってください
-- [ModMenu](https://modrinth.com/mod/modmenu)
+    - 26.3 では Iris 1.11.6+26.3-fabric と Sodium mc26.3-0.9.2-fabric のペアを使ってください
+- [ModMenu](https://modrinth.com/mod/modmenu) (26.3 対応版は現在 21.0.0-beta.1)
     - ModMenu の設定ボタンから設定画面を開くために使用します
 
 ### 遊び方
