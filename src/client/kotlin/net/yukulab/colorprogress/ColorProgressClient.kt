@@ -27,6 +27,7 @@ object ColorProgressClient : ClientModInitializer {
         ColorNameDisplay.install()
         MenuScreens.register(ModMenus.ALTAR, ::AltarScreen)
         ModelLayerRegistry.registerModelLayer(GontaroFoxModel.LAYER_LOCATION, GontaroFoxModel<*>::createBodyLayer)
+        ModelLayerRegistry.registerModelLayer(GontaroFoxModel.ARMOR_LAYER_LOCATION, GontaroFoxModel<*>::createArmorLayer)
         EntityRendererRegistry.register(ModEntities.GONTARO, ::GontaroRenderer)
         EntityRendererRegistry.register(ModEntities.GONTARO_BREATH, ::GontaroBreathRenderer)
         EntityRendererRegistry.register(ModEntities.GONTARO_BREATH_CLOUD, ::NoopRenderer)

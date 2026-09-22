@@ -17,6 +17,8 @@ import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.phys.Vec3
 import net.yukulab.colorprogress.boss.BossFightController
 import net.yukulab.colorprogress.boss.BossFightState
+import net.yukulab.colorprogress.boss.BossPhase
+import net.yukulab.colorprogress.boss.BossTntWaves
 import net.yukulab.colorprogress.boss.GontaroEntity
 import net.yukulab.colorprogress.bossdim.ModBossDimension
 import net.yukulab.colorprogress.registry.ModBlocks
@@ -30,6 +32,7 @@ class ColorBrushGameTest {
         val unlocked = state.bossContentUnlocked
         val defeated = state.defeatedOnce
         val exit = state.exitPortalPos
+        val waves = state.tntWavesSpawned
         BossFightController.discardTrackedRewards(arena)
         brushes(arena).forEach { it.discard() }
         val previous = arena.allEntities.map { it.uuid }.toSet()
@@ -51,6 +54,7 @@ class ColorBrushGameTest {
             state.bossContentUnlocked = unlocked
             state.defeatedOnce = defeated
             state.exitPortalPos = exit
+            state.tntWavesSpawned = waves
             BossFightController.discardTrackedRewards(arena)
             arena.allEntities.toList().filter { it.uuid !in previous }.forEach { it.discard() }
             column.forEach { (pos, block) -> arena.setBlock(pos, block, 3) }
@@ -65,6 +69,8 @@ class ColorBrushGameTest {
         repeat(16) {
             state.summonAliveIds.forEach { arena.getEntity(it)?.discard() }
             state.summonAliveIds = emptySet()
+            // This fixture skips defeated summons; skip all completed TNT waves too.
+            if (state.currentPhase == BossPhase.RED.number) state.tntWavesSpawned = BossTntWaves.WAVE_COUNT
             val arrow = Arrow(EntityTypes.ARROW, arena)
             check(boss.hurtServer(arena, boss.damageSources().arrow(arrow, null), 1000f))
         }

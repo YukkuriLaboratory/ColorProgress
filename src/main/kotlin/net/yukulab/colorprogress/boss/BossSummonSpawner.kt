@@ -6,10 +6,8 @@ import net.minecraft.server.level.ServerLevel
 import net.minecraft.util.ProblemReporter
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.EntitySpawnReason
-import net.minecraft.world.entity.EntityTypes
 import net.minecraft.world.entity.EquipmentSlot
 import net.minecraft.world.entity.Mob
-import net.minecraft.world.entity.item.PrimedTnt
 import net.minecraft.world.entity.monster.illager.Pillager
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
@@ -17,6 +15,7 @@ import net.minecraft.world.level.GameType
 import net.minecraft.world.level.storage.TagValueInput
 import net.minecraft.world.level.storage.TagValueOutput
 import net.yukulab.colorprogress.ModConfig
+import net.yukulab.colorprogress.bossdim.BossArenaGeometry
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -25,35 +24,36 @@ object BossSummonSpawner {
     const val SUMMON_TAG = "colorprogress.boss_summon"
 
     fun spawn(arena: ServerLevel, boss: GontaroEntity, phase: BossPhase): List<Entity> {
+        if (phase.tntFlood) return BossTntWaves.spawn(arena, 0)
         val entities = mutableListOf<Entity>()
         val count = AutoConfig.getConfigHolder(ModConfig::class.java).config.gontaro.summonCount.coerceAtLeast(1)
-        val total = if (phase.tntFlood) 16 else phase.summons.size * count
+        val total = phase.summons.size * count
         var index = 0
         fun place(entity: Entity) {
             val angle = 2 * PI * index++ / total
-            entity.setPos((boss.x + 10 * cos(angle)).coerceIn(-22.0, 21.0), 2.0, (boss.z + 10 * sin(angle)).coerceIn(-22.0, 21.0))
+            entity.setPos(
+                BossArenaGeometry.clampSpawnCoordinate(boss.x + 10 * cos(angle)),
+                2.0,
+                BossArenaGeometry.clampSpawnCoordinate(boss.z + 10 * sin(angle)),
+            )
             entity.addTag(SUMMON_TAG)
             if (entity is Mob) entity.setPersistenceRequired()
             if (arena.addFreshEntity(entity)) entities.add(entity)
         }
-        if (phase.tntFlood) {
-            repeat(total) { place(PrimedTnt(EntityTypes.TNT, arena)) }
-        } else {
-            phase.summons.forEach { spec ->
-                repeat(count) {
-                    val entity = BuiltInRegistries.ENTITY_TYPE.getValue(spec.entityTypeId).create(arena, EntitySpawnReason.EVENT)
-                        ?: error("Cannot create summon ${spec.entityTypeId}")
-                    applyFlags(entity, spec.flags, arena)
-                    place(entity)
-                    spec.flags.jockeyMountId?.let { mountId ->
-                        val mount = requireNotNull(BuiltInRegistries.ENTITY_TYPE.getValue(mountId).create(arena, EntitySpawnReason.EVENT))
-                        mount.setPos(entity.position())
-                        mount.addTag(SUMMON_TAG)
-                        if (mount is Mob) mount.setPersistenceRequired()
-                        if (arena.addFreshEntity(mount)) {
-                            entities.add(mount)
-                            entity.startRiding(mount, true, false)
-                        }
+        phase.summons.forEach { spec ->
+            repeat(count) {
+                val entity = BuiltInRegistries.ENTITY_TYPE.getValue(spec.entityTypeId).create(arena, EntitySpawnReason.EVENT)
+                    ?: error("Cannot create summon ${spec.entityTypeId}")
+                applyFlags(entity, spec.flags, arena)
+                place(entity)
+                spec.flags.jockeyMountId?.let { mountId ->
+                    val mount = requireNotNull(BuiltInRegistries.ENTITY_TYPE.getValue(mountId).create(arena, EntitySpawnReason.EVENT))
+                    mount.setPos(entity.position())
+                    mount.addTag(SUMMON_TAG)
+                    if (mount is Mob) mount.setPersistenceRequired()
+                    if (arena.addFreshEntity(mount)) {
+                        entities.add(mount)
+                        entity.startRiding(mount, true, false)
                     }
                 }
             }

@@ -53,7 +53,10 @@ object BossFightController {
         val state = BossFightState.get(server)
         if (state.bossContentUnlocked && !state.defeatedOnce && !state.fightActive) {
             val arena = server.getLevel(ModBossDimension.KEY) ?: return
-            (boss(arena) ?: newBoss(arena)).setPhase(BossPhase.BLACK.number)
+            (boss(arena) ?: newBoss(arena)).apply {
+                setPhase(BossPhase.BLACK.number)
+                setBarrierActive(false)
+            }
         }
         if (!state.fightActive) return
         val arena = server.getLevel(ModBossDimension.KEY) ?: return
@@ -70,6 +73,8 @@ object BossFightController {
             boss.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH)?.baseValue = maxHealth.toDouble()
             boss.health = maxHealth.toFloat()
             boss.setPhase(1)
+            state.tntWavesSpawned = 0
+            boss.setBarrierActive(false)
             state.awaitingReentry = true
             return
         }
@@ -82,7 +87,21 @@ object BossFightController {
             BossSummonMaintainer.maintain(arena, boss, state.summonAliveIds, players)
         }
         val elapsed = now(server) - state.phaseStartTick
-        if (elapsed >= config.gontaro.forcedPhaseTicks.coerceAtLeast(1)) clearSummons(arena, state)
+        if (elapsed >= config.gontaro.forcedPhaseTicks.coerceAtLeast(1)) {
+            clearSummons(arena, state)
+            // A timeout cancels unspawned waves as well as the current entities.
+            if (state.currentPhase == BossPhase.RED.number) state.tntWavesSpawned = BossTntWaves.WAVE_COUNT
+        } else if (state.currentPhase == BossPhase.RED.number && state.tntWavesSpawned < BossTntWaves.WAVE_COUNT &&
+            state.summonAliveIds.isEmpty() && elapsed >= state.tntWavesSpawned * BossTntWaves.INTERVAL_TICKS
+        ) {
+            val wave = BossTntWaves.spawn(arena, state.tntWavesSpawned)
+            state.summonAliveIds = state.summonAliveIds + wave.map {
+                tracked[it.uuid] = TrackedSpawn(it, now(server))
+                it.uuid
+            }
+            state.tntWavesSpawned++
+        }
+        boss.setBarrierActive(gateClosed(state))
         boss.setPhase(state.currentPhase)
         if (elapsed > 0 && elapsed % config.gontaro.breathIntervalTicks.coerceAtLeast(1) == 0L) {
             players.forEach(boss::fireBreathAt)
@@ -94,8 +113,16 @@ object BossFightController {
         val arena = boss.level() as? ServerLevel ?: return false
         val state = BossFightState.get(arena.server)
         if (!state.fightActive || !incoming.isFinite() || incoming <= 0f || !boss.isAlive) return false
+        // The final TNT is discarded before its explosion damage runs. It must not consume
+        // the newly opened damage window or advance its own encounter phase.
+        if (source.directEntity?.entityTags()?.contains(BossSummonSpawner.SUMMON_TAG) == true ||
+            source.entity?.entityTags()?.contains(BossSummonSpawner.SUMMON_TAG) == true
+        ) {
+            return false
+        }
         prune(arena, state)
-        if (state.summonAliveIds.isNotEmpty() ||
+        boss.setBarrierActive(gateClosed(state))
+        if (gateClosed(state) ||
             (!source.`is`(DamageTypeTags.IS_PROJECTILE) && source.isDirect)
         ) {
             return false
@@ -136,12 +163,17 @@ object BossFightController {
 
     private fun enterPhase(arena: ServerLevel, state: BossFightState, boss: GontaroEntity) {
         state.phaseStartTick = now(arena.server)
+        state.tntWavesSpawned = if (state.currentPhase == BossPhase.RED.number) 1 else 0
         boss.setPhase(state.currentPhase)
         state.summonAliveIds = BossSummonSpawner.spawn(arena, boss, BossPhase.entries[state.currentPhase - 1]).mapTo(mutableSetOf()) {
             tracked[it.uuid] = TrackedSpawn(it, state.phaseStartTick)
             it.uuid
         }
+        boss.setBarrierActive(gateClosed(state))
     }
+
+    private fun gateClosed(state: BossFightState): Boolean = state.summonAliveIds.isNotEmpty() ||
+        (state.currentPhase == BossPhase.RED.number && state.tntWavesSpawned < BossTntWaves.WAVE_COUNT)
 
     private fun newBoss(arena: ServerLevel): GontaroEntity = GontaroEntity(ModEntities.GONTARO, arena).also {
         it.setPos(8.0, 7.0, 8.0)

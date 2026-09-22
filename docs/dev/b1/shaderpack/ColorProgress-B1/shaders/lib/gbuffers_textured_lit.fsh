@@ -13,6 +13,9 @@ uniform int currentRenderedItemId;
 
 uniform sampler2D gtexture;
 uniform sampler2D lightmap;
+#ifdef COLORPROGRESS_ENTITY_ADDITIVE_EMISSION
+uniform ivec4 blendFunc;
+#endif
 
 in vec2 texcoord;
 in vec2 lmcoord;
@@ -23,7 +26,13 @@ layout(location = 1) out vec4 colorprogressData;
 
 void main() {
     color = texture(gtexture, texcoord) * glcolor;
+#ifdef COLORPROGRESS_ENTITY_ADDITIVE_EMISSION
+    // Iris routes ENERGY_SWIRL through gbuffers_entities although vanilla's
+    // additive (GL_ONE, GL_ONE) layer is emissive and has no lightmap sampler.
+    if (blendFunc.x != 1 || blendFunc.y != 1) color *= texture(lightmap, lmcoord);
+#else
     color *= texture(lightmap, lmcoord);
+#endif
     if (color.a < 0.1) discard;
 #ifdef COLORPROGRESS_SOURCE_BLOCK_ENTITY
     int id = colorprogressId >= 0 ? colorprogressId : blockEntityId;

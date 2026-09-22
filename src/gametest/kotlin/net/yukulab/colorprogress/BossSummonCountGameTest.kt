@@ -9,6 +9,7 @@ import net.minecraft.world.entity.EntityTypes
 import net.minecraft.world.entity.item.PrimedTnt
 import net.yukulab.colorprogress.boss.BossPhase
 import net.yukulab.colorprogress.boss.BossSummonSpawner
+import net.yukulab.colorprogress.boss.BossTntWaves
 import net.yukulab.colorprogress.registry.ModEntities
 import java.util.UUID
 
@@ -22,9 +23,11 @@ class BossSummonCountGameTest {
     }
 
     @GameTest
-    fun tntFloodRemainsSixteenRegardlessOfConfig(helper: GameTestHelper) {
-        verifySummons(helper, BossPhase.RED, count = 9, expected = 16) { entities ->
-            check(entities.all { it is PrimedTnt }) { "RED must summon only primed TNT" }
+    fun tntFloodUsesArenaPatternRegardlessOfConfig(helper: GameTestHelper) {
+        verifySummons(helper, BossPhase.RED, count = 9, expected = BossTntWaves.positions(0).size) { entities ->
+            check(entities.size >= 80) { "RED must cover most of the arena" }
+            check(entities.all { it is PrimedTnt && it.fuse == BossTntWaves.FUSE_TICKS }) { "RED must summon primed TNT" }
+            check(entities.all { it.y == BossTntWaves.DROP_HEIGHT })
         }
     }
 

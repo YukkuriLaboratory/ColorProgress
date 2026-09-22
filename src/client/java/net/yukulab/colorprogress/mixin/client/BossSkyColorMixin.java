@@ -1,24 +1,21 @@
 package net.yukulab.colorprogress.mixin.client;
 
-import net.minecraft.client.Camera;
-import net.minecraft.client.multiplayer.ClientLevel;
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.minecraft.client.renderer.fog.FogRenderer;
 import net.yukulab.colorprogress.boss.ClientBossState;
-import org.joml.Vector4f;
+import org.joml.Vector3f;
+import org.joml.Vector3fc;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(FogRenderer.class)
 public abstract class BossSkyColorMixin {
-	@Inject(method = "computeFogColor", at = @At("TAIL"))
-	private void colorprogress$bossSky(Camera camera, float partialTicks, ClientLevel level, int renderDistance,
-			float darkenWorldAmount, Vector4f dest, CallbackInfo ci) {
-		if (!ClientBossState.INSTANCE.getInBossDim()) return;
+	@ModifyExpressionValue(method = "computeFogColor", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/fog/environment/FogEnvironment;getBaseColor(Lnet/minecraft/client/multiplayer/ClientLevel;Lnet/minecraft/client/Camera;IF)Lorg/joml/Vector3fc;"))
+	private Vector3fc colorprogress$bossSky(Vector3fc original) {
+		if (!ClientBossState.INSTANCE.getInBossDim()) return original;
 		int rgb = ClientBossState.INSTANCE.getSkyTintColor();
-		// The arena has no skybox; both vanilla and Iris clear their background with this color.
-		// Set it before Iris captures FogData.color at setupFog RETURN.
-		dest.set((rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f, 1f);
+		// Replace only the base tint, so vanilla can still apply Darkness, blindness,
+		// night vision and other fog adjustments before Iris captures the final color.
+		return new Vector3f((rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f);
 	}
 }

@@ -132,6 +132,8 @@ class BossPrespawnGameTest {
 
     @GameTest
     fun prespawnNoCombatBeforeStart(helper: GameTestHelper) = encounter(helper) { arena, state ->
+        // Portal tests can have an unrelated animal in this shared arena already.
+        val previous = arena.allEntities.map { it.uuid }.toSet()
         val boss = prespawn(arena)
         val target = player(arena)
         val playerHealth = target.health
@@ -143,13 +145,14 @@ class BossPrespawnGameTest {
             BossFightController.tick(arena.server)
         }
         check(!state.fightActive && state.summonAliveIds.isEmpty()) { "Pre-start ticks must not activate combat or summons" }
-        check(arena.allEntities.all { it === boss || it === target }) {
-            "Pre-start boss must not create combat entities: ${arena.allEntities.filter {
+        val created = arena.allEntities.filter { it.uuid !in previous }
+        check(created.all { it === boss || it === target }) {
+            "Pre-start boss must not create combat entities: ${created.filter {
                 it !== boss && it !== target
             }.map { it.type.toString() }}"
         }
         check(
-            arena.allEntities.none { it is GontaroBreathEntity || it is AreaEffectCloud },
+            created.none { it is GontaroBreathEntity || it is AreaEffectCloud },
         ) { "Pre-start boss must not fire breath or clouds" }
         check(target.health == playerHealth) { "Pre-start boss must not damage players" }
         val arrow = Arrow(EntityTypes.ARROW, arena)

@@ -14,7 +14,6 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl
 import net.minecraft.world.entity.EntityReference
 import net.minecraft.world.entity.EntitySpawnReason
 import net.minecraft.world.entity.EntityTypes
-import net.minecraft.world.entity.MoverType
 import net.minecraft.world.entity.animal.golem.IronGolem
 import net.minecraft.world.entity.monster.Silverfish
 import net.minecraft.world.entity.monster.Vex
@@ -29,10 +28,10 @@ import net.yukulab.colorprogress.boss.BossPhase
 import net.yukulab.colorprogress.boss.BossSummonMaintainer
 import net.yukulab.colorprogress.boss.BossSummonSpawner
 import net.yukulab.colorprogress.boss.GontaroEntity
+import net.yukulab.colorprogress.bossdim.BossArenaGeometry
 import net.yukulab.colorprogress.bossdim.ModBossDimension
 import net.yukulab.colorprogress.registry.ModEntities
 import java.util.UUID
-import kotlin.math.abs
 
 class BossSummonMaintenanceGameTest {
     private fun encounter(helper: GameTestHelper, action: (ServerLevel, BossFightState, GontaroEntity) -> Unit) {
@@ -125,17 +124,64 @@ class BossSummonMaintenanceGameTest {
     }
 
     @GameTest
-    fun escapedFlyerSteeredBack(helper: GameTestHelper) = encounter(helper) { arena, _, boss ->
-        val vex = vex(arena, Vec3(30.5, 10.0, 8.5))
-        vex.isNoAi = true
+    fun escapedFlyerClampedInside(helper: GameTestHelper) = encounter(helper) { arena, _, boss ->
+        val vex = vex(arena, Vec3(20.5, 10.0, 8.5))
         vex.noPhysics = true
-        repeat(60) {
+        vex.deltaMovement = Vec3(0.3, -0.2, 0.1)
+        BossSummonMaintainer.maintain(arena, boss, setOf(vex.uuid), emptyList())
+        check(BossArenaGeometry.contains(vex.boundingBox)) { "Escaped vex must be fully inside after one maintenance pass" }
+        check(vex.deltaMovement == Vec3.ZERO) { "Boundary correction must clear escaping momentum" }
+    }
+
+    @GameTest
+    fun vexIntersectingAnyWallIsCorrected(helper: GameTestHelper) = encounter(helper) { arena, _, boss ->
+        for (position in listOf(Vec3(-17.1, 2.0, 8.5), Vec3(17.9, 2.0, 8.5), Vec3(8.5, 2.0, -17.1), Vec3(8.5, 2.0, 17.9))) {
+            val vex = vex(arena, position)
+            vex.noPhysics = true
+            check(!BossArenaGeometry.contains(vex.boundingBox))
             BossSummonMaintainer.maintain(arena, boss, setOf(vex.uuid), emptyList())
-            vex.move(MoverType.SELF, vex.deltaMovement)
+            check(BossArenaGeometry.contains(vex.boundingBox)) { "Vex remains inside a wall: ${vex.boundingBox}" }
+            check(arena.noCollision(vex)) { "Corrected vex still intersects a barrier" }
+            vex.discard()
         }
-        // Steering stops at the wall-block center plane (24.5); residual momentum may leave the
-        // vex resting anywhere in (24.0, 24.5], so the pass boundary matches the trigger, not 24.0.
-        check(abs(vex.x + 0.5) <= 24.5) { "T-C1: escaped vex must return inside wall, x=${vex.x}" }
+    }
+
+    @GameTest
+    fun vexBelowOrIntersectingFloorIsCorrected(helper: GameTestHelper) = encounter(helper) { arena, _, boss ->
+        for (y in listOf(0.8, -2.0)) {
+            val vex = vex(arena, Vec3(3.5, y, 3.5))
+            vex.noPhysics = true
+            vex.deltaMovement = Vec3(0.0, -0.3, 0.0)
+            BossSummonMaintainer.maintain(arena, boss, setOf(vex.uuid), emptyList())
+            check(vex.boundingBox.minY >= 1.0 && BossArenaGeometry.contains(vex.boundingBox)) { "Vex remains inside or below bedrock" }
+            check(arena.noCollision(vex) && vex.deltaMovement == Vec3.ZERO) {
+                "Floor correction must remove collision and downward velocity"
+            }
+            vex.discard()
+        }
+    }
+
+    @GameTest
+    fun largeSummonBoundsIncludeWidthAndHeight(helper: GameTestHelper) = encounter(helper) { arena, _, boss ->
+        for (position in listOf(
+            Vec3(-16.0, 2.0, 0.5),
+            Vec3(16.5, 2.0, 0.5),
+            Vec3(0.5, 2.0, -16.0),
+            Vec3(0.5, 2.0, 16.5),
+            Vec3(0.5, 24.0, 0.5),
+        )) {
+            val ghast = requireNotNull(EntityTypes.GHAST.create(arena, EntitySpawnReason.EVENT))
+            ghast.setPos(position)
+            ghast.addTag(BossSummonSpawner.SUMMON_TAG)
+            ghast.setPersistenceRequired()
+            ghast.deltaMovement = Vec3(0.2, 0.3, 0.1)
+            check(arena.addFreshEntity(ghast))
+            check(ghast.bbWidth >= 4.0 && !BossArenaGeometry.contains(ghast.boundingBox))
+            BossSummonMaintainer.maintain(arena, boss, setOf(ghast.uuid), emptyList())
+            check(BossArenaGeometry.contains(ghast.boundingBox)) { "Large summon still intersects an arena boundary: ${ghast.boundingBox}" }
+            check(arena.noCollision(ghast) && ghast.deltaMovement == Vec3.ZERO)
+            ghast.discard()
+        }
     }
 
     @GameTest
@@ -145,22 +191,23 @@ class BossSummonMaintenanceGameTest {
         BossSummonMaintainer.maintain(arena, boss, setOf(vex.uuid), emptyList())
         check(vex.y < 3.0) { "T-C2: gross escape must teleport to ground ring, y=${vex.y}" }
         check((vex.x - 8.0) * (vex.x - 8.0) + (vex.z - 8.0) * (vex.z - 8.0) <= 121.0)
-        check(abs(vex.x + 0.5) <= 24.0 && abs(vex.z + 0.5) <= 24.0)
+        check(BossArenaGeometry.contains(vex.boundingBox))
         check(vex.deltaMovement == Vec3.ZERO) { "T-C2: teleport must clear velocity" }
     }
 
     @GameTest
     fun containedSummonUntouched(helper: GameTestHelper) = encounter(helper) { arena, _, boss ->
-        // Pinned latch: green at RED by design; maintenance must not move contained summons.
         val position = Vec3(13.5, 3.0, 13.5)
+        val velocity = Vec3(0.15, -0.2, 0.1)
         val vex = vex(arena, position)
+        vex.deltaMovement = velocity
         repeat(5) { BossSummonMaintainer.maintain(arena, boss, setOf(vex.uuid), emptyList()) }
-        check(vex.position() == position && vex.deltaMovement == Vec3.ZERO) { "T-D: contained summon must remain untouched" }
+        check(vex.position() == position && vex.deltaMovement == velocity) { "T-D: contained summon must remain untouched" }
     }
 
     @GameTest
     fun wallAdjacentGroundMobUntouched(helper: GameTestHelper) = encounter(helper) { arena, _, boss ->
-        for (x in listOf(-23.7, 23.7)) {
+        for (x in listOf(-16.69, 17.69)) {
             val position = Vec3(x, 2.0, 8.5)
             val velocity = Vec3(0.2, 0.0, 0.15)
             val zombie = requireNotNull(EntityTypes.ZOMBIE.create(arena, EntitySpawnReason.EVENT))

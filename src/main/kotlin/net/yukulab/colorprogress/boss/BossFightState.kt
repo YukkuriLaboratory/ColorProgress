@@ -24,8 +24,16 @@ class BossFightState private constructor(
     exitPortalPos: Optional<BlockPos>,
     phaseStartTick: Long,
     awaitingReentry: Boolean,
+    tntWavesSpawned: Int,
 ) : SavedData() {
-    constructor() : this(false, false, 1, 0f, emptySet(), false, Optional.empty(), Optional.empty(), 0L, false)
+    constructor() : this(false, false, 1, 0f, emptySet(), false, Optional.empty(), Optional.empty(), 0L, false, 0)
+
+    var tntWavesSpawned: Int = tntWavesSpawned
+        set(value) {
+            require(value in 0..BossTntWaves.WAVE_COUNT)
+            field = value
+            setDirty()
+        }
 
     var awaitingReentry: Boolean = awaitingReentry
         set(value) {
@@ -101,6 +109,10 @@ class BossFightState private constructor(
                 BlockPos.CODEC.optionalFieldOf("exit_portal_pos").forGetter { Optional.ofNullable(it.exitPortalPos) },
                 Codec.LONG.optionalFieldOf("phase_start_tick", 0L).forGetter(BossFightState::phaseStartTick),
                 Codec.BOOL.optionalFieldOf("awaiting_reentry", false).forGetter(BossFightState::awaitingReentry),
+                Codec.intRange(
+                    0,
+                    BossTntWaves.WAVE_COUNT,
+                ).optionalFieldOf("tnt_waves_spawned", 0).forGetter(BossFightState::tntWavesSpawned),
             ).apply(instance, ::BossFightState)
         }
 

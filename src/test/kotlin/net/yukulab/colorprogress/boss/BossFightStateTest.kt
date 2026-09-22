@@ -30,6 +30,7 @@ class BossFightStateTest {
             bossContentUnlocked = true
             fightActive = true
             currentPhase = 16
+            tntWavesSpawned = 2
             phaseCumulativeDamage = 123.5f
             summonAliveIds = setOf(UUID(1, 2), UUID(3, 4))
             defeatedOnce = true
@@ -41,6 +42,7 @@ class BossFightStateTest {
         assertEquals(state.bossContentUnlocked, decoded.bossContentUnlocked)
         assertEquals(state.fightActive, decoded.fightActive)
         assertEquals(state.currentPhase, decoded.currentPhase)
+        assertEquals(state.tntWavesSpawned, decoded.tntWavesSpawned)
         assertEquals(state.phaseCumulativeDamage, decoded.phaseCumulativeDamage)
         assertEquals(state.summonAliveIds, decoded.summonAliveIds)
         assertEquals(state.defeatedOnce, decoded.defeatedOnce)
@@ -51,6 +53,7 @@ class BossFightStateTest {
                 "boss_content_unlocked",
                 "fight_active",
                 "current_phase",
+                "tnt_waves_spawned",
                 "phase_cumulative_damage",
                 "summon_alive_ids",
                 "defeated_once",
@@ -73,6 +76,7 @@ class BossFightStateTest {
             assertFalse(state.fightActive)
             assertFalse(state.defeatedOnce)
             assertEquals(1, state.currentPhase)
+            assertEquals(0, state.tntWavesSpawned)
             assertEquals(0f, state.phaseCumulativeDamage)
             assertEquals(emptySet<UUID>(), state.summonAliveIds)
             assertNull(state.entryPortalPos)
@@ -85,7 +89,7 @@ class BossFightStateTest {
         val state = BossFightState()
         val mutations: List<() -> Unit> = listOf(
             { state.bossContentUnlocked = true }, { state.fightActive = true },
-            { state.currentPhase = 2 }, { state.phaseCumulativeDamage = 20f },
+            { state.tntWavesSpawned = 1 }, { state.currentPhase = 2 }, { state.phaseCumulativeDamage = 20f },
             { state.summonAliveIds = setOf(UUID(1, 2)) }, { state.defeatedOnce = true },
             { state.entryPortalPos = BlockPos(1, 2, 3) }, { state.exitPortalPos = BlockPos(4, 5, 6) },
             { state.entryPortalPos = null }, { state.exitPortalPos = null },
@@ -113,6 +117,17 @@ class BossFightStateTest {
         assertThrows(UnsupportedOperationException::class.java) {
             (state.summonAliveIds as MutableSet<UUID>).clear()
         }
+    }
+
+    @Test
+    fun `TNT progress bounds are enforced across save and load`() {
+        val state = BossFightState()
+        listOf(-1, 4).forEach { invalid ->
+            assertThrows(IllegalArgumentException::class.java) { state.tntWavesSpawned = invalid }
+            val tag = CompoundTag().apply { putInt("tnt_waves_spawned", invalid) }
+            assertTrue(BossFightState.CODEC.parse(NbtOps.INSTANCE, tag).error().isPresent)
+        }
+        assertEquals(0, state.tntWavesSpawned)
     }
 
     @Test

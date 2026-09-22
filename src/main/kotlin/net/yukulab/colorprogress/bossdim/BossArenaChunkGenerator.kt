@@ -47,7 +47,7 @@ class BossArenaChunkGenerator(private val biome: Holder<Biome>) : ChunkGenerator
             for (z in 0..15) {
                 val worldX = chunk.pos.minBlockX + x
                 val worldZ = chunk.pos.minBlockZ + z
-                val top = if (isWall(worldX, worldZ)) HEIGHT - 1 else MIN_Y
+                val top = if (BossArenaGeometry.isWall(worldX, worldZ)) HEIGHT - 1 else MIN_Y
                 for (y in MIN_Y..top) {
                     val state = stateAt(worldX, y, worldZ)
                     if (!state.isAir) {
@@ -86,19 +86,16 @@ class BossArenaChunkGenerator(private val biome: Holder<Biome>) : ChunkGenerator
     override fun addDebugScreenInfo(result: MutableList<String>, random: RandomState, pos: BlockPos, samplerContext: SamplerContext) = Unit
 
     companion object {
-        const val MIN_Y = 0
+        const val MIN_Y = BossArenaGeometry.FLOOR_Y
         const val HEIGHT = 384
         val SPAWN_POS: BlockPos = BlockPos(0, MIN_Y + 1, 0)
         val CODEC: MapCodec<BossArenaChunkGenerator> =
             Biome.CODEC.fieldOf("biome").xmap(::BossArenaChunkGenerator) { it.biome }
 
-        // Outside the specified 48x48 floor: neither wall steals a playable column.
-        private fun isWall(x: Int, z: Int): Boolean = x in -25..24 && z in -25..24 && (x == -25 || x == 24 || z == -25 || z == 24)
-
         private fun stateAt(x: Int, y: Int, z: Int): BlockState = when {
             y !in MIN_Y until HEIGHT -> Blocks.AIR.defaultBlockState()
-            isWall(x, z) -> Blocks.BARRIER.defaultBlockState()
-            y == MIN_Y && x in -24..23 && z in -24..23 -> Blocks.BEDROCK.defaultBlockState()
+            BossArenaGeometry.isWall(x, z) -> Blocks.BARRIER.defaultBlockState()
+            y == MIN_Y && BossArenaGeometry.isFloor(x, z) -> Blocks.BEDROCK.defaultBlockState()
             else -> Blocks.AIR.defaultBlockState()
         }
     }
