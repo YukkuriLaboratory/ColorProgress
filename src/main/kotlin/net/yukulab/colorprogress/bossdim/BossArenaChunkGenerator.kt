@@ -20,6 +20,7 @@ import net.minecraft.world.level.chunk.ChunkGeneratorStructureState
 import net.minecraft.world.level.levelgen.Heightmap
 import net.minecraft.world.level.levelgen.RandomState
 import net.minecraft.world.level.levelgen.blending.Blender
+import net.minecraft.world.level.levelgen.densityfunction.SamplerContext
 import net.minecraft.world.level.levelgen.structure.StructureSet
 import java.util.concurrent.CompletableFuture
 import java.util.stream.Stream
@@ -28,13 +29,16 @@ class BossArenaChunkGenerator(private val biome: Holder<Biome>) : ChunkGenerator
     override fun codec(): MapCodec<out ChunkGenerator> = CODEC
 
     override fun createState(sets: HolderLookup<StructureSet>, random: RandomState, seed: Long): ChunkGeneratorStructureState =
-        ChunkGeneratorStructureState.createForFlat(random, seed, biomeSource, Stream.empty())
+        ChunkGeneratorStructureState.createForFlat(random, seed, getOrigin(random), biomeSource, Stream.empty())
 
-    override fun fillFromNoise(
+    override fun buildTerrain(
+        chunk: ChunkAccess,
         blender: Blender,
         random: RandomState,
         structures: StructureManager,
-        chunk: ChunkAccess,
+        biomes: BiomeManager,
+        carverBiomeRegion: WorldGenRegion?,
+        possibleBiomes: MutableSet<Holder<Biome>>,
     ): CompletableFuture<ChunkAccess> {
         val floor = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.OCEAN_FLOOR_WG)
         val surface = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE_WG)
@@ -75,22 +79,11 @@ class BossArenaChunkGenerator(private val biome: Holder<Biome>) : ChunkGenerator
 
     override fun getSeaLevel(): Int = MIN_Y - 1
 
-    override fun buildSurface(level: WorldGenRegion, structures: StructureManager, random: RandomState, chunk: ChunkAccess) = Unit
-
     override fun applyBiomeDecoration(level: WorldGenLevel, chunk: ChunkAccess, structures: StructureManager) = Unit
 
     override fun spawnOriginalMobs(level: WorldGenRegion) = Unit
 
-    override fun applyCarvers(
-        level: WorldGenRegion,
-        seed: Long,
-        random: RandomState,
-        biomes: BiomeManager,
-        structures: StructureManager,
-        chunk: ChunkAccess,
-    ) = Unit
-
-    override fun addDebugScreenInfo(result: MutableList<String>, random: RandomState, pos: BlockPos) = Unit
+    override fun addDebugScreenInfo(result: MutableList<String>, random: RandomState, pos: BlockPos, samplerContext: SamplerContext) = Unit
 
     companion object {
         const val MIN_Y = 0

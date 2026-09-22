@@ -1,0 +1,11 @@
+{
+	"required": true,
+	"package": "net.yukulab.colorprogress.mixin.gametest",
+	"compatibilityLevel": "JAVA_25",
+	"mixins": [
+		"GameTestServerDimensionsMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

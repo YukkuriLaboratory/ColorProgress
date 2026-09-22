@@ -24,7 +24,8 @@
 			"net.yukulab.colorprogress.BossSummonCountGameTest",
 			"net.yukulab.colorprogress.ShulkerTeleportGameTest",
 			"net.yukulab.colorprogress.GontaroBreathSoundGameTest",
-			"net.yukulab.colorprogress.BossSummonMaintenanceGameTest"
+			"net.yukulab.colorprogress.BossSummonMaintenanceGameTest",
+			"net.yukulab.colorprogress.ToriiStructureLoadGameTest"
 		],
 		"fabric-client-gametest": [
 			"net.yukulab.colorprogress.GrayscaleForcedClientGameTest",
@@ -51,5 +52,8 @@
 	},
 	"depends": {
 		"colorprogress": "*"
-	}
+	},
+	"mixins": [
+		"colorprogress-test.mixins.json"
+	]
 }

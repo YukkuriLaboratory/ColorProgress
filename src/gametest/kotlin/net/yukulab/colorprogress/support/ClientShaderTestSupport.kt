@@ -151,7 +151,10 @@ internal object ClientShaderTestSupport {
         try {
             context.waitFor(
                 Predicate<Minecraft> {
-                    it.level != null && it.levelRenderer.isSectionCompiledAndVisible(pos) &&
+                    it.level != null && it.levelRenderer.isSectionCompiledAndVisible(
+                        pos,
+                        net.minecraft.util.Util.toMillis(it.options.chunkSectionFadeInTime().get()),
+                    ) &&
                         it.levelRenderer.hasRenderedAllSections()
                 },
                 timeoutTicks,
@@ -159,7 +162,11 @@ internal object ClientShaderTestSupport {
         } catch (cause: AssertionError) {
             val state = context.computeOnClient(
                 FailableFunction {
-                    "worldLoaded=${it.level != null}, compiledAndVisible=${it.levelRenderer.isSectionCompiledAndVisible(pos)}, " +
+                    val visible = it.levelRenderer.isSectionCompiledAndVisible(
+                        pos,
+                        net.minecraft.util.Util.toMillis(it.options.chunkSectionFadeInTime().get()),
+                    )
+                    "worldLoaded=${it.level != null}, compiledAndVisible=$visible, " +
                         "allSectionsRendered=${it.levelRenderer.hasRenderedAllSections()}"
                 },
             )

@@ -1,21 +1,21 @@
 package net.yukulab.colorprogress.client.postprocess;
 
-import com.mojang.blaze3d.GpuFormat;
-import com.mojang.blaze3d.PrimitiveTopology;
-import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.buffers.Std140SizeCalculator;
-import com.mojang.blaze3d.pipeline.BindGroupLayout;
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.ColorTargetState;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
-import com.mojang.blaze3d.shaders.UniformType;
-import com.mojang.blaze3d.systems.CommandEncoder;
-import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.renderpearl.api.pipeline.UniformType;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
+import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.FilterMode;
 import java.nio.ByteBuffer;
 import java.util.Optional;
 import java.util.OptionalDouble;
@@ -35,8 +35,8 @@ public final class GuiGrayscalePass {
 			.withVertexShader(Identifier.withDefaultNamespace("core/screenquad"))
 			.withFragmentShader(Identifier.fromNamespaceAndPath("colorprogress", "post/gui_grayscale"))
 			.withBindGroupLayout(BindGroupLayout.builder()
-				.withSampler("InSampler")
-				.withSampler("MetaSampler")
+				.withUniform("InSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+				.withUniform("MetaSampler", UniformType.COMBINED_IMAGE_SAMPLER)
 				.withUniform("ColorProgressConfig", UniformType.UNIFORM_BUFFER)
 				.build())
 			.withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
@@ -101,18 +101,18 @@ public final class GuiGrayscalePass {
 			() -> "ColorProgress GUI grayscale",
 			mainTarget.getColorTextureView(),
 			Optional.empty(),
-			mainTarget.useDepth ? mainTarget.getDepthTextureView() : null,
+			mainTarget.getDepthTextureView(),
 			OptionalDouble.empty()
 		)) {
-			renderPass.setPipeline(PIPELINE);
+			renderPass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE));
 			RenderSystem.bindDefaultUniforms(renderPass);
 			renderPass.setUniform("ColorProgressConfig", maskUniform);
-			renderPass.bindTexture(
+			renderPass.setUniform(
 				"InSampler",
 				guiTarget.getColorTextureView(),
 				RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
 			);
-			renderPass.bindTexture(
+			renderPass.setUniform(
 				"MetaSampler",
 				metaTarget.getColorTextureView(),
 				RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
@@ -138,13 +138,13 @@ public final class GuiGrayscalePass {
 
 	private static void ensureResources(int width, int height) {
 		if (guiTarget == null) {
-			guiTarget = new TextureTarget("ColorProgress GUI grayscale", width, height, true, GpuFormat.RGBA8_UNORM);
+			guiTarget = new TextureTarget("ColorProgress GUI grayscale", width, height, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT);
 		} else if (guiTarget.width != width || guiTarget.height != height) {
 			guiTarget.resize(width, height);
 		}
 
 		if (metaTarget == null) {
-			metaTarget = new TextureTarget("ColorProgress GUI item metadata", width, height, false, GpuFormat.RG8_UNORM);
+			metaTarget = new TextureTarget("ColorProgress GUI item metadata", width, height, GpuFormat.RG8_UNORM, null);
 		} else if (metaTarget.width != width || metaTarget.height != height) {
 			metaTarget.resize(width, height);
 		}

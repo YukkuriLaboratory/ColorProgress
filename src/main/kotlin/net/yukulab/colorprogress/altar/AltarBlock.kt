@@ -1,6 +1,5 @@
 package net.yukulab.colorprogress.altar
 
-import com.mojang.serialization.MapCodec
 import net.minecraft.core.BlockPos
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.InteractionResult
@@ -24,8 +23,6 @@ class AltarBlock(properties: BlockBehaviour.Properties) : BaseEntityBlock(proper
         builder.add(FOX)
     }
 
-    override fun codec(): MapCodec<out BaseEntityBlock> = CODEC
-
     override fun newBlockEntity(worldPosition: BlockPos, blockState: BlockState): BlockEntity = AltarBlockEntity(worldPosition, blockState)
 
     override fun useWithoutItem(
@@ -47,6 +44,5 @@ class AltarBlock(properties: BlockBehaviour.Properties) : BaseEntityBlock(proper
 
     companion object {
         val FOX: BooleanProperty = BooleanProperty.create("fox")
-        val CODEC: MapCodec<AltarBlock> = simpleCodec(::AltarBlock)
     }
 }

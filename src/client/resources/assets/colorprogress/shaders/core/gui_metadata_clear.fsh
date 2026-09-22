@@ -1,6 +1,9 @@
 #version 330
-in vec4 vertexColor;
-out vec4 fragColor;
+#extension GL_ARB_separate_shader_objects : require
+
+layout(location = 0) in vec4 vertexColor;
+
+layout(location = 0) out vec4 fragColor;
 void main() {
     if (vertexColor.a == 0.0) discard;
     fragColor = vec4(0.0);

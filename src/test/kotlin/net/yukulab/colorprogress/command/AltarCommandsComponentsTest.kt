@@ -109,10 +109,8 @@ class AltarCommandsComponentsTest {
         Vec2.ZERO,
         nullValue(),
         PermissionSet.ALL_PERMISSIONS,
-        "test",
         Component.literal("test"),
         nullValue(),
-        null,
     )
 
     @Suppress("UNCHECKED_CAST")

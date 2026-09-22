@@ -1,9 +1,9 @@
 package net.yukulab.colorprogress.client.postprocess;
 
-import com.mojang.blaze3d.GpuFormat;
-import com.mojang.blaze3d.pipeline.ColorTargetState;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -113,7 +113,7 @@ public final class GuiItemMetadataPass {
 			RenderSystem.bindDefaultUniforms(pass);
 			pass.setUniform("DynamicTransforms", transforms);
 			for (ItemDraw item : draws) {
-				pass.setPipeline(item.pipeline());
+				pass.setPipeline(RenderSystem.getCompiledPipeline(item.pipeline()));
 				StagedVertexBuffer.ExecuteInfo info = VERTICES.getExecuteInfo(item.draw());
 				if (info == null) continue;
 				pass.setVertexBuffer(0, info.vertexBuffer().slice());
@@ -129,10 +129,10 @@ public final class GuiItemMetadataPass {
 					pass.enableScissor(left, window.height - bottom, Math.max(0, right - left), Math.max(0, bottom - top));
 				}
 				if (item.blit().textureSetup().texure0() != null) {
-					pass.bindTexture("Sampler0", item.blit().textureSetup().texure0(), item.blit().textureSetup().sampler0());
+					pass.setUniform("Sampler0", item.blit().textureSetup().texure0(), item.blit().textureSetup().sampler0());
 				}
 				if (item.blit().textureSetup().texure2() != null) {
-					pass.bindTexture("Sampler2", item.blit().textureSetup().texure2(), item.blit().textureSetup().sampler2());
+					pass.setUniform("Sampler2", item.blit().textureSetup().texure2(), item.blit().textureSetup().sampler2());
 				}
 				pass.setIndexBuffer(info.indexBuffer(), info.indexType());
 				pass.drawIndexed(info.indexCount(), 1, info.firstIndex(), info.baseVertex(), 0);

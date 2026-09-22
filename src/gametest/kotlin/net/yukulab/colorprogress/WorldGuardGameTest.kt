@@ -4,6 +4,7 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.gametest.framework.GameTestHelper
+import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.InteractionResult
@@ -11,7 +12,6 @@ import net.minecraft.world.entity.EntityTypes
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 import net.minecraft.world.level.block.Blocks
-import net.minecraft.world.level.block.entity.FuelValues
 import net.minecraft.world.level.block.entity.FurnaceBlockEntity
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.phys.BlockHitResult
@@ -65,10 +65,10 @@ class WorldGuardGameTest {
         val furnace = TestFurnaceBlockEntity(BlockPos.ZERO, Blocks.FURNACE.defaultBlockState())
         furnace.setLevel(level)
 
-        helper.assertValueEqual(furnace.burnDuration(level.fuelValues(), fuel), 0, "locked fuel burn duration")
+        helper.assertValueEqual(furnace.burnDuration(level, fuel), 0, "locked fuel burn duration")
 
         progress.unlock(fuelColor)
-        helper.assertTrue(furnace.burnDuration(level.fuelValues(), fuel) > 0, "unlocked fuel must burn")
+        helper.assertTrue(furnace.burnDuration(level, fuel) > 0, "unlocked fuel must burn")
         helper.succeed()
     }
 
@@ -127,6 +127,6 @@ class WorldGuardGameTest {
     }
 
     private class TestFurnaceBlockEntity(position: BlockPos, state: BlockState) : FurnaceBlockEntity(position, state) {
-        fun burnDuration(fuelValues: FuelValues, stack: ItemStack): Int = getBurnDuration(fuelValues, stack)
+        fun burnDuration(level: ServerLevel, stack: ItemStack): Int = getBurnDuration(level, stack)
     }
 }
