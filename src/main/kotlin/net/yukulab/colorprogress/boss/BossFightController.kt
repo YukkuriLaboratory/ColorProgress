@@ -161,7 +161,8 @@ object BossFightController {
     }
 
     private fun rewardFirstVictory(arena: ServerLevel, state: BossFightState, boss: GontaroEntity) {
-        val brush = ItemEntity(arena, boss.x, boss.y, boss.z, ItemStack(ModItems.COLOR_BRUSH), 0.0, 0.0, 0.0)
+        // Keep the falling reward five blocks west of the fixed central return portal.
+        val brush = ItemEntity(arena, 3.0, boss.y, 8.0, ItemStack(ModItems.COLOR_BRUSH), 0.0, 0.0, 0.0)
         brush.setDefaultPickUpDelay()
         if (arena.addFreshEntity(brush)) tracked[brush.uuid] = TrackedSpawn(brush, now(arena.server), reward = true)
         for (y in 2..arena.maxY) {

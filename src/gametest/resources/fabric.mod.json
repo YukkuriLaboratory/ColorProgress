@@ -23,6 +23,7 @@
 			"net.yukulab.colorprogress.ProgressSyncGameTest",
 			"net.yukulab.colorprogress.BossCommandsGameTest",
 			"net.yukulab.colorprogress.ColorBrushGameTest",
+			"net.yukulab.colorprogress.ColorBrushEffectGameTest",
 			"net.yukulab.colorprogress.BossConfigGameTest",
 			"net.yukulab.colorprogress.BossSummonCountGameTest",
 			"net.yukulab.colorprogress.ShulkerTeleportGameTest",
@@ -54,7 +55,8 @@
 			"net.yukulab.colorprogress.AltarScreenClientGameTest",
 			"net.yukulab.colorprogress.GontaroColorsClientGameTest",
 			"net.yukulab.colorprogress.BossCombatVisualClientGameTest",
-			"net.yukulab.colorprogress.BossChargedCreeperClientGameTest"
+			"net.yukulab.colorprogress.BossChargedCreeperClientGameTest",
+			"net.yukulab.colorprogress.ColorBrushEffectClientGameTest"
 		]
 	},
 	"depends": {

@@ -8,9 +8,12 @@ internal fun GameTestHelper.whenBossArenaReady(action: () -> Unit) {
     val arena = requireNotNull(level.server.getLevel(ModBossDimension.KEY))
     startSequence().thenWaitUntil {
         // FULL chunks alone do not guarantee that newly added entities are accessible.
+        val waitingFor = (-2..1).flatMap { x -> (-2..1).map { z -> ChunkPos(x, z) } }
+            .filterNot(arena::areEntitiesActuallyLoadedAndTicking)
+        val unforced = waitingFor.filterNot { arena.forceLoadedChunks.contains(it.pack()) }
         assertTrue(
-            (-2..1).all { x -> (-2..1).all { z -> arena.areEntitiesActuallyLoadedAndTicking(ChunkPos(x, z)) } },
-            "Arena entity sections must be loaded and ticking",
+            waitingFor.isEmpty(),
+            "Arena entity sections must be loaded and ticking; waiting=$waitingFor, unforced=$unforced",
         )
     }.thenExecute {
         try {

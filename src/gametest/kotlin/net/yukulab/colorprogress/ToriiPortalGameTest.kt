@@ -6,6 +6,7 @@ import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.EntityTypes
 import net.minecraft.world.entity.InsideBlockEffectApplier
+import net.minecraft.world.level.ChunkPos
 import net.minecraft.world.phys.Vec3
 import net.yukulab.colorprogress.boss.BossFightState
 import net.yukulab.colorprogress.bossdim.ModBossDimension
@@ -21,6 +22,7 @@ class ToriiPortalGameTest {
         val entry = helper.absolutePos(BlockPos(1, 2, 1))
         val exit = BlockPos(8, 2, 8)
         val savedExitBlock = arena.getBlockState(exit)
+        val forcedBefore = arena.forceLoadedChunks.contains(ChunkPos(0, 0).pack())
         arena.setChunkForced(0, 0, true)
         val portal = ModBlocks.TORII_PORTAL.defaultBlockState()
         val pig = helper.spawn(EntityTypes.PIG, BlockPos(1, 2, 1))
@@ -67,9 +69,15 @@ class ToriiPortalGameTest {
                 overworld.getEntity(id)?.discard()
                 arena.getEntity(id)?.discard()
                 arena.setBlockAndUpdate(exit, savedExitBlock)
-                arena.setChunkForced(0, 0, false)
+                // The dimension already owns this ticket; only undo a force added by this fixture.
+                arena.setChunkForced(0, 0, forcedBefore)
                 fight.entryPortalPos = savedEntry
             }
+            helper.assertValueEqual(
+                arena.forceLoadedChunks.contains(ChunkPos(0, 0).pack()),
+                forcedBefore,
+                "Portal cleanup must preserve the arena's existing forced chunk ticket",
+            )
             helper.succeed()
         }
     }
