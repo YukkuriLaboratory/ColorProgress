@@ -17,7 +17,7 @@ description: 視覚バグ、画面描画、シェーダーバグ、GUI描画、�
 scripts/run-clienttest-headless.sh runClientGameTest
 ```
 
-スクリプトは Xvfb `:99` を起動・再利用する（`COLORPROGRESS_DISPLAY` で表示番号を変更可能）。ユーザーの通常の表示環境では `./gradlew runClientGameTest` を使ってよい。
+スクリプトは専用の Weston headless と Xwayland を起動し、ユーザーのデスクトップには接続しない。Weston はリポジトリで固定した Nix の依存関係から取得する。`COLORPROGRESS_DISPLAY` は使用できない。ユーザーが明示的に可視実行を求めた場合のみ `./gradlew runClientGameTest` を使う。コンポジターのログは `build/reports/client-headless/weston.log` に残る。
 
 ## パイプライン早見表
 
@@ -47,7 +47,7 @@ scripts/run-clienttest-headless.sh runClientGameTest
 
 ## 環境上の既知の注意
 
-- ソフトウェアレンダラーは llvmpipe の OpenGL 4.3 を前提にする。
+- OpenGL 4.3 以上を使う。専用の Weston headless はホストの GPU または Mesa のソフトウェアレンダラーで描画し、画面への出力は行わない。
 - Iris は compatibility-profile のプログラムを使う。`gbuffers_line` は追加しない。
 - `colortex1` は白クリアになることがあるため、すべての `gbuffers` プログラムでゼロ書きする。
 - ktlint は `nix develop` 内で実行する。Java 25 は `nix develop -c ./gradlew` 経由だけを使う。

@@ -22,6 +22,7 @@ import net.yukulab.colorprogress.support.ClientShaderTestSupport.takeScreenshot
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.waitForSceneCompiledAndVisible
 import org.apache.commons.lang3.function.FailableConsumer
 import java.awt.image.BufferedImage
+import java.util.function.Predicate
 
 class WallMountAndPlantColorClientGameTest : FabricClientGameTest {
     override fun runTest(context: ClientGameTestContext) {
@@ -59,22 +60,38 @@ class WallMountAndPlantColorClientGameTest : FabricClientGameTest {
                         context.runOnClient(FailableConsumer { it.particleEngine.clearParticles() })
                         return readScreenshot(takeScreenshot(context, "issue1-${scene.name}-$label"))
                     }
-                    setShaderState(context, 0, enableShaders = false)
-                    val sanity = capture("sanity")
-                    setShaderState(context, 0, enableShaders = true)
-                    val locked = capture("locked")
-                    val ownMask = if (scene.name == "kelp") {
-                        (1 shl scene.color.ordinal) or (1 shl DyeColor.BLUE.ordinal)
-                    } else {
-                        1 shl scene.color.ordinal
-                    }
-                    applyMask(context, ownMask)
-                    val own = capture("${scene.color.getName()}")
-                    val wrongColor = if (scene.color == DyeColor.BROWN) DyeColor.ORANGE else DyeColor.BROWN
-                    applyMask(context, 1 shl wrongColor.ordinal)
-                    val wrong = capture("wrong-${wrongColor.getName()}")
-                    scene.ids.forEachIndexed { index, id ->
-                        evaluate(id, index, scene, sanity, locked, own, wrong)?.let { failures += it }
+                    // Kelp and water animate even with random_tick_speed=0. Freeze atlas ticks
+                    // so every mask is compared against the same silhouette and water pixels.
+                    val freezeAnimations = scene.name == "kelp"
+                    try {
+                        if (freezeAnimations) {
+                            singleplayer.server.runOnServer(FailableConsumer { it.tickRateManager().setFrozen(true) })
+                            singleplayer.connection.waitForClientboundPackets()
+                            context.waitFor(Predicate { it.level?.tickRateManager()?.runsNormally() == false })
+                        }
+                        setShaderState(context, 0, enableShaders = false)
+                        val sanity = capture("sanity")
+                        setShaderState(context, 0, enableShaders = true)
+                        val locked = capture("locked")
+                        val ownMask = if (scene.name == "kelp") {
+                            (1 shl scene.color.ordinal) or (1 shl DyeColor.BLUE.ordinal)
+                        } else {
+                            1 shl scene.color.ordinal
+                        }
+                        applyMask(context, ownMask)
+                        val own = capture("${scene.color.getName()}")
+                        val wrongColor = if (scene.color == DyeColor.BROWN) DyeColor.ORANGE else DyeColor.BROWN
+                        applyMask(context, 1 shl wrongColor.ordinal)
+                        val wrong = capture("wrong-${wrongColor.getName()}")
+                        scene.ids.forEachIndexed { index, id ->
+                            evaluate(id, index, scene, sanity, locked, own, wrong)?.let { failures += it }
+                        }
+                    } finally {
+                        if (freezeAnimations) {
+                            singleplayer.server.runOnServer(FailableConsumer { it.tickRateManager().setFrozen(false) })
+                            singleplayer.connection.waitForClientboundPackets()
+                            context.waitFor(Predicate { it.level?.tickRateManager()?.runsNormally() == true })
+                        }
                     }
                 }
             }
@@ -202,10 +219,7 @@ class WallMountAndPlantColorClientGameTest : FabricClientGameTest {
                 if (other.channelSpread > GRAYSCALE_TOLERANCE) leakEvidence += PixelEvidence(x, y, original, other)
             }
         }
-        // Kelp is blended with water, so use a lower restoration ratio while still
-        // requiring that the locked state is all gray and wrong colors do not leak.
-        val restoration = evidence.size >= MIN_PIXELS &&
-            restored >= evidence.size * if (scene.name == "kelp") 0.40 else 0.95
+        val restoration = evidence.size >= MIN_PIXELS && restored >= evidence.size * 0.95
         val pass = restoration && gray == evidence.size && leakEvidence.isEmpty()
         val summary = "$id ${if (pass) "PASS" else "FAIL"}: PixelEvidence count=${evidence.size}, " +
             "gray=$gray, restored=$restored, wrongLeaks=${leakEvidence.size}, own=${scene.color}"
