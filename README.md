@@ -135,7 +135,7 @@ Java 25 以上が PATH にあれば direnv は不要です。
 ./gradlew runClientGameTest  # クライアントサイドゲームテスト
 ```
 
-- ヘッドレス環境では `scripts/run-clienttest-headless.sh runClientGameTest` を使用します（Xvfb 経由）。
+- ヘッドレス環境では `scripts/run-clienttest-headless.sh runClientGameTest` を使用します。専用の Weston headless と Xwayland を自動起動し、ユーザーのデスクトップには表示しません。Weston はリポジトリで固定した Nix の依存関係から取得し、ログは `build/reports/client-headless/weston.log` に保存します。`COLORPROGRESS_DISPLAY` は使用できません。
 - 描画・シェーダー系のバグ修正は、クライアントゲームテストの画像検証ケース（`takeScreenshot` + ピクセルアサーション）で再現・回帰固定する方針です
 
 ### プロジェクト構成

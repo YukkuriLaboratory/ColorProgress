@@ -44,7 +44,7 @@ class BossPhaseTest {
         BossPhase.entries.forEachIndexed { index, phase ->
             assertEquals(mobs[index], phase.summons.map { it.entityTypeId.path })
             assertEquals(effects[index]?.let { Identifier.withDefaultNamespace(it) }, phase.breathEffect?.effectId)
-            assertEquals(phase.dye.textureDiffuseColor and 0xFFFFFF, phase.skyTintColor)
+            assertTrue((phase.skyTintColor and 255) <= (phase.dye.textureDiffuseColor and 255) / 2)
             phase.summons.forEach { summon ->
                 assertTrue(BuiltInRegistries.ENTITY_TYPE.containsKey(summon.entityTypeId), "$summon")
                 summon.flags.jockeyMountId?.let { assertTrue(BuiltInRegistries.ENTITY_TYPE.containsKey(it)) }

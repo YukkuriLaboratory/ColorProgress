@@ -48,7 +48,8 @@
 			"net.yukulab.colorprogress.GuiItemOverrideClientGameTest",
 			"net.yukulab.colorprogress.AltarModelClientGameTest",
 			"net.yukulab.colorprogress.SkinToneOrangeClientGameTest",
-			"net.yukulab.colorprogress.AltarScreenClientGameTest"
+			"net.yukulab.colorprogress.AltarScreenClientGameTest",
+			"net.yukulab.colorprogress.GontaroColorsClientGameTest"
 		]
 	},
 	"depends": {

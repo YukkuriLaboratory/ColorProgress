@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking
 import net.minecraft.server.MinecraftServer
 import net.yukulab.colorprogress.boss.BossFightState
+import net.yukulab.colorprogress.boss.BossPhase
 import net.yukulab.colorprogress.boss.GontaroEntity
 import net.yukulab.colorprogress.bossdim.ModBossDimension
 import net.yukulab.colorprogress.network.payload.BossPhaseS2CPayload
@@ -22,7 +23,14 @@ object BossPhaseSync {
 
     private fun snapshot(server: MinecraftServer): BossPhaseS2CPayload {
         val state = BossFightState.get(server)
-        return BossPhaseS2CPayload(state.currentPhase, if (state.fightActive) (40f - state.phaseCumulativeDamage).coerceAtLeast(0f) else 0f)
+        val phase = if (state.bossContentUnlocked && !state.fightActive &&
+            !state.defeatedOnce
+        ) {
+            BossPhase.BLACK.number
+        } else {
+            state.currentPhase
+        }
+        return BossPhaseS2CPayload(phase, if (state.fightActive) (40f - state.phaseCumulativeDamage).coerceAtLeast(0f) else 0f)
     }
 
     fun init() {

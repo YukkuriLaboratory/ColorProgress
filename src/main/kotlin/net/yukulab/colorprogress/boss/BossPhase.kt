@@ -63,5 +63,12 @@ enum class BossPhase(val dye: DyeColor, val summons: List<BossSummon>, val breat
     ;
 
     val number: Int get() = ordinal + 1
-    val skyTintColor: Int get() = dye.textureDiffuseColor and 0xFFFFFF
+
+    // A darker background keeps both pale and dark supplied fur distinguishable.
+    val skyTintColor: Int
+        get() {
+            val rgb = dye.textureDiffuseColor
+            fun channel(shift: Int): Int = (rgb shr shift and 255) / 2
+            return (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
+        }
 }

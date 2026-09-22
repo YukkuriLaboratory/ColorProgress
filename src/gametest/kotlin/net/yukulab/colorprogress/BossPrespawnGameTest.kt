@@ -18,6 +18,7 @@ import net.minecraft.world.entity.projectile.arrow.Arrow
 import net.minecraft.world.level.GameType
 import net.yukulab.colorprogress.boss.BossFightController
 import net.yukulab.colorprogress.boss.BossFightState
+import net.yukulab.colorprogress.boss.BossPhase
 import net.yukulab.colorprogress.boss.GontaroBreathEntity
 import net.yukulab.colorprogress.boss.GontaroEntity
 import net.yukulab.colorprogress.bossdim.ModBossDimension
@@ -101,6 +102,7 @@ class BossPrespawnGameTest {
         check(arena.allEntities.none { it is GontaroEntity }) { "Defeated boss must not respawn" }
         state.defeatedOnce = false
         val boss = prespawn(arena)
+        check(boss.getSyncedPhase() == BossPhase.BLACK.number) { "Conversation boss must use the original black skin" }
         check(boss.position().distanceToSqr(net.minecraft.world.phys.Vec3(8.0, 7.0, 8.0)) < 0.0001)
         val maxHealth = AutoConfig.getConfigHolder(ModConfig::class.java).config.gontaro.maxHealth.coerceAtLeast(1).toFloat()
         check(boss.maxHealth == maxHealth && boss.health == maxHealth)

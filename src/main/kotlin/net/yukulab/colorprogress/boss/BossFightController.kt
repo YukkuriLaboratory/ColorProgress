@@ -53,7 +53,7 @@ object BossFightController {
         val state = BossFightState.get(server)
         if (state.bossContentUnlocked && !state.defeatedOnce && !state.fightActive) {
             val arena = server.getLevel(ModBossDimension.KEY) ?: return
-            if (boss(arena) == null) newBoss(arena)
+            (boss(arena) ?: newBoss(arena)).setPhase(BossPhase.BLACK.number)
         }
         if (!state.fightActive) return
         val arena = server.getLevel(ModBossDimension.KEY) ?: return
@@ -145,6 +145,7 @@ object BossFightController {
 
     private fun newBoss(arena: ServerLevel): GontaroEntity = GontaroEntity(ModEntities.GONTARO, arena).also {
         it.setPos(8.0, 7.0, 8.0)
+        it.setPhase(BossPhase.BLACK.number)
         val config = AutoConfig.getConfigHolder(ModConfig::class.java).config
         val maxHealth = config.gontaro.maxHealth.coerceAtLeast(1)
         it.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH)?.baseValue = maxHealth.toDouble()

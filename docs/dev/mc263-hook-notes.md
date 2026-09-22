@@ -62,11 +62,12 @@ Vanilla rendering backends: OpenGL(`com.mojang.renderpearl.backend.opengl.GlDevi
 
 `StructureTemplate.placeInWorld` 経路は DataFixer で legacy `Name` 形式パレットを自動アップグレード(TemplateSource.java:71–75)。`torii.nbt` は **不変換のまま 26.3 でロード成功**(branch A)。`ToriiStructureLoadGameTest` が回帰テスト(6ファミリ全解決 + placeInWorld)。26.3 ブロックIDは per-color 定数廃止→`ColorCollection.pick`(`Blocks.CONCRETE.pick(DyeColor.RED)`)。
 
-## ヘッドレス実行の既知制約
+## ヘッドレス実行
 
-- ホストが Wayland セッションの場合 `WAYLAND_DISPLAY` が漏出して SDL3 が wayland を選択し失敗する → 必ず `env -u WAYLAND_DISPLAY` + `SDL_VIDEO_DRIVER=x11`
-- Mojang カスタム SDL (`SDL-3.4.14--128-NOTFOUND`) は EGL 強制 hint 無視； Xvfb で GLX visual match 失敗 → **XWayland `:0` で動作確認済み** (Mesa 26.2.2, OpenGL 4.6)
-- `scripts/run-clienttest-headless.sh` は既定 :99→失敗時 `COLORPROGRESS_DISPLAY=0` で実Xを使える(スクリプトにコメント明記)
+- Mojang カスタム SDL (`SDL-3.4.14--128-NOTFOUND`) は Xvfb で GLX visual match に失敗する。`scripts/run-clienttest-headless.sh` は専用の Weston headless と Xwayland を起動する。
+- ホストの `DISPLAY` / `WAYLAND_DISPLAY` / `WAYLAND_SOCKET` / `XAUTHORITY` を継承せず、専用の `XDG_RUNTIME_DIR` を作る。Weston が新規に確保した Xwayland の `DISPLAY` のみを Minecraft に渡し、`SDL_VIDEO_DRIVER=x11` を指定する。ユーザーのデスクトップへの接続や表示番号の再利用はしない。
+- `COLORPROGRESS_DISPLAY` が設定されている場合は起動前にエラーにする。以前の `COLORPROGRESS_DISPLAY=0` による回避策はウィンドウをデスクトップへ表示するため使用禁止。
+- Weston はリポジトリの Nix lock に従って取得する。終了時に専用ディスプレイと一時ディレクトリを削除し、Gradle の終了コードを返す。コンポジターのログは `build/reports/client-headless/weston.log` に残す。
 
 ## 今後のアップデート時チェックリスト
 

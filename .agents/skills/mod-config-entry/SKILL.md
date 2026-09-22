@@ -72,7 +72,7 @@ text.autoconfig.<modid>/<config名>.option.<親>.<子>
 
 **重要**:
 
-- `run-clienttest-headless.sh` は引数をそのまま `./gradlew` に渡すラッパーなので、**`runClientGameTest` タスク名を必ず明示する**(省略すると設定画面系テストが実行されず目的を満たさない)。`COLORPROGRESS_DISPLAY` で表示番号を変えられる
+- `run-clienttest-headless.sh` は引数をそのまま `./gradlew` に渡すラッパーなので、**`runClientGameTest` タスク名を必ず明示する**。専用の Weston headless と Xwayland を自動起動するため、`COLORPROGRESS_DISPLAY` は指定しない。
 - `runGameTest` は **クライアント gametest を含まない**。翻訳キーはクライアント側テストでしか検知できない
 
 ## 検出テストの役割分担
