@@ -49,7 +49,7 @@ ModMenu の設定ボタン（Cloth Config）または `config/colorprogress/gene
 - `bossColors`: ボスと対応色のマッピング（`エンティティID=色名` のリスト。既定: `minecraft:wither=black`, `minecraft:ender_dragon=purple`, `minecraft:evoker=gray`, `minecraft:piglin_brute=yellow`, `minecraft:elder_guardian=cyan`, `minecraft:warden=green`）
 - `gontaro`: ボス「ゴンたろう」関連の設定（汎用ボスの対応色 `bossColors` とは別枠の折りたたみカテゴリ）
     - `gontaro.maxHealth`: 最大体力（既定: 640）
-    - `gontaro.summonCount`: ボス戦フェーズごとの各種召喚モブ数（既定: 4。赤フェーズのTNTは安全地帯が移る3ウェーブで、この設定の影響を受けません）
+    - `gontaro.summonCount`: ボス戦フェーズごとの各種召喚モブ数（既定: 4。エンダーマイト・シルバーフィッシュ・フグ・ハチは5倍、ヴェックス・ファントムは3倍。灰色はラクダハスクとハスク・パーチドの騎乗組数。赤フェーズのTNTは安全地帯が移る3ウェーブで、この設定の影響を受けません）
     - `gontaro.forcedPhaseTicks`: 現在のフェーズの経過時間に達すると召喚体を全て消去する時間 tick（既定: 24000）
     - `gontaro.breathIntervalTicks`: ブレス発射間隔 tick（既定: 100）
 - `restrictions`: 未解放色の各使用制限の ON/OFF（11 カテゴリのトグル。詳しくは次節）

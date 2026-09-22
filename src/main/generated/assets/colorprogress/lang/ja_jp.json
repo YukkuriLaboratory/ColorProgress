@@ -56,7 +56,7 @@
   "text.autoconfig.colorprogress/general.option.gontaro.maxHealth": "ボスの最大体力",
   "text.autoconfig.colorprogress/general.option.gontaro.maxHealth.@Tooltip": "ボス戦でのボスの最大体力を設定します(既定: 640、最小: 1)。",
   "text.autoconfig.colorprogress/general.option.gontaro.summonCount": "フェーズごとの各種召喚モブ数",
-  "text.autoconfig.colorprogress/general.option.gontaro.summonCount.@Tooltip": "ボス各フェーズで1種類あたり召喚されるモブの数を設定します(既定: 4、最小: 1)。TNTフェーズはこの値に関係なく常に16体です。",
+  "text.autoconfig.colorprogress/general.option.gontaro.summonCount.@Tooltip": "各種の基本召喚数を設定します(既定: 4、最小: 1)。エンダーマイト・シルバーフィッシュ・フグ・ハチは5倍、ヴェックス・ファントムは3倍。灰色はラクダハスクの騎乗組数です。TNTはこの値に関係なく固定3ウェーブです。",
   "text.autoconfig.colorprogress/general.option.requiredTypesPerColor": "色ごとの解放に必要な種類数",
   "text.autoconfig.colorprogress/general.option.requiredTypesPerColor.@Tooltip": "染料の色名ごとに、解放に必要な供物の種類数を設定します。祭壇に同じ種類を複数捧げても増えません。既定は各色16種類です。",
   "text.autoconfig.colorprogress/general.option.requiredTypesPerColor.black": "黒色",

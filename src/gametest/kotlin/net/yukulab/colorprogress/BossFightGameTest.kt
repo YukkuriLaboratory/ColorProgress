@@ -20,6 +20,7 @@ import net.minecraft.world.entity.ExperienceOrb
 import net.minecraft.world.entity.item.ItemEntity
 import net.minecraft.world.entity.item.PrimedTnt
 import net.minecraft.world.entity.monster.Shulker
+import net.minecraft.world.entity.monster.cubemob.Slime
 import net.minecraft.world.entity.projectile.arrow.Arrow
 import net.minecraft.world.item.DyeColor
 import net.minecraft.world.item.Items
@@ -244,19 +245,79 @@ class BossFightGameTest {
     }
 
     @GameTest
-    fun chargedCreeperDetonationCounts(helper: GameTestHelper) = encounter(helper) { arena, state, boss ->
+    fun chargedCreeperSurvivesDetonationUntilKilled(helper: GameTestHelper) = encounter(helper) { arena, state, boss ->
         state.currentPhase = BossPhase.LIME.number
         val creeper = requireNotNull(EntityTypes.CREEPER.create(arena, EntitySpawnReason.EVENT))
         BossSummonSpawner.applyFlags(creeper, SummonFlags(charged = true), arena)
         check(creeper.isPowered)
-        creeper.setPos(18.0, 2.0, 18.0)
+        creeper.setPos(0.0, 2.0, 0.0)
+        creeper.addTag(BossSummonSpawner.SUMMON_TAG)
+        creeper.isNoAi = true
         arena.addFreshEntity(creeper)
         state.summonAliveIds = setOf(creeper.uuid)
         check(!shoot(boss, 5f))
         creeper.ignite()
         repeat(30) { creeper.tick() }
-        check(creeper.isRemoved)
+        check(creeper.isAlive && !creeper.isRemoved && !creeper.isIgnited)
+        check(!shoot(boss, 5f) && boss.isBarrierActive())
+        check(creeper.hurtServer(arena, creeper.damageSources().generic(), 1000f))
         check(shoot(boss, 5f) && boss.health == 635f && state.summonAliveIds.isEmpty())
+    }
+
+    private fun largeSummonedSlime(arena: ServerLevel): Slime =
+        requireNotNull(EntityTypes.SLIME.create(arena, EntitySpawnReason.EVENT)).also {
+            it.setSize(6, true)
+            it.isNoAi = true
+            it.isNoGravity = true
+            it.setPos(0.0, 4.0, 0.0)
+            it.addTag(BossSummonSpawner.SUMMON_TAG)
+            check(arena.addFreshEntity(it))
+        }
+
+    private fun killAndSplit(slime: Slime, arena: ServerLevel) {
+        check(slime.hurtServer(arena, slime.damageSources().generic(), 1000f))
+        repeat(20) { slime.baseTick() }
+        check(slime.isRemoved)
+    }
+
+    @GameTest
+    fun splitSlimeChildrenKeepTheDamageGateClosed(helper: GameTestHelper) = encounter(helper) { arena, state, boss ->
+        val parent = largeSummonedSlime(arena)
+        check(parent.uuid in state.summonAliveIds)
+        check(parent.hurtServer(arena, parent.damageSources().generic(), 1000f))
+        check(!parent.isAlive && !parent.isRemoved)
+        check(!shoot(boss, 5f) && boss.isBarrierActive()) { "The death animation must not open the gate before splitting" }
+        repeat(20) { parent.baseTick() }
+        val children = state.summonAliveIds.mapNotNull(arena::getEntity).filterIsInstance<Slime>().filter { it.isAlive }
+        check(children.size in 2..4 && children.all { it.size == 3 && BossSummonSpawner.SUMMON_TAG in it.entityTags() })
+        check(!shoot(boss, 5f) && state.summonAliveIds == children.map { it.uuid }.toSet())
+        children.forEach { killAndSplit(it, arena) }
+        val grandchildren = state.summonAliveIds.mapNotNull(arena::getEntity).filterIsInstance<Slime>().filter { it.isAlive }
+        check(grandchildren.size >= children.size * 2 && grandchildren.all { it.size == 1 })
+        check(!shoot(boss, 5f)) { "All descendants must be defeated" }
+        grandchildren.forEach { check(it.hurtServer(arena, it.damageSources().generic(), 1000f)) }
+        check(shoot(boss, 5f) && state.summonAliveIds.isEmpty() && !boss.isBarrierActive())
+    }
+
+    @GameTest
+    fun timeoutAndRetreatClearSplitSlimesWithoutCreatingMore(helper: GameTestHelper) = encounter(helper) { arena, state, boss ->
+        val fighter = player(arena)
+        val parent = largeSummonedSlime(arena)
+        killAndSplit(parent, arena)
+        val children = state.summonAliveIds.mapNotNull(arena::getEntity).filterIsInstance<Slime>().filter { it.isAlive }
+        check(children.isNotEmpty())
+        state.phaseStartTick = arena.server.overworld().gameTime - 24001
+        BossFightController.tick(arena.server)
+        check(children.all { it.isRemoved } && state.summonAliveIds.isEmpty())
+        val dyingParent = largeSummonedSlime(arena)
+        check(dyingParent.hurtServer(arena, dyingParent.damageSources().generic(), 1000f))
+        check(!dyingParent.isRemoved && !shoot(boss, 5f))
+        fighter.setGameMode(GameType.SPECTATOR)
+        BossFightController.tick(arena.server)
+        check(dyingParent.isRemoved && state.summonAliveIds.isEmpty() && state.awaitingReentry)
+        check(arena.allEntities.none { it is Slime && BossSummonSpawner.SUMMON_TAG in it.entityTags() }) {
+            "Forced cleanup must not split a parent that is already dying"
+        }
     }
 
     @GameTest
@@ -340,7 +401,7 @@ class BossFightGameTest {
         check(arena.allEntities.filter { it is ItemEntity || it is ExperienceOrb }.map { it.uuid }.toSet() == before)
         val ids = BossSummonSpawner.spawn(arena, boss, BossPhase.GRAY).map { it.uuid }.toSet()
         check(ids.size == 12)
-        check(ids.mapNotNull(arena::getEntity).count { it.isPassenger } == 4)
+        check(ids.mapNotNull(arena::getEntity).count { it.isPassenger } == 8)
         check(ids.mapNotNull(arena::getEntity).all { it.x in -14.0..15.0 && it.z in -14.0..15.0 })
     }
 

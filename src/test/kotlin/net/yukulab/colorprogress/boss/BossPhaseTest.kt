@@ -29,10 +29,10 @@ class BossPhaseTest {
         )
         val mobs = listOf(
             listOf("zombie", "bogged"), listOf("skeleton", "ghast"), listOf("shulker", "endermite"),
-            listOf("zombified_piglin", "zoglin"), emptyList(), listOf("husk", "parched"),
+            listOf("zombified_piglin", "zoglin"), emptyList(), listOf("camel_husk"),
             listOf("guardian", "pufferfish"), listOf("iron_golem", "silverfish"), listOf("blaze", "bee"),
             listOf("ravager", "pillager"), listOf("cave_spider", "drowned"), listOf("vex", "stray"),
-            listOf("creeper"), listOf("illusioner", "phantom"), listOf("enderman", "witch"),
+            listOf("creeper", "slime"), listOf("illusioner", "phantom"), listOf("enderman", "witch"),
             listOf("wither_skeleton", "piglin_brute", "vindicator"),
         )
         val effects = listOf(
@@ -45,10 +45,12 @@ class BossPhaseTest {
             assertEquals(mobs[index], phase.summons.map { it.entityTypeId.path })
             assertEquals(effects[index]?.let { Identifier.withDefaultNamespace(it) }, phase.breathEffect?.effectId)
             assertTrue((phase.skyTintColor and 255) <= (phase.dye.textureDiffuseColor and 255) / 2)
-            phase.summons.forEach { summon ->
+            fun checkSummon(summon: BossSummon) {
                 assertTrue(BuiltInRegistries.ENTITY_TYPE.containsKey(summon.entityTypeId), "$summon")
-                summon.flags.jockeyMountId?.let { assertTrue(BuiltInRegistries.ENTITY_TYPE.containsKey(it)) }
+                assertTrue(summon.countMultiplier >= 1)
+                summon.passengers.forEach(::checkSummon)
             }
+            phase.summons.forEach(::checkSummon)
             phase.breathEffect?.effectId?.let { assertTrue(BuiltInRegistries.MOB_EFFECT.containsKey(it)) }
         }
     }
@@ -63,11 +65,27 @@ class BossPhaseTest {
         assertEquals(1, (BossPhase.MAGENTA.breathEffect as BreathEffect.Status).amplifier)
         assertEquals(1, (BossPhase.BLACK.breathEffect as BreathEffect.Status).amplifier)
         assertEquals(DyeColor.MAGENTA, BossPhase.MAGENTA.summons.first().flags.shulkerColor)
-        assertTrue(BossPhase.LIME.summons.single().flags.charged)
+        assertTrue(BossPhase.LIME.summons.first().flags.charged)
+        assertEquals(6, BossPhase.LIME.summons.last().flags.slimeSize)
         assertTrue(BossPhase.CYAN.summons.last().flags.trident)
-        assertEquals(Identifier.withDefaultNamespace("camel_husk"), BossPhase.GRAY.summons.last().flags.jockeyMountId)
+        val camel = BossPhase.GRAY.summons.single()
+        assertEquals("camel_husk", camel.entityTypeId.path)
+        assertEquals(listOf("husk", "parched"), camel.passengers.map { it.entityTypeId.path })
+        assertTrue(camel.passengers.first().flags.ironSpear)
+        assertTrue(BossPhase.GREEN.summons.all { it.passengers.isEmpty() })
         listOf(BossPhase.LIGHT_GRAY, BossPhase.YELLOW, BossPhase.PURPLE).forEach { phase ->
             assertTrue(phase.summons.any { it.flags.hostile })
         }
+    }
+
+    @Test
+    fun `small and flying summon multipliers are explicit and limited to their species`() {
+        val multiplied = BossPhase.entries.flatMap { it.summons }.filter { it.countMultiplier != 1 }
+            .associate { it.entityTypeId.path to it.countMultiplier }
+        assertEquals(
+            mapOf("endermite" to 5, "silverfish" to 5, "pufferfish" to 5, "bee" to 5, "vex" to 3, "phantom" to 3),
+            multiplied,
+        )
+        assertTrue(BossPhase.GRAY.summons.single().passengers.all { it.countMultiplier == 1 })
     }
 }

@@ -7,6 +7,9 @@
 	"entrypoints": {
 		"fabric-gametest": [
 			"net.yukulab.colorprogress.BossFightGameTest",
+			"net.yukulab.colorprogress.BossIllusionerGameTest",
+			"net.yukulab.colorprogress.BossSummonResistanceGameTest",
+			"net.yukulab.colorprogress.BossSummonEquipmentGameTest",
 			"net.yukulab.colorprogress.BossPrespawnGameTest",
 			"net.yukulab.colorprogress.GontaroBreathGameTest",
 			"net.yukulab.colorprogress.ToriiPortalGameTest",
@@ -50,7 +53,8 @@
 			"net.yukulab.colorprogress.SkinToneOrangeClientGameTest",
 			"net.yukulab.colorprogress.AltarScreenClientGameTest",
 			"net.yukulab.colorprogress.GontaroColorsClientGameTest",
-			"net.yukulab.colorprogress.BossCombatVisualClientGameTest"
+			"net.yukulab.colorprogress.BossCombatVisualClientGameTest",
+			"net.yukulab.colorprogress.BossChargedCreeperClientGameTest"
 		]
 	},
 	"depends": {
