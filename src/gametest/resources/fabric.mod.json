@@ -28,7 +28,6 @@
 			"net.yukulab.colorprogress.ToriiStructureLoadGameTest"
 		],
 		"fabric-client-gametest": [
-			"net.yukulab.colorprogress.GontaroColorsClientGameTest",
 			"net.yukulab.colorprogress.WallMountAndPlantColorClientGameTest",
 			"net.yukulab.colorprogress.GrayscaleForcedClientGameTest",
 			"net.yukulab.colorprogress.ToriiPortalParticleClientGameTest",
@@ -49,7 +48,8 @@
 			"net.yukulab.colorprogress.GuiItemOverrideClientGameTest",
 			"net.yukulab.colorprogress.AltarModelClientGameTest",
 			"net.yukulab.colorprogress.SkinToneOrangeClientGameTest",
-			"net.yukulab.colorprogress.AltarScreenClientGameTest"
+			"net.yukulab.colorprogress.AltarScreenClientGameTest",
+			"net.yukulab.colorprogress.GontaroColorsClientGameTest"
 		]
 	},
 	"depends": {

@@ -97,7 +97,9 @@ class GontaroBreathCloud(type: EntityType<out GontaroBreathCloud>, level: Level)
         } else {
             emptyList()
         }
-        setPotionContents(PotionContents(Optional.empty(), Optional.of(phase.skyTintColor), effects, Optional.empty()))
+        setPotionContents(
+            PotionContents(Optional.empty(), Optional.of(phase.dye.textureDiffuseColor and 0xFFFFFF), effects, Optional.empty()),
+        )
     }
 
     override fun tick() {

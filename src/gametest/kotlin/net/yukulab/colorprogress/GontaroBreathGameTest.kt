@@ -20,7 +20,7 @@ class GontaroBreathGameTest {
             val contents = checkNotNull(cloud.get(DataComponents.POTION_CONTENTS))
             val effect = contents.allEffects.single()
             check(effect.effect == MobEffects.HUNGER && effect.amplifier == 0)
-            check(contents.color == BossPhase.GREEN.skyTintColor)
+            check(contents.color == BossPhase.GREEN.dye.textureDiffuseColor and 0xFFFFFF)
             check(player.hasEffect(MobEffects.HUNGER))
         }
     }
