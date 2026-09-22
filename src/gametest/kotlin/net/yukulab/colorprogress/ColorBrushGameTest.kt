@@ -8,12 +8,17 @@ import net.minecraft.resources.Identifier
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.InteractionResult
+import net.minecraft.world.entity.Entity
+import net.minecraft.world.entity.EntitySpawnReason
 import net.minecraft.world.entity.EntityTypes
+import net.minecraft.world.entity.InsideBlockEffectApplier
 import net.minecraft.world.entity.item.ItemEntity
 import net.minecraft.world.entity.projectile.arrow.Arrow
+import net.minecraft.world.item.DyeColor
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.GameType
 import net.minecraft.world.level.block.Blocks
+import net.minecraft.world.level.border.WorldBorder
 import net.minecraft.world.phys.Vec3
 import net.yukulab.colorprogress.boss.BossFightController
 import net.yukulab.colorprogress.boss.BossFightState
@@ -22,6 +27,7 @@ import net.yukulab.colorprogress.boss.BossTntWaves
 import net.yukulab.colorprogress.boss.GontaroEntity
 import net.yukulab.colorprogress.bossdim.ModBossDimension
 import net.yukulab.colorprogress.entity.ColorBrushEffectEntity
+import net.yukulab.colorprogress.portal.ToriiStructure
 import net.yukulab.colorprogress.registry.ModBlocks
 import net.yukulab.colorprogress.state.ColorProgressState
 
@@ -41,10 +47,12 @@ class ColorBrushGameTest {
         BossFightController.discardTrackedRewards(arena)
         brushes(arena).forEach { it.discard() }
         val previous = arena.allEntities.map { it.uuid }.toSet()
-        val column = (2..arena.maxY).associate { BlockPos(8, it, 8) to arena.getBlockState(BlockPos(8, it, 8)) }
+        val returnVolume = ToriiStructure.volumePositions(ToriiStructure.RETURN_ANCHOR).associateWith(arena::getBlockState)
         try {
-            column.keys.forEach { arena.setBlock(it, Blocks.AIR.defaultBlockState(), 3) }
-            arena.setBlock(BlockPos(8, 2, 8), Blocks.STONE.defaultBlockState(), 3)
+            returnVolume.keys.forEach {
+                arena.setBlock(it, (if (it.y == 0) Blocks.BEDROCK else Blocks.AIR).defaultBlockState(), 3)
+            }
+            arena.setBlock(ToriiStructure.RETURN_ANCHOR, Blocks.STONE.defaultBlockState(), 3)
             state.fightActive = false
             state.bossContentUnlocked = true
             state.defeatedOnce = false
@@ -62,7 +70,7 @@ class ColorBrushGameTest {
             state.tntWavesSpawned = waves
             BossFightController.discardTrackedRewards(arena)
             arena.allEntities.toList().filter { it.uuid !in previous }.forEach { it.discard() }
-            column.forEach { (pos, block) -> arena.setBlock(pos, block, 3) }
+            returnVolume.forEach { (pos, block) -> arena.setBlock(pos, block, 3) }
         }
         helper.succeed()
     }
@@ -87,20 +95,26 @@ class ColorBrushGameTest {
         !it.isRemoved && BuiltInRegistries.ITEM.getKey(it.item.item) == brushId
     }
 
-    private fun portals(arena: ServerLevel) = (2..arena.maxY).map { BlockPos(8, it, 8) }.filter {
+    private fun portals(arena: ServerLevel) = ToriiStructure.volumePositions(ToriiStructure.RETURN_ANCHOR).filter {
         arena.getBlockState(it).`is`(ModBlocks.TORII_PORTAL)
-    }
+    }.toSet()
 
     @GameTest
     fun firstVictoryDropsBrushAndReturnPortal(helper: GameTestHelper) = encounter(helper) { arena, state ->
         val position = win(arena, state)
         val drops = brushes(arena)
         check(drops.size == 1) { "First victory must drop exactly one brush entity; got ${drops.size}" }
-        check(drops.single().item.count == 1 && drops.single().position() == position.add(-5.0, 0.0, 0.0))
+        check(drops.single().item.count == 1 && drops.single().position() == Vec3(3.0, position.y, 8.0))
         check(drops.single().deltaMovement == Vec3.ZERO)
-        check(portals(arena) == listOf(BlockPos(8, 3, 8))) { "Return portal must use the first replaceable center position" }
-        check(state.exitPortalPos == BlockPos(8, 3, 8))
-        check(arena.getBlockState(BlockPos(8, 2, 8)).`is`(Blocks.STONE))
+        val anchor = ToriiStructure.RETURN_ANCHOR
+        check(anchor == BlockPos(8, 1, 8) && state.exitPortalPos == anchor) { "Return gate must start directly above the arena floor" }
+        check(portals(arena) == ToriiStructure.portalPositions(anchor).toSet() && portals(arena).size == 6)
+        check(ToriiStructure.hasPortal(arena, anchor))
+        check(arena.getBlockState(anchor.below()).`is`(Blocks.POLISHED_ANDESITE))
+        check(arena.getBlockState(anchor.offset(-3, -1, -1)).`is`(Blocks.CHISELED_STONE_BRICKS))
+        check(arena.getBlockState(anchor.west()).`is`(Blocks.CONCRETE.pick(DyeColor.BLACK))) { "Return portal needs its torii pillars" }
+        check(arena.getBlockState(anchor.above(3)).`is`(Blocks.CONCRETE.pick(DyeColor.RED))) { "Return portal needs its red crossbeam" }
+        check(arena.getBlockState(anchor.above(6)).`is`(Blocks.CONCRETE_SLAB.pick(DyeColor.BLACK))) { "Return portal needs its roof" }
         val drop = drops.single()
         repeat(200) { drop.tick() }
         check(!drop.isRemoved && drop.level() === arena && arena.getEntity(drop.uuid) === drop) {
@@ -117,11 +131,79 @@ class ColorBrushGameTest {
         val first = brushes(arena)
         check(first.size == 1) { "First victory must establish one brush before replay" }
         val exit = state.exitPortalPos
-        check(portals(arena) == listOf(exit))
+        val gate = ToriiStructure.portalPositions(ToriiStructure.RETURN_ANCHOR).toSet()
+        check(portals(arena) == gate)
+        val structure = ToriiStructure.volumePositions(ToriiStructure.RETURN_ANCHOR).associateWith(arena::getBlockState)
         win(arena, state)
         check(brushes(arena).map { it.uuid } == first.map { it.uuid }) { "Second victory must not drop another brush" }
         check(brushes(arena).single().item.count == 1)
-        check(state.exitPortalPos == exit && portals(arena) == listOf(exit)) { "Second victory must not place another portal" }
+        check(state.exitPortalPos == exit && portals(arena) == gate) { "Second victory must not place another portal" }
+        check(structure.all { (pos, block) -> arena.getBlockState(pos) == block }) {
+            "Second victory must preserve the entire return structure"
+        }
+    }
+
+    @GameTest
+    fun rejectedReturnStructureStillProvidesOneUsableExitAndReward(helper: GameTestHelper) = encounter(helper) { arena, state ->
+        val border = arena.worldBorder
+        val savedBorder = WorldBorder.Settings(border)
+        val savedMaximum = border.absoluteMaxSize
+        val savedEntry = state.entryPortalPos
+        val overworld = arena.server.overworld()
+        val anchor = ToriiStructure.RETURN_ANCHOR
+        var traveler: Entity? = null
+        try {
+            border.setCenter(0.0, 0.0)
+            border.size = 20.0
+            state.entryPortalPos = null
+            check(border.isWithinBounds(anchor) && ToriiStructure.prepare(arena, anchor) == null) {
+                "The single exit must fit while the full torii crosses the border"
+            }
+            win(arena, state)
+            val rewards = brushes(arena)
+            check(rewards.size == 1 && rewards.single().item.count == 1)
+            check(state.exitPortalPos == anchor && portals(arena) == setOf(anchor)) {
+                "Rejected structure must leave one registered fallback portal"
+            }
+            val portal = arena.getBlockState(anchor)
+            check(portal.`is`(ModBlocks.TORII_PORTAL) && !ToriiStructure.hasPortal(arena, anchor))
+            val pig = checkNotNull(EntityTypes.PIG.create(arena, EntitySpawnReason.EVENT))
+            traveler = pig
+            pig.isNoAi = true
+            pig.setNoGravity(true)
+            pig.setPos(Vec3.atBottomCenterOf(anchor))
+            check(arena.addFreshEntity(pig))
+            portal.entityInside(arena, anchor, pig, InsideBlockEffectApplier.NOOP, true)
+            val returned = checkNotNull(overworld.getEntity(pig.uuid)) { "Fallback exit must actually return entities to the overworld" }
+            check(pig.isRemoved && returned.position() == Vec3.atBottomCenterOf(overworld.respawnData.pos()))
+            check(returned.isOnPortalCooldown)
+            win(arena, state)
+            check(brushes(arena).map { it.uuid } == rewards.map { it.uuid } && brushes(arena).single().item.count == 1) {
+                "A later victory must not duplicate the fallback reward"
+            }
+            check(state.exitPortalPos == anchor && portals(arena) == setOf(anchor))
+        } finally {
+            traveler?.let {
+                arena.getEntity(it.uuid)?.discard()
+                overworld.getEntity(it.uuid)?.discard()
+                if (!it.isRemoved) it.discard()
+            }
+            state.entryPortalPos = savedEntry
+            border.setCenter(savedBorder.centerX(), savedBorder.centerZ())
+            border.absoluteMaxSize = savedMaximum
+            border.damagePerBlock = savedBorder.damagePerBlock()
+            border.safeZone = savedBorder.safeZone()
+            border.warningBlocks = savedBorder.warningBlocks()
+            border.warningTime = savedBorder.warningTime()
+            if (savedBorder.lerpTime() > 0L) {
+                border.lerpSizeBetween(savedBorder.size(), savedBorder.lerpTarget(), savedBorder.lerpTime(), arena.gameTime)
+            } else {
+                border.size = savedBorder.size()
+            }
+        }
+        check(WorldBorder.Settings(border) == savedBorder && border.absoluteMaxSize == savedMaximum) {
+            "Fallback fixture must restore every border setting, including a pending size transition"
+        }
     }
 
     @GameTest

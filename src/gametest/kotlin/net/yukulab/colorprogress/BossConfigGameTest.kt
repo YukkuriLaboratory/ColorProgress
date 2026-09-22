@@ -2,13 +2,13 @@ package net.yukulab.colorprogress
 
 import me.shedaniel.autoconfig.AutoConfig
 import net.fabricmc.fabric.api.gametest.v1.GameTest
-import net.minecraft.core.BlockPos
 import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.world.entity.ai.attributes.Attributes
 import net.yukulab.colorprogress.boss.BossFightController
 import net.yukulab.colorprogress.boss.BossFightState
 import net.yukulab.colorprogress.boss.GontaroEntity
 import net.yukulab.colorprogress.bossdim.ModBossDimension
+import net.yukulab.colorprogress.portal.ToriiStructure
 
 class BossConfigGameTest {
     private fun encounter(helper: GameTestHelper, action: (GontaroEntity) -> Unit) {
@@ -20,7 +20,7 @@ class BossConfigGameTest {
         val exit = state.exitPortalPos
         val awaitingReentry = state.awaitingReentry
         val phaseStartTick = state.phaseStartTick
-        val centerColumn = (2..arena.maxY).associate { BlockPos(8, it, 8) to arena.getBlockState(BlockPos(8, it, 8)) }
+        val returnVolume = ToriiStructure.volumePositions(ToriiStructure.RETURN_ANCHOR).associateWith(arena::getBlockState)
         try {
             state.fightActive = false
             state.bossContentUnlocked = true
@@ -39,7 +39,7 @@ class BossConfigGameTest {
             state.exitPortalPos = exit
             state.awaitingReentry = awaitingReentry
             state.phaseStartTick = phaseStartTick
-            centerColumn.forEach { (pos, block) -> arena.setBlock(pos, block, 3) }
+            returnVolume.forEach { (pos, block) -> arena.setBlock(pos, block, 3) }
             arena.allEntities.toList().filter { it.uuid !in previous }.forEach { it.discard() }
         }
     }

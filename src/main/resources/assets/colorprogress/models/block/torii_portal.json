@@ -1,49 +1,17 @@
 {
   "parent": "minecraft:block/block",
-  "textures": {"0": "colorprogress:block/altar", "particle": "colorprogress:block/altar"},
+  "ambientocclusion": false,
+  "textures": {
+    "portal": {"sprite": "minecraft:block/nether_portal", "force_translucent": true},
+    "particle": "minecraft:block/nether_portal"
+  },
   "elements": [
     {
-      "from": [-3, 18, 11], "to": [19, 20, 13],
+      "from": [0, 0, 8],
+      "to": [16, 16, 8],
       "faces": {
-        "north": {"uv": [7.14286, 0.8, 10.28571, 1.6], "texture": "#0"},
-        "east": {"uv": [6.85714, 0.8, 7.14286, 1.6], "texture": "#0"},
-        "south": {"uv": [10.57143, 0.8, 13.71429, 1.6], "texture": "#0"},
-        "west": {"uv": [10.28571, 0.8, 10.57143, 1.6], "texture": "#0"},
-        "up": {"uv": [10.28571, 0.8, 7.14286, 0], "texture": "#0"},
-        "down": {"uv": [13.42857, 0, 10.28571, 0.8], "texture": "#0"}
-      }
-    },
-    {
-      "from": [-2, 13, 11], "to": [18, 15, 13],
-      "faces": {
-        "north": {"uv": [7.42857, 2.4, 10.28571, 3.2], "texture": "#0"},
-        "east": {"uv": [7.14286, 2.4, 7.42857, 3.2], "texture": "#0"},
-        "south": {"uv": [10.57143, 2.4, 13.42857, 3.2], "texture": "#0"},
-        "west": {"uv": [10.28571, 2.4, 10.57143, 3.2], "texture": "#0"},
-        "up": {"uv": [10.28571, 2.4, 7.42857, 1.6], "texture": "#0"},
-        "down": {"uv": [13.14286, 1.6, 10.28571, 2.4], "texture": "#0"}
-      }
-    },
-    {
-      "from": [13, 1, 11], "to": [15, 18, 13],
-      "faces": {
-        "north": {"uv": [14, 0.8, 14.28571, 7.6], "texture": "#0"},
-        "east": {"uv": [13.71429, 0.8, 14, 7.6], "texture": "#0"},
-        "south": {"uv": [14.57143, 0.8, 14.85714, 7.6], "texture": "#0"},
-        "west": {"uv": [14.28571, 0.8, 14.57143, 7.6], "texture": "#0"},
-        "up": {"uv": [14.28571, 0.8, 14, 0], "texture": "#0"},
-        "down": {"uv": [14.57143, 0, 14.28571, 0.8], "texture": "#0"}
-      }
-    },
-    {
-      "from": [1, 1, 11], "to": [3, 18, 13],
-      "faces": {
-        "north": {"uv": [15.14286, 0.8, 15.42857, 7.6], "texture": "#0"},
-        "east": {"uv": [14.85714, 0.8, 15.14286, 7.6], "texture": "#0"},
-        "south": {"uv": [15.71429, 0.8, 16, 7.6], "texture": "#0"},
-        "west": {"uv": [15.42857, 0.8, 15.71429, 7.6], "texture": "#0"},
-        "up": {"uv": [15.42857, 0.8, 15.14286, 0], "texture": "#0"},
-        "down": {"uv": [15.71429, 0, 15.42857, 0.8], "texture": "#0"}
+        "north": {"uv": [0, 0, 16, 16], "texture": "#portal", "tintindex": 0},
+        "south": {"uv": [0, 0, 16, 16], "texture": "#portal", "tintindex": 0}
       }
     }
   ]
