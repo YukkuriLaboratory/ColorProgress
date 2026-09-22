@@ -23,19 +23,20 @@ import net.minecraft.world.phys.Vec3
 import net.yukulab.colorprogress.MOD_ID
 import net.yukulab.colorprogress.bossdim.ModBossDimension
 import net.yukulab.colorprogress.registry.ModEntities
-import java.util.UUID
 import kotlin.math.sin
 
 class GontaroEntity(type: EntityType<out GontaroEntity>, level: Level) : Mob(type, level) {
-    val bossEvent: ServerBossEvent? = if (level is ServerLevel) {
-        ServerBossEvent(
-            UUID.randomUUID(),
-            Component.translatable("boss.colorprogress.gontaro"),
-            BossEvent.BossBarColor.GREEN,
-            BossEvent.BossBarOverlay.PROGRESS,
-        )
-    } else {
-        null
+    val bossEvent: ServerBossEvent? by lazy {
+        if (level is ServerLevel) {
+            ServerBossEvent(
+                uuid,
+                Component.translatable("boss.colorprogress.gontaro"),
+                barColor(BossPhase.entries[getSyncedPhase() - 1]),
+                BossEvent.BossBarOverlay.PROGRESS,
+            )
+        } else {
+            null
+        }
     }
     private var previousHoverOffset = 0.0
 
@@ -166,12 +167,16 @@ class GontaroEntity(type: EntityType<out GontaroEntity>, level: Level) : Mob(typ
             require(phase in 1..16)
             return Identifier.fromNamespaceAndPath(
                 MOD_ID,
-                "textures/entity/boss/gontaro_phase_${BossPhase.entries[phase - 1].dye.getName()}.png",
+                if (phase == BossPhase.BLACK.number) {
+                    "textures/entity/boss/gontaro_base.png"
+                } else {
+                    "textures/entity/boss/gontaro_phase_${BossPhase.entries[phase - 1].dye.getName()}.png"
+                },
             )
         }
 
-        // Vanilla has no gray/black/brown/orange/cyan bars: use their nearest available hue,
-        // and white for achromatic phases. Purple is available and remains purple.
+        // Protocol fallback only. GontaroBossBar renders the tracked entity's exact dye color.
+        // The event UUID matches the entity UUID, including after loading a saved entity.
         fun barColor(phase: BossPhase): BossEvent.BossBarColor = when (phase) {
             BossPhase.GREEN, BossPhase.LIME -> BossEvent.BossBarColor.GREEN
             BossPhase.WHITE, BossPhase.GRAY, BossPhase.LIGHT_GRAY, BossPhase.BLACK -> BossEvent.BossBarColor.WHITE

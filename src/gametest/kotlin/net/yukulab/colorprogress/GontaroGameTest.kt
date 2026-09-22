@@ -48,6 +48,8 @@ class GontaroGameTest {
         val reloaded = GontaroEntity(ModEntities.GONTARO, helper.level)
         reloaded.load(TagValueInput.create(ProblemReporter.DISCARDING, helper.level.registryAccess(), output.buildResult()))
         check(reloaded.getSyncedPhase() == 5)
+        check(reloaded.bossEvent!!.id == reloaded.uuid) { "Reloaded boss bar must identify its entity" }
+        check(reloaded.bossEvent!!.id == boss.bossEvent!!.id)
         check(reloaded.health == 517f && reloaded.maxHealth == 640f)
         check(reloaded.position() == boss.position())
         check(reloaded.isNoGravity && reloaded.isPersistenceRequired)
