@@ -43,7 +43,7 @@ class BossSummonCountGameTest {
         var ids = emptySet<UUID>()
         try {
             config.gontaro.summonCount = count
-            ids = BossSummonSpawner.spawn(helper.level, boss, phase)
+            ids = BossSummonSpawner.spawn(helper.level, boss, phase).map { it.uuid }.toSet()
             check(ids.size == expected) { "$phase returned ${ids.size} summon UUIDs, expected $expected" }
             val entities = helper.level.allEntities.filter { it.uuid in ids }.toList()
             check(entities.size == expected) { "$phase has ${entities.size} summons in the world, expected $expected" }

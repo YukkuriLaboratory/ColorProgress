@@ -1,12 +1,14 @@
 package net.yukulab.colorprogress.boss
 
 import me.shedaniel.autoconfig.AutoConfig
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents
 import net.minecraft.core.BlockPos
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.tags.DamageTypeTags
 import net.minecraft.world.damagesource.DamageSource
+import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.item.ItemEntity
 import net.minecraft.world.item.ItemStack
@@ -16,11 +18,18 @@ import net.yukulab.colorprogress.bossdim.ModBossDimension
 import net.yukulab.colorprogress.registry.ModBlocks
 import net.yukulab.colorprogress.registry.ModEntities
 import net.yukulab.colorprogress.registry.ModItems
+import java.util.UUID
 
 /** SavedData owns the gate and damage budget; entity health is only the total encounter HP. */
 object BossFightController {
+    // Visibility promotion takes seconds; this generous bound only guards against stale saved UUIDs.
+    private const val GRACE_TICKS = 1200L
+    private data class TrackedSpawn(val entity: Entity, val spawnTick: Long, val reward: Boolean = false)
+    private val tracked = mutableMapOf<UUID, TrackedSpawn>()
+
     fun init() {
         ServerTickEvents.END_SERVER_TICK.register(::tick)
+        ServerLifecycleEvents.SERVER_STOPPED.register { tracked.clear() }
     }
 
     fun start(server: MinecraftServer) {
@@ -115,7 +124,7 @@ object BossFightController {
     private fun rewardFirstVictory(arena: ServerLevel, state: BossFightState, boss: GontaroEntity) {
         val brush = ItemEntity(arena, boss.x, boss.y, boss.z, ItemStack(ModItems.COLOR_BRUSH), 0.0, 0.0, 0.0)
         brush.setDefaultPickUpDelay()
-        arena.addFreshEntity(brush)
+        if (arena.addFreshEntity(brush)) tracked[brush.uuid] = TrackedSpawn(brush, now(arena.server), reward = true)
         for (y in 2..arena.maxY) {
             val pos = BlockPos(8, y, 8)
             if (arena.getBlockState(pos).canBeReplaced()) {
@@ -128,7 +137,10 @@ object BossFightController {
     private fun enterPhase(arena: ServerLevel, state: BossFightState, boss: GontaroEntity) {
         state.phaseStartTick = now(arena.server)
         boss.setPhase(state.currentPhase)
-        state.summonAliveIds = BossSummonSpawner.spawn(arena, boss, BossPhase.entries[state.currentPhase - 1])
+        state.summonAliveIds = BossSummonSpawner.spawn(arena, boss, BossPhase.entries[state.currentPhase - 1]).mapTo(mutableSetOf()) {
+            tracked[it.uuid] = TrackedSpawn(it, state.phaseStartTick)
+            it.uuid
+        }
     }
 
     private fun newBoss(arena: ServerLevel): GontaroEntity = GontaroEntity(ModEntities.GONTARO, arena).also {
@@ -144,15 +156,38 @@ object BossFightController {
 
     private fun prune(arena: ServerLevel, state: BossFightState) {
         val alive = state.summonAliveIds.filterTo(mutableSetOf()) { id ->
-            val entity = arena.getEntity(id)
-            entity != null && !entity.isRemoved && (entity !is LivingEntity || entity.isAlive)
+            val spawn = tracked[id]
+            val entity = arena.getEntity(id) ?: spawn?.entity
+            if (spawn == null && entity != null) tracked[id] = TrackedSpawn(entity, now(arena.server))
+            val keep = if (entity == null) {
+                now(arena.server) - (spawn?.spawnTick ?: state.phaseStartTick) < GRACE_TICKS
+            } else {
+                !entity.isRemoved && (entity !is LivingEntity || entity.isAlive)
+            }
+            if (!keep) tracked.remove(id)
+            keep
         }
         if (alive != state.summonAliveIds) state.summonAliveIds = alive
     }
 
     private fun clearSummons(arena: ServerLevel, state: BossFightState) {
-        state.summonAliveIds.forEach { arena.getEntity(it)?.discard() }
+        state.summonAliveIds.forEach { id ->
+            (arena.getEntity(id) ?: tracked[id]?.entity)?.discard()
+            tracked.remove(id)
+        }
         if (state.summonAliveIds.isNotEmpty()) state.summonAliveIds = emptySet()
+    }
+
+    /** Test encounter cleanup must also reach rewards awaiting chunk visibility. */
+    fun discardTrackedRewards(arena: ServerLevel) {
+        tracked.entries.removeIf { (_, spawn) ->
+            if (spawn.reward && spawn.entity.level() === arena) {
+                spawn.entity.discard()
+                true
+            } else {
+                false
+            }
+        }
     }
 
     // World game time is monotonic across server restarts, unlike MinecraftServer.tickCount.

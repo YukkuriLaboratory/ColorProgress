@@ -17,7 +17,6 @@ import net.minecraft.world.level.GameType
 import net.minecraft.world.level.storage.TagValueInput
 import net.minecraft.world.level.storage.TagValueOutput
 import net.yukulab.colorprogress.ModConfig
-import java.util.UUID
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -25,8 +24,8 @@ import kotlin.math.sin
 object BossSummonSpawner {
     const val SUMMON_TAG = "colorprogress.boss_summon"
 
-    fun spawn(arena: ServerLevel, boss: GontaroEntity, phase: BossPhase): Set<UUID> {
-        val ids = mutableSetOf<UUID>()
+    fun spawn(arena: ServerLevel, boss: GontaroEntity, phase: BossPhase): List<Entity> {
+        val entities = mutableListOf<Entity>()
         val count = AutoConfig.getConfigHolder(ModConfig::class.java).config.gontaro.summonCount.coerceAtLeast(1)
         val total = if (phase.tntFlood) 16 else phase.summons.size * count
         var index = 0
@@ -35,7 +34,7 @@ object BossSummonSpawner {
             entity.setPos((boss.x + 10 * cos(angle)).coerceIn(-22.0, 21.0), 2.0, (boss.z + 10 * sin(angle)).coerceIn(-22.0, 21.0))
             entity.addTag(SUMMON_TAG)
             if (entity is Mob) entity.setPersistenceRequired()
-            if (arena.addFreshEntity(entity)) ids.add(entity.uuid)
+            if (arena.addFreshEntity(entity)) entities.add(entity)
         }
         if (phase.tntFlood) {
             repeat(total) { place(PrimedTnt(EntityTypes.TNT, arena)) }
@@ -52,14 +51,14 @@ object BossSummonSpawner {
                         mount.addTag(SUMMON_TAG)
                         if (mount is Mob) mount.setPersistenceRequired()
                         if (arena.addFreshEntity(mount)) {
-                            ids.add(mount.uuid)
+                            entities.add(mount)
                             entity.startRiding(mount, true, false)
                         }
                     }
                 }
             }
         }
-        return ids
+        return entities
     }
 
     fun applyFlags(entity: Entity, flags: SummonFlags, arena: ServerLevel) {
