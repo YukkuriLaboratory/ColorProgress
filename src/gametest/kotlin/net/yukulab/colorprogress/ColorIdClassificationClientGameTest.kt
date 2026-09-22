@@ -18,13 +18,15 @@ import net.yukulab.colorprogress.color.ColorOverrides
 import net.yukulab.colorprogress.network.ColorAssignmentSync
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.PixelSample
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.Rgb
-import net.yukulab.colorprogress.support.ClientShaderTestSupport.SHADER_RELOAD_TICKS
+import net.yukulab.colorprogress.support.ClientShaderTestSupport.SHADER_STATE_TIMEOUT_TICKS
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.WATER_BLUE_DOMINANCE
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.applyMask
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.readScreenshot
-import net.yukulab.colorprogress.support.ClientShaderTestSupport.setIrisShadersEnabled
+import net.yukulab.colorprogress.support.ClientShaderTestSupport.setShaderState
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.takeScreenshot
+import net.yukulab.colorprogress.support.ClientShaderTestSupport.waitForSceneCompiledAndVisible
 import org.apache.commons.lang3.function.FailableConsumer
+import org.apache.commons.lang3.function.FailableFunction
 import java.awt.image.BufferedImage
 import java.nio.file.Files
 
@@ -109,9 +111,12 @@ class ColorIdClassificationClientGameTest : FabricClientGameTest {
             context.input.lookAt(BlockPos(0, 66, 3))
             singleplayer.connection.waitForChunksRender()
 
-            setIrisShadersEnabled(context, true)
-            applyMask(context, 65535)
+            setShaderState(context, 65535, true)
             singleplayer.connection.waitForChunksRender(false)
+            waitForSceneCompiledAndVisible(context, BlockPos(-3, 67, 3))
+            waitForSceneCompiledAndVisible(context, BlockPos(4, 66, 3))
+            // Exact color comparisons need a settled camera baseline, not merely compiled terrain.
+            context.waitTicks(20)
             val sanityScreenshot = takeScreenshot(context, "cls-sanity")
             val sanityImage = readScreenshot(sanityScreenshot)
 
@@ -150,6 +155,8 @@ class ColorIdClassificationClientGameTest : FabricClientGameTest {
             for ((name, mask) in masks) {
                 applyMask(context, mask)
                 singleplayer.connection.waitForChunksRender(false)
+                waitForSceneCompiledAndVisible(context, BlockPos(-3, 67, 3))
+                waitForSceneCompiledAndVisible(context, BlockPos(4, 66, 3))
                 screenshots[name] = readScreenshot(takeScreenshot(context, name))
             }
 
@@ -293,8 +300,10 @@ class ColorIdClassificationClientGameTest : FabricClientGameTest {
             context.input.lookAt(BlockPos(0, 66, 3))
             singleplayer.connection.waitForChunksRender()
             applyMask(context, 1 shl 12)
+            waitForSceneCompiledAndVisible(context, BlockPos(1, 64, 0))
             val wetBrown = readScreenshot(takeScreenshot(context, "cls-wet-planks-brown"))
             applyMask(context, 1 shl 1)
+            waitForSceneCompiledAndVisible(context, BlockPos(1, 64, 0))
             val wetOrange = readScreenshot(takeScreenshot(context, "cls-wet-planks-orange"))
             val wetSamples = mutableListOf<PixelSample>()
             for (y in 320 until 345 step 2) {
@@ -323,6 +332,7 @@ class ColorIdClassificationClientGameTest : FabricClientGameTest {
                 applyMask(context, 1 shl 12)
                 singleplayer.connection.waitForChunksRender(false)
 
+                val beforeOverride = context.computeOnClient(FailableFunction { IrisReloader.reloadCount })
                 singleplayer.server.runOnServer(
                     FailableConsumer { server ->
                         ColorOverrides.set(copperId, DyeColor.BROWN)
@@ -331,8 +341,29 @@ class ColorIdClassificationClientGameTest : FabricClientGameTest {
                 )
                 context.waitTick()
                 singleplayer.connection.waitForClientboundPackets()
-                context.waitTicks(SHADER_RELOAD_TICKS)
+                try {
+                    context.waitFor(
+                        java.util.function.Predicate<net.minecraft.client.Minecraft> {
+                            IrisReloader.reloadCount > beforeOverride && IrisReloader.isIdle
+                        },
+                        SHADER_STATE_TIMEOUT_TICKS,
+                    )
+                } catch (cause: AssertionError) {
+                    val diagnostics = context.computeOnClient(
+                        FailableFunction {
+                            "reloadCount(before=$beforeOverride, current=${IrisReloader.reloadCount}), " +
+                                "isIdle=${IrisReloader.isIdle}"
+                        },
+                    )
+                    throw AssertionError(
+                        "Copper override reload timed out after ${SHADER_STATE_TIMEOUT_TICKS}t: $diagnostics",
+                        cause,
+                    )
+                }
+                context.waitTicks(3)
 
+                waitForSceneCompiledAndVisible(context, BlockPos(-3, 67, 3))
+                waitForSceneCompiledAndVisible(context, BlockPos(1, 64, 0))
                 val overrideScreenshot = readScreenshot(takeScreenshot(context, "cls-override-brown-only"))
                 val overrideLine = lookupCopperBlockLine()
                 val overrideRatios = evaluateMask(
@@ -354,6 +385,7 @@ class ColorIdClassificationClientGameTest : FabricClientGameTest {
                     "S6 override: copper_block should be on block.20012 line, got $overrideLine"
                 }
 
+                val beforeRemoval = context.computeOnClient(FailableFunction { IrisReloader.reloadCount })
                 singleplayer.server.runOnServer(
                     FailableConsumer { server ->
                         ColorOverrides.remove(copperId)
@@ -362,8 +394,29 @@ class ColorIdClassificationClientGameTest : FabricClientGameTest {
                 )
                 context.waitTick()
                 singleplayer.connection.waitForClientboundPackets()
-                context.waitTicks(SHADER_RELOAD_TICKS)
+                try {
+                    context.waitFor(
+                        java.util.function.Predicate<net.minecraft.client.Minecraft> {
+                            IrisReloader.reloadCount > beforeRemoval && IrisReloader.isIdle
+                        },
+                        SHADER_STATE_TIMEOUT_TICKS,
+                    )
+                } catch (cause: AssertionError) {
+                    val diagnostics = context.computeOnClient(
+                        FailableFunction {
+                            "reloadCount(before=$beforeRemoval, current=${IrisReloader.reloadCount}), " +
+                                "isIdle=${IrisReloader.isIdle}"
+                        },
+                    )
+                    throw AssertionError(
+                        "Copper override removal reload timed out after ${SHADER_STATE_TIMEOUT_TICKS}t: $diagnostics",
+                        cause,
+                    )
+                }
+                context.waitTicks(3)
 
+                waitForSceneCompiledAndVisible(context, BlockPos(-3, 67, 3))
+                waitForSceneCompiledAndVisible(context, BlockPos(1, 64, 0))
                 val removedScreenshot = readScreenshot(takeScreenshot(context, "cls-override-removed"))
                 val removedLine = lookupCopperBlockLine()
                 val removedRatios = evaluateMask(

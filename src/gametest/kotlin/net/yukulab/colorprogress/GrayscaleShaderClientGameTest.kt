@@ -47,7 +47,9 @@ import net.yukulab.colorprogress.support.ClientShaderTestSupport.WORLD_COLOR_DOM
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.applyMask
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.readScreenshot
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.setIrisShadersEnabled
+import net.yukulab.colorprogress.support.ClientShaderTestSupport.setShaderState
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.takeScreenshot
+import net.yukulab.colorprogress.support.ClientShaderTestSupport.waitForSceneCompiledAndVisible
 import org.apache.commons.lang3.function.FailableConsumer
 import java.awt.image.BufferedImage
 
@@ -111,8 +113,8 @@ class GrayscaleShaderClientGameTest : FabricClientGameTest {
             val sanityEvidence = assertWorldGeometryVisible(sanityImage)
             println("ColorProgress world-render sanity evidence: $sanityEvidence")
 
-            setIrisShadersEnabled(context, true)
-            applyMask(context, 0)
+            setShaderState(context, 0, enableShaders = true)
+            waitForSceneCompiledAndVisible(context, BlockPos(0, 65, 1))
             singleplayer.connection.waitForChunksRender(false)
             val lockedScreenshot = takeScreenshot(context, "shader-all-locked")
 
@@ -145,8 +147,8 @@ class GrayscaleShaderClientGameTest : FabricClientGameTest {
             singleplayer.connection.waitForChunksRender(false)
             val altarSanityScreenshot = takeScreenshot(context, "altar-sanity")
 
-            setIrisShadersEnabled(context, true)
-            applyMask(context, 0)
+            setShaderState(context, 0, enableShaders = true)
+            waitForSceneCompiledAndVisible(context, BlockPos(0, 65, 1))
             singleplayer.connection.waitForChunksRender(false)
             val altarLockedScreenshot = takeScreenshot(context, "altar-all-locked")
 
@@ -175,8 +177,8 @@ class GrayscaleShaderClientGameTest : FabricClientGameTest {
             setIrisShadersEnabled(context, false)
             singleplayer.connection.waitForChunksRender(false)
             val leavesSanity = readScreenshot(takeScreenshot(context, "altar-through-leaves-sanity"))
-            setIrisShadersEnabled(context, true)
-            applyMask(context, 0)
+            setShaderState(context, 0, enableShaders = true)
+            waitForSceneCompiledAndVisible(context, BlockPos(0, 65, 1))
             singleplayer.connection.waitForChunksRender(false)
             val leavesLocked = readScreenshot(takeScreenshot(context, "altar-through-leaves-locked"))
             leafExemptionEvidence(readScreenshot(altarSanityScreenshot), leavesSanity, leavesLocked)
@@ -200,8 +202,8 @@ class GrayscaleShaderClientGameTest : FabricClientGameTest {
             val lilySanityScreenshot = takeScreenshot(context, "lily-pad-sanity")
             val lilySanityImage = readScreenshot(lilySanityScreenshot)
 
-            setIrisShadersEnabled(context, true)
-            applyMask(context, 0)
+            setShaderState(context, 0, enableShaders = true)
+            waitForSceneCompiledAndVisible(context, BlockPos(0, 65, 1))
             singleplayer.connection.waitForChunksRender(false)
             val lilyLockedScreenshot = takeScreenshot(context, "lily-pad-all-locked")
 
@@ -236,8 +238,8 @@ class GrayscaleShaderClientGameTest : FabricClientGameTest {
                 setIrisShadersEnabled(context, false)
                 singleplayer.connection.waitForChunksRender(false)
                 val original = readScreenshot(takeScreenshot(context, "$name-sanity"))
-                setIrisShadersEnabled(context, true)
-                applyMask(context, 0)
+                setShaderState(context, 0, enableShaders = true)
+                waitForSceneCompiledAndVisible(context, BlockPos(0, 65, 1))
                 singleplayer.connection.waitForChunksRender(false)
                 val locked = readScreenshot(takeScreenshot(context, "$name-locked"))
                 applyMask(context, 1 shl DyeColor.GREEN.ordinal)
@@ -283,12 +285,12 @@ class GrayscaleShaderClientGameTest : FabricClientGameTest {
                     setIrisShadersEnabled(context, false)
                     singleplayer.connection.waitForChunksRender(false)
                     val image = readScreenshot(takeScreenshot(context, "isolation-$name-off"))
-                    setIrisShadersEnabled(context, true)
                     image
                 } else {
                     original
                 }
-                applyMask(context, 0)
+                setShaderState(context, 0, enableShaders = true)
+                waitForSceneCompiledAndVisible(context, BlockPos(0, 65, 1))
                 singleplayer.connection.waitForChunksRender(false)
                 val locked = readScreenshot(takeScreenshot(context, "isolation-$name-locked"))
                 applyMask(context, 1 shl colors.first.ordinal)

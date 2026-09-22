@@ -23,7 +23,9 @@ import net.yukulab.colorprogress.support.ClientShaderTestSupport.Rgb
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.applyMask
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.readScreenshot
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.setIrisShadersEnabled
+import net.yukulab.colorprogress.support.ClientShaderTestSupport.setShaderState
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.takeScreenshot
+import net.yukulab.colorprogress.support.ClientShaderTestSupport.waitForSceneCompiledAndVisible
 import org.apache.commons.lang3.function.FailableConsumer
 import java.awt.image.BufferedImage
 
@@ -101,10 +103,13 @@ class AltarFoxClientGameTest : FabricClientGameTest {
                 context.input.lookAt(BlockPos(0, 66, 0))
                 // Keep both captures fully colored despite the unlock broadcasts.
                 if (FabricLoader.getInstance().isModLoaded("iris")) {
-                    setIrisShadersEnabled(context, true)
+                    setShaderState(context, 65535)
+                } else {
+                    applyMask(context, 65535)
                 }
-                applyMask(context, 65535)
                 singleplayer.connection.waitForChunksRender()
+                waitForSceneCompiledAndVisible(context, ALTAR_POS)
+                context.waitTicks(CAPTURE_SETTLE_TICKS)
                 val foxed = readScreenshot(takeScreenshot(context, "altar-foxed"))
 
                 singleplayer.server.runOnServer(
@@ -140,6 +145,7 @@ class AltarFoxClientGameTest : FabricClientGameTest {
                 )
                 applyMask(context, 65535)
                 singleplayer.connection.waitForChunksRender()
+                waitForSceneCompiledAndVisible(context, ALTAR_POS)
                 val foxless = readScreenshot(takeScreenshot(context, "altar-foxless"))
                 assertFoxDisappeared(foxed, foxless)
             } finally {
@@ -187,5 +193,8 @@ class AltarFoxClientGameTest : FabricClientGameTest {
     companion object {
         private val ALTAR_POS = BlockPos(0, 65, 0)
         private const val MIN_CHANGED_PIXELS = 100
+
+        // Post-camera render convergence was previously supplied implicitly by the fixed 80-tick shader waits.
+        private const val CAPTURE_SETTLE_TICKS = 20
     }
 }

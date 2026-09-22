@@ -10,7 +10,9 @@ import net.minecraft.world.level.block.Blocks
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.applyMask
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.readScreenshot
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.setIrisShadersEnabled
+import net.yukulab.colorprogress.support.ClientShaderTestSupport.setShaderState
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.takeScreenshot
+import net.yukulab.colorprogress.support.ClientShaderTestSupport.waitForSceneCompiledAndVisible
 import org.apache.commons.lang3.function.FailableConsumer
 import java.awt.image.BufferedImage
 import kotlin.math.abs
@@ -64,17 +66,19 @@ class FaceShadingClientGameTest : FabricClientGameTest {
 
             setIrisShadersEnabled(context, false)
             singleplayer.connection.waitForChunksRender(false)
+            waitForSceneCompiledAndVisible(context, BlockPos(CUBE_LOOK_AT_X, CUBE_LOOK_AT_Y, CUBE_LOOK_AT_Z))
             val offScreenshot = takeScreenshot(context, "shading-off")
             val offImage = readScreenshot(offScreenshot)
 
-            setIrisShadersEnabled(context, true)
-            applyMask(context, 0)
+            setShaderState(context, 0)
             singleplayer.connection.waitForChunksRender(false)
+            waitForSceneCompiledAndVisible(context, BlockPos(CUBE_LOOK_AT_X, CUBE_LOOK_AT_Y, CUBE_LOOK_AT_Z))
             val lockedScreenshot = takeScreenshot(context, "shading-locked")
             val lockedImage = readScreenshot(lockedScreenshot)
 
             applyMask(context, ALL_UNLOCKED_MASK)
             singleplayer.connection.waitForChunksRender(false)
+            waitForSceneCompiledAndVisible(context, BlockPos(CUBE_LOOK_AT_X, CUBE_LOOK_AT_Y, CUBE_LOOK_AT_Z))
             val unlockedScreenshot = takeScreenshot(context, "shading-all-unlocked")
             val unlockedImage = readScreenshot(unlockedScreenshot)
 

@@ -11,7 +11,9 @@ import net.yukulab.colorprogress.support.ClientShaderTestSupport.Rgb
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.applyMask
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.readScreenshot
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.setIrisShadersEnabled
+import net.yukulab.colorprogress.support.ClientShaderTestSupport.setShaderState
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.takeScreenshot
+import net.yukulab.colorprogress.support.ClientShaderTestSupport.waitForSceneCompiledAndVisible
 import org.apache.commons.lang3.function.FailableConsumer
 import java.awt.image.BufferedImage
 
@@ -67,9 +69,9 @@ class TranslucentColorClientGameTest : FabricClientGameTest {
                 setIrisShadersEnabled(context, false)
                 world.connection.waitForChunksRender(false)
                 val baseline = readScreenshot(takeScreenshot(context, "translucent-$scene-baseline"))
-                setIrisShadersEnabled(context, true)
-                applyMask(context, 0)
+                setShaderState(context, 0)
                 world.connection.waitForChunksRender(false)
+                waitForSceneCompiledAndVisible(context, BlockPos(0, 125, 1))
                 val locked = readScreenshot(takeScreenshot(context, "translucent-$scene-locked"))
                 val dye = when (scene) {
                     "blue-water" -> DyeColor.BLUE
@@ -78,6 +80,7 @@ class TranslucentColorClientGameTest : FabricClientGameTest {
                 }
                 applyMask(context, 1 shl dye.ordinal)
                 world.connection.waitForChunksRender(false)
+                waitForSceneCompiledAndVisible(context, BlockPos(0, 125, 1))
                 val unlocked = readScreenshot(takeScreenshot(context, "translucent-$scene-unlocked"))
                 checkRegion(scene, baseline, locked, unlocked, failures)
             }

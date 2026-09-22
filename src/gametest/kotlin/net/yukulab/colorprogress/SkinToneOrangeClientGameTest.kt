@@ -20,6 +20,7 @@ import net.yukulab.colorprogress.support.ClientShaderTestSupport.Rgb
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.applyMask
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.readScreenshot
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.setIrisShadersEnabled
+import net.yukulab.colorprogress.support.ClientShaderTestSupport.setShaderState
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.takeScreenshot
 import org.apache.commons.lang3.function.FailableConsumer
 import java.awt.image.BufferedImage
@@ -102,8 +103,7 @@ class SkinToneOrangeClientGameTest : FabricClientGameTest {
             try {
                 setIrisShadersEnabled(context, false)
                 takeScreenshot(context, "skin-tone-off")
-                setIrisShadersEnabled(context, true)
-                applyMask(context, 65535)
+                setShaderState(context, 65535)
                 val baseline = readScreenshot(takeScreenshot(context, "skin-tone-baseline"))
                 val images = linkedMapOf<String, BufferedImage>()
                 for ((name, mask) in listOf(
