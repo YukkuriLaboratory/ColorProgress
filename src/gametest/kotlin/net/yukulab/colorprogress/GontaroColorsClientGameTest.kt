@@ -10,19 +10,23 @@ import net.minecraft.world.level.GameType
 import net.yukulab.colorprogress.boss.BossFightController
 import net.yukulab.colorprogress.boss.BossFightState
 import net.yukulab.colorprogress.boss.BossPhase
+import net.yukulab.colorprogress.boss.ClientBossAppearanceState
 import net.yukulab.colorprogress.boss.GontaroEntity
 import net.yukulab.colorprogress.bossdim.ModBossDimension
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.Rgb
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.readScreenshot
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.setShaderState
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.takeScreenshot
+import net.yukulab.colorprogress.support.ClientShaderTestSupport.waitForSceneCompiledAndVisible
 import org.apache.commons.lang3.function.FailableConsumer
 import java.awt.image.BufferedImage
+import java.util.function.Predicate
 
 class GontaroColorsClientGameTest : FabricClientGameTest {
     override fun runTest(context: ClientGameTestContext) {
         context.worldBuilder().create().use { world ->
             lateinit var boss: GontaroEntity
+            lateinit var other: ServerBossEvent
             world.server.runOnServer(
                 FailableConsumer { server ->
                     val arena = checkNotNull(server.getLevel(ModBossDimension.KEY))
@@ -44,6 +48,8 @@ class GontaroColorsClientGameTest : FabricClientGameTest {
             world.connection.waitForClientboundPackets()
             context.runOnClient(
                 FailableConsumer { client ->
+                    client.options.renderDistance().set(5)
+                    client.options.broadcastOptions()
                     client.options.guiScale().set(1)
                     client.resizeGui()
                     client.options.bobView().set(false)
@@ -52,7 +58,12 @@ class GontaroColorsClientGameTest : FabricClientGameTest {
             )
             context.input.lookAt(BlockPos(8, 12, 8))
             world.connection.waitForChunksRender()
-            setShaderState(context, 0, false)
+            fun setSceneShaderState(mask: Int, enabled: Boolean = true) {
+                setShaderState(context, mask, enabled)
+                world.connection.waitForChunksRender(false)
+                waitForSceneCompiledAndVisible(context, BlockPos(8, 7, 8))
+            }
+            setSceneShaderState(0, false)
             val idle = readScreenshot(takeScreenshot(context, "gontaro-colors-idle"))
             val failures = mutableListOf<String>()
             fun verify(label: String, assertion: () -> Unit) {
@@ -82,22 +93,72 @@ class GontaroColorsClientGameTest : FabricClientGameTest {
                 verify("sky ${phase.name}") { assertSkyContrast(image, phase) }
                 if (phase == BossPhase.GREEN) {
                     verify("fur") { assertGreenFur(image, idle) }
-                    setShaderState(context, 0)
+                    setSceneShaderState(0)
                     val locked = readScreenshot(takeScreenshot(context, "gontaro-colors-green-locked"))
                     verify("locked fur") { assertGreenFur(locked, idle) }
                     verify("locked bar") { assertBar(locked, phase) }
-                    setShaderState(context, 65535)
+                    setSceneShaderState(65535)
                     val unlocked = readScreenshot(takeScreenshot(context, "gontaro-colors-green-unlocked"))
                     verify("unlocked fur") { assertGreenFur(unlocked, idle) }
                     verify("unlocked bar") { assertBar(unlocked, phase) }
-                    setShaderState(context, 65535, false)
+                    setSceneShaderState(65535, false)
                 }
             }
+            context.runOnClient(
+                FailableConsumer { client ->
+                    client.options.renderDistance().set(2)
+                    client.options.broadcastOptions()
+                },
+            )
+            world.server.runOnServer(
+                FailableConsumer { server ->
+                    val arena = checkNotNull(server.getLevel(ModBossDimension.KEY))
+                    world.connection.serverPlayer.teleportTo(arena, -23.0, 10.0, -23.0, emptySet(), 0f, 0f, false)
+                },
+            )
+            context.waitFor(
+                Predicate { client -> client.level?.entitiesForRendering()?.none { it.uuid == boss.uuid } == true },
+            )
+            for (phase in listOf(BossPhase.BROWN, BossPhase.CYAN)) {
+                world.server.runOnServer(FailableConsumer { boss.setPhase(phase.number) })
+                context.waitTicks(5)
+                world.connection.waitForClientboundPackets()
+                context.runOnClient(
+                    FailableConsumer { client ->
+                        check(client.level!!.entitiesForRendering().none { it.uuid == boss.uuid }) { "Boss must remain untracked" }
+                    },
+                )
+                val image = readScreenshot(takeScreenshot(context, "gontaro-colors-untracked-${phase.dye.getName()}"))
+                verify("untracked bar ${phase.name}") { assertBar(image, phase) }
+            }
+            world.server.runOnServer(
+                FailableConsumer { server ->
+                    val arena = checkNotNull(server.getLevel(ModBossDimension.KEY))
+                    world.connection.serverPlayer.teleportTo(arena, -140.0, 10.0, -140.0, emptySet(), 0f, 0f, false)
+                },
+            )
+            context.waitTicks(5)
+            world.connection.waitForClientboundPackets()
+            context.runOnClient(FailableConsumer { check(ClientBossAppearanceState.phaseFor(boss.uuid) == null) })
+            world.server.runOnServer(
+                FailableConsumer { server ->
+                    boss.setPhase(BossPhase.BROWN.number)
+                    val arena = checkNotNull(server.getLevel(ModBossDimension.KEY))
+                    world.connection.serverPlayer.teleportTo(arena, -23.0, 10.0, -23.0, emptySet(), 0f, 0f, false)
+                },
+            )
+            context.waitTicks(5)
+            world.connection.waitForClientboundPackets()
+            context.runOnClient(
+                FailableConsumer { client -> check(client.level!!.entitiesForRendering().none { it.uuid == boss.uuid }) },
+            )
+            val reentered = readScreenshot(takeScreenshot(context, "gontaro-colors-untracked-reentry"))
+            verify("untracked reentry") { assertBar(reentered, BossPhase.BROWN) }
             world.server.runOnServer(
                 FailableConsumer {
                     boss.setPhase(BossPhase.CYAN.number)
                     boss.health = boss.maxHealth / 2
-                    val other = ServerBossEvent(
+                    other = ServerBossEvent(
                         java.util.UUID.randomUUID(),
                         Component.translatable("boss.colorprogress.gontaro"),
                         BossEvent.BossBarColor.RED,
@@ -118,6 +179,17 @@ class GontaroColorsClientGameTest : FabricClientGameTest {
                 check(empty.maxChannelDifference(Rgb(8, 8, 8)) <= 8)
                 check(other.red >= 150 && other.green < 80 && other.blue < 80)
             }
+            world.server.runOnServer(FailableConsumer { boss.discard() })
+            context.waitTicks(5)
+            world.connection.waitForClientboundPackets()
+            context.runOnClient(FailableConsumer { check(ClientBossAppearanceState.phaseFor(boss.uuid) == null) })
+            val removed = readScreenshot(takeScreenshot(context, "gontaro-colors-removed"))
+            verify("removed boss") {
+                val remaining = Rgb.fromArgb(removed.getRGB(removed.width / 2, 14))
+                println("Gontaro removed: unrelated same-name bar=$remaining")
+                check(remaining.red >= 150 && remaining.green < 80 && remaining.blue < 80)
+            }
+            world.server.runOnServer(FailableConsumer { other.removeAllPlayers() })
             check(failures.isEmpty()) { "Gontaro color failures:\n${failures.joinToString("\n")}" }
         }
     }

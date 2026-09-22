@@ -1,5 +1,6 @@
 package net.yukulab.colorprogress.boss
 
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking
 import net.minecraft.network.chat.Component
 import net.minecraft.network.syncher.EntityDataAccessor
 import net.minecraft.network.syncher.EntityDataSerializers
@@ -7,6 +8,7 @@ import net.minecraft.network.syncher.SynchedEntityData
 import net.minecraft.resources.Identifier
 import net.minecraft.server.level.ServerBossEvent
 import net.minecraft.server.level.ServerLevel
+import net.minecraft.server.level.ServerPlayer
 import net.minecraft.sounds.SoundEvents
 import net.minecraft.sounds.SoundSource
 import net.minecraft.world.BossEvent
@@ -22,18 +24,31 @@ import net.minecraft.world.level.storage.ValueOutput
 import net.minecraft.world.phys.Vec3
 import net.yukulab.colorprogress.MOD_ID
 import net.yukulab.colorprogress.bossdim.ModBossDimension
+import net.yukulab.colorprogress.network.payload.BossAppearanceS2CPayload
 import net.yukulab.colorprogress.registry.ModEntities
 import kotlin.math.sin
 
 class GontaroEntity(type: EntityType<out GontaroEntity>, level: Level) : Mob(type, level) {
     val bossEvent: ServerBossEvent? by lazy {
         if (level is ServerLevel) {
-            ServerBossEvent(
+            object : ServerBossEvent(
                 uuid,
                 Component.translatable("boss.colorprogress.gontaro"),
                 barColor(BossPhase.entries[getSyncedPhase() - 1]),
                 BossEvent.BossBarOverlay.PROGRESS,
-            )
+            ) {
+                override fun addPlayer(player: ServerPlayer) {
+                    // Install the color before vanilla exposes the bar, even outside entity tracking range.
+                    if (player !in players) ServerPlayNetworking.send(player, BossAppearanceS2CPayload(id, getSyncedPhase()))
+                    super.addPlayer(player)
+                }
+
+                override fun removePlayer(player: ServerPlayer) {
+                    val subscribed = player in players
+                    super.removePlayer(player)
+                    if (subscribed) ServerPlayNetworking.send(player, BossAppearanceS2CPayload(id, 0))
+                }
+            }
         } else {
             null
         }
@@ -90,8 +105,14 @@ class GontaroEntity(type: EntityType<out GontaroEntity>, level: Level) : Mob(typ
 
     fun setPhase(phase: Int) {
         require(phase in 1..16) { "Boss phase must be between 1 and 16" }
+        val changed = getSyncedPhase() != phase
         entityData.set(PHASE, phase)
-        bossEvent?.color = barColor(BossPhase.entries[phase - 1])
+        val event = bossEvent ?: return
+        if (changed) {
+            val payload = BossAppearanceS2CPayload(event.id, phase)
+            event.players.forEach { ServerPlayNetworking.send(it, payload) }
+        }
+        event.color = barColor(BossPhase.entries[phase - 1])
     }
 
     override fun tick() {
@@ -175,7 +196,7 @@ class GontaroEntity(type: EntityType<out GontaroEntity>, level: Level) : Mob(typ
             )
         }
 
-        // Protocol fallback only. GontaroBossBar renders the tracked entity's exact dye color.
+        // Protocol fallback only. GontaroBossBar renders the independently synced appearance.
         // The event UUID matches the entity UUID, including after loading a saved entity.
         fun barColor(phase: BossPhase): BossEvent.BossBarColor = when (phase) {
             BossPhase.GREEN, BossPhase.LIME -> BossEvent.BossBarColor.GREEN
