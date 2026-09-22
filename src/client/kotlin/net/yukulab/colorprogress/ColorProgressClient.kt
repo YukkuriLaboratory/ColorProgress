@@ -7,6 +7,7 @@ import net.minecraft.client.gui.screens.MenuScreens
 import net.minecraft.client.renderer.entity.NoopRenderer
 import net.yukulab.colorprogress.boss.BossDimGrayscaleHook
 import net.yukulab.colorprogress.client.colorname.ColorNameDisplay
+import net.yukulab.colorprogress.client.render.ColorBrushEffectRenderer
 import net.yukulab.colorprogress.client.render.boss.GontaroBreathRenderer
 import net.yukulab.colorprogress.client.render.boss.GontaroFoxModel
 import net.yukulab.colorprogress.client.render.boss.GontaroRenderer
@@ -31,5 +32,6 @@ object ColorProgressClient : ClientModInitializer {
         EntityRendererRegistry.register(ModEntities.GONTARO, ::GontaroRenderer)
         EntityRendererRegistry.register(ModEntities.GONTARO_BREATH, ::GontaroBreathRenderer)
         EntityRendererRegistry.register(ModEntities.GONTARO_BREATH_CLOUD, ::NoopRenderer)
+        EntityRendererRegistry.register(ModEntities.COLOR_BRUSH_EFFECT, ::ColorBrushEffectRenderer)
     }
 }

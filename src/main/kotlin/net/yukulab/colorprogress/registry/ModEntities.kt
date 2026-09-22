@@ -14,8 +14,19 @@ import net.yukulab.colorprogress.MOD_ID
 import net.yukulab.colorprogress.boss.GontaroBreathCloud
 import net.yukulab.colorprogress.boss.GontaroBreathEntity
 import net.yukulab.colorprogress.boss.GontaroEntity
+import net.yukulab.colorprogress.entity.ColorBrushEffectEntity
 
 object ModEntities {
+    private val brushEffectKey = ResourceKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(MOD_ID, "color_brush_effect"))
+    val COLOR_BRUSH_EFFECT: EntityType<ColorBrushEffectEntity> = Registry.register(
+        BuiltInRegistries.ENTITY_TYPE,
+        brushEffectKey,
+        EntityType.Builder.of(::ColorBrushEffectEntity, MobCategory.MISC)
+            .sized(0.1f, 0.1f)
+            .clientTrackingRange(32)
+            .updateInterval(1)
+            .build(brushEffectKey),
+    )
     private val breathKey = ResourceKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(MOD_ID, "gontaro_breath"))
     private val cloudKey = ResourceKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(MOD_ID, "gontaro_breath_cloud"))
     val GONTARO_BREATH: EntityType<GontaroBreathEntity> = Registry.register(
