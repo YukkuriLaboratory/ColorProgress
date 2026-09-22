@@ -28,6 +28,7 @@
 			"net.yukulab.colorprogress.ToriiStructureLoadGameTest"
 		],
 		"fabric-client-gametest": [
+			"net.yukulab.colorprogress.WallMountAndPlantColorClientGameTest",
 			"net.yukulab.colorprogress.GrayscaleForcedClientGameTest",
 			"net.yukulab.colorprogress.ToriiPortalParticleClientGameTest",
 			"net.yukulab.colorprogress.PotionTooltipClientGameTest",
