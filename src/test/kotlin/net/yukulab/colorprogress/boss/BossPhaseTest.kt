@@ -61,6 +61,7 @@ class BossPhaseTest {
         assertEquals(BreathEffect.Ignite, BossPhase.ORANGE.breathEffect)
         assertEquals(BreathEffect.Freeze, BossPhase.LIGHT_BLUE.breathEffect)
         assertEquals(1, (BossPhase.MAGENTA.breathEffect as BreathEffect.Status).amplifier)
+        assertEquals(1, (BossPhase.BLACK.breathEffect as BreathEffect.Status).amplifier)
         assertEquals(DyeColor.MAGENTA, BossPhase.MAGENTA.summons.first().flags.shulkerColor)
         assertTrue(BossPhase.LIME.summons.single().flags.charged)
         assertTrue(BossPhase.CYAN.summons.last().flags.trident)

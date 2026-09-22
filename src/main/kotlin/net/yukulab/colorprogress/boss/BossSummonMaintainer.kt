@@ -6,6 +6,7 @@ import net.minecraft.world.entity.EntityReference
 import net.minecraft.world.entity.Mob
 import net.minecraft.world.entity.NeutralMob
 import net.minecraft.world.phys.Vec3
+import net.yukulab.colorprogress.bossdim.BossArenaGeometry
 import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.cos
@@ -29,19 +30,21 @@ object BossSummonMaintainer {
         for (id in summonIds) {
             val entity = arena.getEntity(id)
             if (entity is Mob) {
-                val xDistance = abs(entity.x + 0.5)
-                val zDistance = abs(entity.z + 0.5)
-                if (xDistance > 34.0 || zDistance > 34.0 || entity.y > 40.0) {
+                if (BossArenaGeometry.contains(entity.boundingBox)) continue
+                val grossEscape = entity.x < BossArenaGeometry.PLAYABLE_MIN - 10 || entity.x > BossArenaGeometry.PLAYABLE_MAX + 11 ||
+                    entity.z < BossArenaGeometry.PLAYABLE_MIN - 10 || entity.z > BossArenaGeometry.PLAYABLE_MAX + 11 ||
+                    entity.y < BossArenaGeometry.FLOOR_Y - 10 || entity.y > 40.0
+                if (grossEscape) {
                     val angle = Math.toRadians((abs(id.hashCode().toLong()) % 360).toDouble())
                     entity.teleportTo(
-                        (boss.x + 10.0 * cos(angle)).coerceIn(-22.0, 21.0),
+                        BossArenaGeometry.clampSpawnCoordinate(boss.x + 10.0 * cos(angle)),
                         2.0,
-                        (boss.z + 10.0 * sin(angle)).coerceIn(-22.0, 21.0),
+                        BossArenaGeometry.clampSpawnCoordinate(boss.z + 10.0 * sin(angle)),
                     )
-                    entity.deltaMovement = Vec3.ZERO
-                } else if (xDistance > 24.5 || zDistance > 24.5 || entity.y > 25.0) {
-                    entity.deltaMovement = boss.position().subtract(entity.position()).normalize().scale(0.3)
                 }
+                val corrected = BossArenaGeometry.clampPosition(entity.position(), entity.boundingBox)
+                entity.teleportTo(corrected.x, corrected.y, corrected.z)
+                entity.deltaMovement = Vec3.ZERO
             }
         }
     }

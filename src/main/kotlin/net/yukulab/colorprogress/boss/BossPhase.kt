@@ -21,7 +21,7 @@ sealed interface BreathEffect {
 
     data object Ignite : BreathEffect
 
-    /** Immediately set ticksFrozen to the target's maximum freezing threshold. */
+    /** Freeze immediately and add one point of frost damage to the base breath hit. */
     data object Freeze : BreathEffect
 }
 
@@ -59,7 +59,7 @@ enum class BossPhase(val dye: DyeColor, val summons: List<BossSummon>, val breat
     LIME(DyeColor.LIME, listOf(summon("creeper", SummonFlags(charged = true))), status("nausea")),
     BLUE(DyeColor.BLUE, listOf(summon("illusioner"), summon("phantom")), status("blindness")),
     PURPLE(DyeColor.PURPLE, listOf(summon("enderman", SummonFlags(hostile = true)), summon("witch")), status("darkness")),
-    BLACK(DyeColor.BLACK, listOf(summon("wither_skeleton"), summon("piglin_brute"), summon("vindicator")), status("wither")),
+    BLACK(DyeColor.BLACK, listOf(summon("wither_skeleton"), summon("piglin_brute"), summon("vindicator")), status("wither", amplifier = 1)),
     ;
 
     val number: Int get() = ordinal + 1

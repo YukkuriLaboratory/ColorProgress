@@ -11,7 +11,9 @@ import net.minecraft.world.entity.player.Player
 import net.minecraft.world.level.GameType
 import net.minecraft.world.level.block.Blocks
 import net.yukulab.colorprogress.boss.BossPhase
+import net.yukulab.colorprogress.boss.GontaroBreathCloud
 import net.yukulab.colorprogress.registry.ModEntities
+import kotlin.math.abs
 
 class GontaroBreathGameTest {
     @GameTest
@@ -22,17 +24,23 @@ class GontaroBreathGameTest {
             check(effect.effect == MobEffects.HUNGER && effect.amplifier == 0)
             check(contents.color == BossPhase.GREEN.dye.textureDiffuseColor and 0xFFFFFF)
             check(player.hasEffect(MobEffects.HUNGER))
+            check(player.health == 14f)
         }
     }
 
     @GameTest
     fun orangeBreathIgnites(helper: GameTestHelper) {
-        impact(helper, BossPhase.ORANGE) { _, player -> check(player.remainingFireTicks > 0) }
+        impact(helper, BossPhase.ORANGE) { _, player ->
+            check(player.remainingFireTicks > 0 && player.health == 14f)
+        }
     }
 
     @GameTest
     fun lightBlueBreathFreezes(helper: GameTestHelper) {
-        impact(helper, BossPhase.LIGHT_BLUE) { _, player -> check(player.ticksFrozen == player.ticksRequiredToFreeze) }
+        impact(helper, BossPhase.LIGHT_BLUE) { _, player ->
+            check(player.ticksFrozen == player.ticksRequiredToFreeze)
+            check(player.health == 13f) { "Freeze must immediately add one damage to six base damage" }
+        }
     }
 
     @GameTest
@@ -52,7 +60,7 @@ class GontaroBreathGameTest {
         val breath = checkNotNull(boss.fireBreathAt(player))
         val wall = BlockPos.containing(boss.x + 3, boss.eyeY, boss.z)
         helper.level.setBlockAndUpdate(wall, Blocks.STONE.defaultBlockState())
-        breath.shoot(1.0, 0.0, 0.0, 0.8f, 0f)
+        breath.shoot(1.0, 0.0, 0.0, 2.4f, 0f)
         repeat(10) { if (!breath.isRemoved) breath.tick() }
         check(breath.isRemoved)
         val cloud = helper.level.getEntitiesOfClass(AreaEffectCloud::class.java, breath.boundingBox.inflate(3.0)).single()
@@ -89,6 +97,82 @@ class GontaroBreathGameTest {
         helper.succeed()
     }
 
+    @GameTest
+    fun blackBreathAppliesWitherTwo(helper: GameTestHelper) {
+        impact(helper, BossPhase.BLACK) { _, player ->
+            check(player.getEffect(MobEffects.WITHER)?.amplifier == 1)
+            check(player.health == 14f)
+        }
+    }
+
+    @GameTest
+    fun everyBreathDealsDragonDamageOnFirstContact(helper: GameTestHelper) {
+        val position = helper.absolutePos(BlockPos(1, 3, 1))
+        for (phase in BossPhase.entries.filter { it.breathEffect != null }) {
+            val cloud = GontaroBreathCloud(ModEntities.GONTARO_BREATH_CLOUD, helper.level)
+            cloud.configure(phase)
+            cloud.setPos(position.x.toDouble(), position.y.toDouble(), position.z.toDouble())
+            val player = helper.makeMockPlayer(GameType.SURVIVAL)
+            player.setPos(cloud.position())
+            helper.level.addFreshEntity(player)
+            try {
+                cloud.tickCount = 5
+                cloud.tick()
+                val expected = if (phase == BossPhase.LIGHT_BLUE) 13f else 14f
+                check(player.health == expected) { "$phase must deal damage on first contact: ${player.health}" }
+            } finally {
+                player.discard()
+                cloud.discard()
+            }
+        }
+        helper.succeed()
+    }
+
+    @GameTest
+    fun cloudUsesPerPlayerCooldownAndExpandedCircle(helper: GameTestHelper) {
+        val position = helper.absolutePos(BlockPos(1, 3, 1))
+        val cloud = GontaroBreathCloud(ModEntities.GONTARO_BREATH_CLOUD, helper.level)
+        cloud.configure(BossPhase.GREEN)
+        cloud.setPos(position.x.toDouble(), position.y.toDouble(), position.z.toDouble())
+        fun player(offset: Double, mode: GameType = GameType.SURVIVAL): Player = helper.makeMockPlayer(mode).also {
+            it.setPos(cloud.x + offset, cloud.y, cloud.z)
+            helper.level.addFreshEntity(it)
+        }
+        val inside = player(4.4)
+        val outside = player(4.6)
+        val creative = player(0.0, GameType.CREATIVE)
+        val late = player(4.6)
+        val mob = helper.spawn(EntityTypes.ZOMBIE, BlockPos(1, 3, 1))
+        mob.setPos(cloud.position())
+        val mobHealth = mob.health
+        try {
+            cloud.tickCount = 5
+            cloud.tick()
+            check(inside.health == 14f && outside.health == 20f && creative.health == 20f)
+            late.setPos(cloud.position())
+            for (age in listOf(10, 15, 20)) {
+                inside.damageCooldownTime = 0
+                late.damageCooldownTime = 0
+                cloud.tickCount = age
+                cloud.tick()
+                check(inside.health == 14f && late.health == 14f)
+            }
+            // 26.3 uses damageCooldownTime; invulnerableTime is a different entity counter.
+            cloud.tickCount = 25
+            cloud.tick()
+            check(inside.health == 8f && late.health == 14f)
+            late.damageCooldownTime = 0
+            cloud.tickCount = 30
+            cloud.tick()
+            check(late.health == 8f)
+            check(outside.health == 20f && creative.health == 20f && mob.health == mobHealth)
+            check(!mob.hasEffect(MobEffects.HUNGER))
+        } finally {
+            listOf(inside, outside, creative, late, mob, cloud).forEach { it.discard() }
+        }
+        helper.succeed()
+    }
+
     private fun impact(helper: GameTestHelper, phase: BossPhase, verify: (AreaEffectCloud, Player) -> Unit) {
         val boss = helper.spawn(ModEntities.GONTARO, BlockPos(1, 30, 1))
         boss.setPhase(phase.number)
@@ -96,7 +180,7 @@ class GontaroBreathGameTest {
         player.setPos(boss.x + 5, boss.eyeY - 0.5, boss.z)
         helper.level.addFreshEntity(player)
         val breath = checkNotNull(boss.fireBreathAt(player))
-        check(breath.owner === boss && breath.deltaMovement.length() > 0.0)
+        check(breath.owner === boss && abs(breath.deltaMovement.length() - 2.4) < 1.0e-5)
         // Drive real movement/collision deterministically without player gravity between ticks.
         repeat(20) {
             if (!breath.isRemoved) {
@@ -106,6 +190,7 @@ class GontaroBreathGameTest {
         }
         check(breath.isRemoved) { "Breath did not collide with its target" }
         val cloud = helper.level.getEntitiesOfClass(AreaEffectCloud::class.java, player.boundingBox.inflate(3.0)).single()
+        check(cloud.radius == 4.5f) { "Breath radius should be 1.5 times the old radius" }
         check(cloud.boundingBox.intersects(player.boundingBox)) {
             "Impact missed player: cloud=${cloud.position()} box=${cloud.boundingBox}, player=${player.position()} box=${player.boundingBox}"
         }

@@ -24,6 +24,7 @@ import net.minecraft.world.phys.EntityHitResult
 import net.minecraft.world.phys.HitResult
 import net.yukulab.colorprogress.registry.ModEntities
 import java.util.Optional
+import java.util.UUID
 
 class GontaroBreathEntity(type: EntityType<out GontaroBreathEntity>, level: Level) :
     ThrowableProjectile(type, level),
@@ -85,10 +86,11 @@ class GontaroBreathEntity(type: EntityType<out GontaroBreathEntity>, level: Leve
 
 class GontaroBreathCloud(type: EntityType<out GontaroBreathCloud>, level: Level) : AreaEffectCloud(type, level) {
     private var phase = BossPhase.GREEN
+    private val nextApplication = mutableMapOf<UUID, Int>()
 
     fun configure(phase: BossPhase) {
         this.phase = phase
-        radius = 3f
+        radius = 4.5f
         duration = 200
         waitTime = 0
         val effect = phase.breathEffect
@@ -115,22 +117,25 @@ class GontaroBreathCloud(type: EntityType<out GontaroBreathCloud>, level: Level)
             return
         }
         if (tickCount % 5 != 0) return
+        nextApplication.entries.removeIf { tickCount >= it.value }
         level().getEntitiesOfClass(Player::class.java, boundingBox) {
-            it.isAlive && it.gameMode() == GameType.SURVIVAL &&
+            it.isAlive && it.gameMode() == GameType.SURVIVAL && it.uuid !in nextApplication &&
                 (it.x - x) * (it.x - x) + (it.z - z) * (it.z - z) <= radius * radius
         }.forEach { player ->
+            nextApplication[player.uuid] = tickCount + REAPPLICATION_TICKS
+            // Bundle the immediate frost damage with the dragon-breath hit so its own
+            // invulnerability frames cannot swallow the extra point of freezing damage.
+            val frostDamage = if (phase.breathEffect == BreathEffect.Freeze) 1f else 0f
+            player.hurtServer(server, player.damageSources().indirectMagic(this, owner), BASE_DAMAGE + frostDamage)
             when (phase.breathEffect) {
                 BreathEffect.Ignite -> player.remainingFireTicks = EFFECT_TICKS
 
                 BreathEffect.Freeze -> player.ticksFrozen = player.ticksRequiredToFreeze
 
-                is BreathEffect.Status -> if (tickCount % 20 == 0) {
+                is BreathEffect.Status -> {
                     checkNotNull(get(DataComponents.POTION_CONTENTS)).allEffects.forEach { effect ->
-                        if (effect.effect.value().isInstantaneous) {
-                            effect.effect.value().applyInstantaneousEffect(server, this, owner, player, effect.amplifier, 0.5)
-                        } else {
-                            player.addEffect(MobEffectInstance(effect), this)
-                        }
+                        // MAGENTA's Instant Damage II is exactly the six-point base hit above.
+                        if (!effect.effect.value().isInstantaneous) player.addEffect(MobEffectInstance(effect), this)
                     }
                 }
 
@@ -151,5 +156,7 @@ class GontaroBreathCloud(type: EntityType<out GontaroBreathCloud>, level: Level)
 
     companion object {
         const val EFFECT_TICKS = 100
+        const val BASE_DAMAGE = 6f
+        const val REAPPLICATION_TICKS = 20
     }
 }

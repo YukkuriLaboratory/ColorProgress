@@ -69,9 +69,16 @@ class GontaroEntity(type: EntityType<out GontaroEntity>, level: Level) : Mob(typ
     override fun defineSynchedData(builder: SynchedEntityData.Builder) {
         super.defineSynchedData(builder)
         builder.define(PHASE, 1)
+        builder.define(BARRIER_ACTIVE, false)
     }
 
     fun getSyncedPhase(): Int = entityData.get(PHASE)
+
+    fun setBarrierActive(active: Boolean) {
+        entityData.set(BARRIER_ACTIVE, active)
+    }
+
+    fun isBarrierActive(): Boolean = entityData.get(BARRIER_ACTIVE)
 
     fun fireBreathAt(target: Player): GontaroBreathEntity? {
         val server = level() as? ServerLevel ?: return null
@@ -86,7 +93,7 @@ class GontaroEntity(type: EntityType<out GontaroEntity>, level: Level) : Mob(typ
         breath.owner = this
         breath.setPos(x, eyeY, z)
         val direction = target.position().add(0.0, target.bbHeight / 2.0, 0.0).subtract(breath.position())
-        breath.shoot(direction.x, direction.y, direction.z, 0.8f, 0f)
+        breath.shoot(direction.x, direction.y, direction.z, 2.4f, 0f)
         return if (server.addFreshEntity(breath)) {
             server.playSound(null, x, eyeY, z, SoundEvents.SPLASH_POTION_THROW, SoundSource.HOSTILE, 1.0f, 0.9f + random.nextFloat() * 0.3f)
             breath
@@ -182,6 +189,8 @@ class GontaroEntity(type: EntityType<out GontaroEntity>, level: Level) : Mob(typ
     }
 
     companion object {
+        private val BARRIER_ACTIVE: EntityDataAccessor<Boolean> =
+            SynchedEntityData.defineId(GontaroEntity::class.java, EntityDataSerializers.BOOLEAN)
         private val PHASE: EntityDataAccessor<Int> = SynchedEntityData.defineId(GontaroEntity::class.java, EntityDataSerializers.INT)
 
         fun textureForPhase(phase: Int): Identifier {

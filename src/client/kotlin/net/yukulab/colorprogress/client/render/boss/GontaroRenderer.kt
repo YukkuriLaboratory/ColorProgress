@@ -9,6 +9,7 @@ import net.yukulab.colorprogress.boss.GontaroEntity
 
 class GontaroRenderState : LivingEntityRenderState() {
     var phase: Int = 1
+    var barrierActive: Boolean = false
 }
 
 class GontaroRenderer(context: EntityRendererProvider.Context) :
@@ -17,11 +18,16 @@ class GontaroRenderer(context: EntityRendererProvider.Context) :
         GontaroFoxModel(context.bakeLayer(GontaroFoxModel.LAYER_LOCATION)),
         1.5f,
     ) {
+    init {
+        addLayer(GontaroBarrierLayer(this, context))
+    }
+
     override fun createRenderState(): GontaroRenderState = GontaroRenderState()
 
     override fun extractRenderState(entity: GontaroEntity, state: GontaroRenderState, partialTicks: Float) {
         super.extractRenderState(entity, state, partialTicks)
         state.phase = entity.getSyncedPhase()
+        state.barrierActive = entity.isBarrierActive()
     }
 
     override fun getTextureLocation(state: GontaroRenderState): Identifier = GontaroEntity.textureForPhase(state.phase)
