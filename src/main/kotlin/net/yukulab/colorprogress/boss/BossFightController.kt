@@ -1,6 +1,7 @@
 package net.yukulab.colorprogress.boss
 
 import me.shedaniel.autoconfig.AutoConfig
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents
 import net.minecraft.core.BlockPos
@@ -11,6 +12,7 @@ import net.minecraft.world.damagesource.DamageSource
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.item.ItemEntity
+import net.minecraft.world.entity.monster.cubemob.Slime
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.GameType
 import net.yukulab.colorprogress.ModConfig
@@ -28,6 +30,16 @@ object BossFightController {
     private val tracked = mutableMapOf<UUID, TrackedSpawn>()
 
     fun init() {
+        ServerEntityEvents.ENTITY_LOAD.register { entity, level ->
+            // SPLIT_ON_DEATH copies the summon tag but creates fresh UUIDs for each child.
+            if (entity is Slime && ModBossDimension.isArena(level) && BossSummonSpawner.SUMMON_TAG in entity.entityTags()) {
+                val state = BossFightState.get(level.server)
+                if (state.fightActive && !state.awaitingReentry) {
+                    tracked[entity.uuid] = TrackedSpawn(entity, now(level.server))
+                    if (entity.uuid !in state.summonAliveIds) state.summonAliveIds = state.summonAliveIds + entity.uuid
+                }
+            }
+        }
         ServerTickEvents.END_SERVER_TICK.register(::tick)
         ServerLifecycleEvents.SERVER_STOPPED.register { tracked.clear() }
     }
@@ -195,7 +207,9 @@ object BossFightController {
             val keep = if (entity == null) {
                 now(arena.server) - (spawn?.spawnTick ?: state.phaseStartTick) < GRACE_TICKS
             } else {
-                !entity.isRemoved && (entity !is LivingEntity || entity.isAlive)
+                // A large slime is dead for 20 ticks before removal creates its children.
+                // Keep its gate entry until that handoff, rather than opening a damage window.
+                !entity.isRemoved && (entity !is LivingEntity || entity.isAlive || (entity is Slime && entity.size > 1))
             }
             if (!keep) tracked.remove(id)
             keep
@@ -205,7 +219,13 @@ object BossFightController {
 
     private fun clearSummons(arena: ServerLevel, state: BossFightState) {
         state.summonAliveIds.forEach { id ->
-            (arena.getEntity(id) ?: tracked[id]?.entity)?.discard()
+            val entity = arena.getEntity(id) ?: tracked[id]?.entity
+            if (entity != null && !entity.isRemoved) {
+                // AbstractCubeMob also splits dead parents on DISCARDED. A forced clear must
+                // suppress that split, including during the death animation before children exist.
+                if (entity is Slime && entity.isDeadOrDying && entity.size > 1) entity.setSize(1, false)
+                entity.discard()
+            }
             tracked.remove(id)
         }
         if (state.summonAliveIds.isNotEmpty()) state.summonAliveIds = emptySet()

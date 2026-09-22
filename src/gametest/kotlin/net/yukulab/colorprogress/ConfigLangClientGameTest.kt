@@ -70,8 +70,13 @@ class ConfigLangClientGameTest : FabricClientGameTest {
             Translation("option.gontaro.summonCount", "Summoned mobs per species", "フェーズごとの各種召喚モブ数"),
             Translation(
                 "option.gontaro.summonCount.@Tooltip",
-                "Number of mobs summoned per species in each boss phase",
-                "1種類あたり召喚されるモブの数",
+                "Endermites, silverfish, pufferfish and bees use 5x; vexes and phantoms use 3x.",
+                "エンダーマイト・シルバーフィッシュ・フグ・ハチは5倍、ヴェックス・ファントムは3倍。",
+            ),
+            Translation(
+                "option.gontaro.summonCount.@Tooltip",
+                "Gray uses this many camel-husk groups. TNT uses 3 fixed waves.",
+                "灰色はラクダハスクの騎乗組数です。TNTはこの値に関係なく固定3ウェーブです。",
             ),
             Translation("option.requiredTypesPerColor.white", "White", "白色"),
             Translation("option.requiredTypesPerColor.orange", "Orange", "橙色"),

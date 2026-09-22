@@ -4,6 +4,10 @@
 	"compatibilityLevel": "JAVA_25",
 	"mixins": [
 		"BossSummonLootMixin",
+		"BossIllusionerBlindnessMixin",
+		"BossPufferfishResistanceMixin",
+		"BossSummonExplosionMixin",
+		"BossChargedCreeperMixin",
 		"BossTntTrajectoryMixin",
 		"ShulkerBossSummonMixin",
 		"BossKeepInventoryMixin",

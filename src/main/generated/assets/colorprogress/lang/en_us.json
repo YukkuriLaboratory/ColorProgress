@@ -56,7 +56,7 @@
   "text.autoconfig.colorprogress/general.option.gontaro.maxHealth": "Boss max health",
   "text.autoconfig.colorprogress/general.option.gontaro.maxHealth.@Tooltip": "Set the boss's maximum health for boss fights (default: 640; minimum: 1).",
   "text.autoconfig.colorprogress/general.option.gontaro.summonCount": "Summoned mobs per species",
-  "text.autoconfig.colorprogress/general.option.gontaro.summonCount.@Tooltip": "Number of mobs summoned per species in each boss phase (default: 4; minimum: 1). TNT flood phases always summon 16 regardless.",
+  "text.autoconfig.colorprogress/general.option.gontaro.summonCount.@Tooltip": "Base count per species (default: 4; minimum: 1). Endermites, silverfish, pufferfish and bees use 5x; vexes and phantoms use 3x. Gray uses this many camel-husk groups. TNT uses 3 fixed waves.",
   "text.autoconfig.colorprogress/general.option.requiredTypesPerColor": "Offering types required per color",
   "text.autoconfig.colorprogress/general.option.requiredTypesPerColor.@Tooltip": "Map each dye color name to the number of distinct item types that must be offered at the altar to unlock it (default: 16).",
   "text.autoconfig.colorprogress/general.option.requiredTypesPerColor.black": "Black",

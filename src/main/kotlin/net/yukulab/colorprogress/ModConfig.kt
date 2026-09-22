@@ -126,7 +126,7 @@ class ModConfig : ConfigData {
         /** ボスの最大体力。 */
         var maxHealth: Int = 640
 
-        /** フェーズごとの各種召喚モブ数(種ごと)。赤フェーズのTNT(16)には影響しない。 */
+        /** 各種の基本召喚数。小型4種は5倍、飛行2種は3倍、灰色は騎乗組数。固定3ウェーブのTNTには影響しない。 */
         var summonCount: Int = 4
     }
 

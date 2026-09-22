@@ -111,9 +111,12 @@ internal val langEntries = listOf(
     ),
     LangEntry(
         "text.autoconfig.colorprogress/general.option.gontaro.summonCount.@Tooltip",
-        "Number of mobs summoned per species in each boss phase (default: 4; minimum: 1). " +
-            "TNT flood phases always summon 16 regardless.",
-        "ボス各フェーズで1種類あたり召喚されるモブの数を設定します(既定: 4、最小: 1)。TNTフェーズはこの値に関係なく常に16体です。",
+        "Base count per species (default: 4; minimum: 1). " +
+            "Endermites, silverfish, pufferfish and bees use 5x; vexes and phantoms use 3x. " +
+            "Gray uses this many camel-husk groups. TNT uses 3 fixed waves.",
+        "各種の基本召喚数を設定します(既定: 4、最小: 1)。" +
+            "エンダーマイト・シルバーフィッシュ・フグ・ハチは5倍、ヴェックス・ファントムは3倍。" +
+            "灰色はラクダハスクの騎乗組数です。TNTはこの値に関係なく固定3ウェーブです。",
     ),
     LangEntry("text.autoconfig.colorprogress/general.option.requiredTypesPerColor.white", "White", "白色"),
     LangEntry("text.autoconfig.colorprogress/general.option.requiredTypesPerColor.orange", "Orange", "橙色"),

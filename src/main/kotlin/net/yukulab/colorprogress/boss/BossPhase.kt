@@ -9,10 +9,16 @@ data class SummonFlags(
     val charged: Boolean = false,
     val trident: Boolean = false,
     val hostile: Boolean = false,
-    val jockeyMountId: Identifier? = null,
+    val ironSpear: Boolean = false,
+    val slimeSize: Int? = null,
 )
 
-data class BossSummon(val entityTypeId: Identifier, val flags: SummonFlags = SummonFlags())
+data class BossSummon(
+    val entityTypeId: Identifier,
+    val flags: SummonFlags = SummonFlags(),
+    val countMultiplier: Int = 1,
+    val passengers: List<BossSummon> = emptyList(),
+)
 
 sealed interface BreathEffect {
     val effectId: Identifier? get() = null
@@ -25,8 +31,12 @@ sealed interface BreathEffect {
     data object Freeze : BreathEffect
 }
 
-private fun summon(id: String, flags: SummonFlags = SummonFlags()): BossSummon =
-    BossSummon(Identifier.withDefaultNamespace(id), flags = flags)
+private fun summon(
+    id: String,
+    flags: SummonFlags = SummonFlags(),
+    countMultiplier: Int = 1,
+    passengers: List<BossSummon> = emptyList(),
+): BossSummon = BossSummon(Identifier.withDefaultNamespace(id), flags, countMultiplier, passengers)
 
 private fun status(id: String, amplifier: Int = 0): BreathEffect.Status =
     BreathEffect.Status(Identifier.withDefaultNamespace(id), amplifier)
@@ -36,28 +46,41 @@ enum class BossPhase(val dye: DyeColor, val summons: List<BossSummon>, val breat
     WHITE(DyeColor.WHITE, listOf(summon("skeleton"), summon("ghast")), status("levitation")),
     MAGENTA(
         DyeColor.MAGENTA,
-        listOf(summon("shulker", SummonFlags(shulkerColor = DyeColor.MAGENTA)), summon("endermite")),
+        listOf(summon("shulker", SummonFlags(shulkerColor = DyeColor.MAGENTA)), summon("endermite", countMultiplier = 5)),
         status("instant_damage", amplifier = 1),
     ),
     PINK(DyeColor.PINK, listOf(summon("zombified_piglin"), summon("zoglin")), status("unluck")),
     RED(DyeColor.RED, emptyList(), null, tntFlood = true),
     GRAY(
         DyeColor.GRAY,
-        listOf(summon("husk"), summon("parched", SummonFlags(jockeyMountId = Identifier.withDefaultNamespace("camel_husk")))),
+        listOf(
+            summon(
+                "camel_husk",
+                passengers = listOf(summon("husk", SummonFlags(ironSpear = true)), summon("parched")),
+            ),
+        ),
         status("infested"),
     ),
-    ORANGE(DyeColor.ORANGE, listOf(summon("guardian"), summon("pufferfish")), BreathEffect.Ignite),
+    ORANGE(DyeColor.ORANGE, listOf(summon("guardian"), summon("pufferfish", countMultiplier = 5)), BreathEffect.Ignite),
     LIGHT_GRAY(
         DyeColor.LIGHT_GRAY,
-        listOf(summon("iron_golem", SummonFlags(hostile = true)), summon("silverfish")),
+        listOf(summon("iron_golem", SummonFlags(hostile = true)), summon("silverfish", countMultiplier = 5)),
         status("slowness"),
     ),
-    YELLOW(DyeColor.YELLOW, listOf(summon("blaze"), summon("bee", SummonFlags(hostile = true))), status("mining_fatigue")),
+    YELLOW(
+        DyeColor.YELLOW,
+        listOf(summon("blaze"), summon("bee", SummonFlags(hostile = true), countMultiplier = 5)),
+        status("mining_fatigue"),
+    ),
     BROWN(DyeColor.BROWN, listOf(summon("ravager"), summon("pillager")), status("weakness")),
     CYAN(DyeColor.CYAN, listOf(summon("cave_spider"), summon("drowned", SummonFlags(trident = true))), status("poison")),
-    LIGHT_BLUE(DyeColor.LIGHT_BLUE, listOf(summon("vex"), summon("stray")), BreathEffect.Freeze),
-    LIME(DyeColor.LIME, listOf(summon("creeper", SummonFlags(charged = true))), status("nausea")),
-    BLUE(DyeColor.BLUE, listOf(summon("illusioner"), summon("phantom")), status("blindness")),
+    LIGHT_BLUE(DyeColor.LIGHT_BLUE, listOf(summon("vex", countMultiplier = 3), summon("stray")), BreathEffect.Freeze),
+    LIME(
+        DyeColor.LIME,
+        listOf(summon("creeper", SummonFlags(charged = true)), summon("slime", SummonFlags(slimeSize = 6))),
+        status("nausea"),
+    ),
+    BLUE(DyeColor.BLUE, listOf(summon("illusioner"), summon("phantom", countMultiplier = 3)), status("blindness")),
     PURPLE(DyeColor.PURPLE, listOf(summon("enderman", SummonFlags(hostile = true)), summon("witch")), status("darkness")),
     BLACK(DyeColor.BLACK, listOf(summon("wither_skeleton"), summon("piglin_brute"), summon("vindicator")), status("wither", amplifier = 1)),
     ;
