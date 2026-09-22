@@ -6,16 +6,20 @@ import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.Container
 import net.minecraft.world.SimpleContainer
+import net.minecraft.world.entity.item.ItemEntity
 import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.inventory.AbstractContainerMenu
 import net.minecraft.world.inventory.Slot
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.block.Block
+import net.minecraft.world.phys.AABB
+import net.minecraft.world.phys.Vec3
 import net.yukulab.colorprogress.ModConfig
 import net.yukulab.colorprogress.boss.BossFightState
 import net.yukulab.colorprogress.color.ColorLookup
 import net.yukulab.colorprogress.network.UnlockSync
+import net.yukulab.colorprogress.portal.ToriiStructure
 import net.yukulab.colorprogress.registry.ModBlocks
 import net.yukulab.colorprogress.registry.ModMenus
 import net.yukulab.colorprogress.state.ColorProgressState
@@ -43,7 +47,11 @@ class AltarMenu(containerId: Int, playerInventory: Inventory, private val blockE
         }
     }
 
-    override fun stillValid(player: Player): Boolean = input.stillValid(player)
+    override fun stillValid(player: Player): Boolean {
+        val altar = blockEntity ?: return player.level().isClientSide
+        return !altar.isRemoved && altar.level === player.level() && player.level().getBlockEntity(altar.blockPos) === altar &&
+            player.level().getBlockState(altar.blockPos).`is`(ModBlocks.ALTAR) && player.isWithinBlockInteractionRange(altar.blockPos, 4.0)
+    }
 
     override fun removed(player: Player) {
         super.removed(player)
@@ -112,11 +120,26 @@ class AltarMenu(containerId: Int, playerInventory: Inventory, private val blockE
             return false
         }
         if (!BossFightState.get(server).bossContentUnlocked) return reject("locked")
-        val altar = ColorProgressState.get(server).altarPos ?: return reject("missing_altar")
+        val progress = ColorProgressState.get(server)
+        val altar = blockEntity ?: return reject("missing_altar")
+        val anchor = progress.altarPos ?: return reject("missing_altar")
         val level = server.overworld()
-        val target = listOf(altar.north(), altar.south(), altar.west(), altar.east(), altar.above())
-            .firstOrNull { level.getBlockState(it).canBeReplaced() } ?: return reject("blocked")
-        if (!level.setBlock(target, ModBlocks.TORII_PORTAL.defaultBlockState(), Block.UPDATE_ALL)) return reject("blocked")
+        if (altar.blockPos != anchor || altar.level !== level || !stillValid(player)) return reject("missing_altar")
+        val placement = ToriiStructure.prepare(level, anchor) ?: return reject("blocked")
+        val dropsBefore = level.allEntities.filterIsInstance<ItemEntity>().map { it.uuid }.toSet()
+        // Closing each live menu returns its cursor stack; replacing the BE itself drops its input exactly once.
+        server.playerList.players.filter { (it.containerMenu as? AltarMenu)?.blockEntity === altar }.forEach { it.closeContainer() }
+        if (!placement.place()) return reject("blocked")
+        val volume = AABB(Vec3.atLowerCornerOf(anchor.offset(-3, -1, -1)), Vec3.atLowerCornerOf(anchor.offset(5, 7, 2)))
+        val front = Vec3.atBottomCenterOf(anchor.north()).add(0.0, 0.1, 0.0)
+        level.allEntities.filterIsInstance<ItemEntity>().filter {
+            it.uuid !in dropsBefore && volume.contains(it.position())
+        }.forEach {
+            it.setPos(front)
+            it.deltaMovement = Vec3.ZERO
+        }
+        BossFightState.get(server).entryPortalPos = anchor.immutable()
+        progress.setAltarPos(null)
         player.sendOverlayMessage(Component.translatable("message.colorprogress.chase.success"))
         return true
     }

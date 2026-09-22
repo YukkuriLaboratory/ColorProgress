@@ -4,7 +4,6 @@ import com.mojang.authlib.GameProfile
 import com.mojang.serialization.JsonOps
 import io.netty.channel.embedded.EmbeddedChannel
 import net.fabricmc.fabric.api.gametest.v1.GameTest
-import net.minecraft.core.BlockPos
 import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.network.Connection
 import net.minecraft.network.protocol.PacketFlow
@@ -35,6 +34,7 @@ import net.yukulab.colorprogress.boss.GontaroBreathEntity
 import net.yukulab.colorprogress.boss.GontaroEntity
 import net.yukulab.colorprogress.boss.SummonFlags
 import net.yukulab.colorprogress.bossdim.ModBossDimension
+import net.yukulab.colorprogress.portal.ToriiStructure
 import net.yukulab.colorprogress.registry.ModEntities
 import java.util.UUID
 
@@ -52,7 +52,7 @@ class BossFightGameTest {
         val waves = state.tntWavesSpawned
         val clock = arena.server.overworld().levelData as ServerLevelData
         val gameTime = clock.gameTime
-        val centerColumn = (2..arena.maxY).associate { BlockPos(8, it, 8) to arena.getBlockState(BlockPos(8, it, 8)) }
+        val returnVolume = ToriiStructure.volumePositions(ToriiStructure.RETURN_ANCHOR).associateWith(arena::getBlockState)
         try {
             state.fightActive = false
             state.bossContentUnlocked = true
@@ -71,7 +71,7 @@ class BossFightGameTest {
             state.exitPortalPos = exit
             state.tntWavesSpawned = waves
             clock.setGameTime(gameTime)
-            centerColumn.forEach { (pos, block) -> arena.setBlock(pos, block, 3) }
+            returnVolume.forEach { (pos, block) -> arena.setBlock(pos, block, 3) }
             arena.allEntities.toList().filter { it.uuid !in previous }.forEach { it.discard() }
         }
         helper.succeed()

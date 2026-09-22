@@ -6,12 +6,21 @@ import net.minecraft.core.BlockPos
 import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.contents.TranslatableContents
+import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.entity.EntityTypes
+import net.minecraft.world.entity.item.ItemEntity
 import net.minecraft.world.item.DyeColor
+import net.minecraft.world.item.Item
+import net.minecraft.world.item.ItemStack
+import net.minecraft.world.item.Items
+import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.Blocks
+import net.minecraft.world.phys.Vec3
+import net.yukulab.colorprogress.altar.AltarBlockEntity
 import net.yukulab.colorprogress.altar.AltarMenu
 import net.yukulab.colorprogress.boss.BossFightState
 import net.yukulab.colorprogress.bossdim.ModBossDimension
+import net.yukulab.colorprogress.portal.ToriiStructure
 import net.yukulab.colorprogress.registry.ModBlocks
 import net.yukulab.colorprogress.state.ColorProgressState
 
@@ -53,37 +62,164 @@ class BossCommandsGameTest {
     }
 
     @GameTest
-    fun chaseRespectsGateAndPreservesBlocks(helper: GameTestHelper) = isolated(helper) { progress, boss ->
-        val level = helper.level.server.overworld()
-        val altar = helper.absolutePos(BlockPos(1, 2, 1))
-        val neighbors = listOf(altar.north(), altar.south(), altar.west(), altar.east(), altar.above())
-        val positions = neighbors + altar
-        val previous = positions.associateWith(level::getBlockState)
+    fun chaseReplacesRealAltarClosesMenusAndPreservesItems(helper: GameTestHelper) = isolated(helper) { progress, boss ->
+        val anchor = helper.absolutePos(BlockPos(3, 2, 1))
+        withAltar(helper, anchor) { altar ->
+            val level = helper.level
+            progress.setAltarPos(anchor)
+            boss.entryPortalPos = anchor.above(20)
+            val first = helper.makeMockServerPlayerInLevel()
+            val second = helper.makeMockServerPlayerInLevel()
+            first.setPos(Vec3.atBottomCenterOf(anchor.north()))
+            second.setPos(Vec3.atBottomCenterOf(anchor.west()))
+            second.deltaMovement = Vec3(0.2, -0.3, 0.1)
+            first.openMenu(altar)
+            second.openMenu(altar)
+            val menu = first.containerMenu as AltarMenu
+            val otherMenu = second.containerMenu as AltarMenu
+            menu.carried = ItemStack(Items.DIAMOND, 3)
+            otherMenu.carried = ItemStack(Items.EMERALD, 5)
+            altar.container.setItem(0, ItemStack(Items.APPLE, 13))
+            val existingDrop = ItemEntity(level, anchor.x + 0.5, anchor.y + 1.0, anchor.z + 0.5, ItemStack(Items.STICK, 2))
+            check(level.addFreshEntity(existingDrop))
+            val existingPosition = existingDrop.position()
+            val dropsBefore = level.allEntities.filterIsInstance<ItemEntity>().map { it.uuid }.toSet()
+            val grayscale = progress.grayscaleForced
+            check(menu.stillValid(first) && otherMenu.stillValid(second))
+            check(!menu.clickMenuButton(first, 1)) { "Locked boss content must reject Chase" }
+            check(level.getBlockEntity(anchor) === altar && altar.container.getItem(0).count == 13)
+            check(first.containerMenu === menu && menu.carried.count == 3 && progress.altarPos == anchor)
+            check(boss.entryPortalPos == anchor.above(20)) { "Rejected Chase must preserve the existing entry" }
+            check(!AltarMenu(99, first.inventory).clickMenuButton(first, 1)) { "A client-only menu cannot replace a server altar" }
 
-        @Suppress("DEPRECATION")
-        val player = helper.makeMockServerPlayerInLevel()
-        val menu = AltarMenu(7, player.inventory)
-        try {
-            level.setBlock(altar, ModBlocks.ALTAR.defaultBlockState(), 3)
-            neighbors.forEach { level.setBlock(it, Blocks.STONE.defaultBlockState(), 3) }
-            level.setBlock(altar.east(), Blocks.AIR.defaultBlockState(), 3)
-            progress.setAltarPos(altar)
-            check(!menu.clickMenuButton(player, 1))
-            check(level.getBlockState(altar.east()).isAir)
             boss.bossContentUnlocked = true
-            check(menu.clickMenuButton(player, 1)) { "Unlocked chase must place a portal" }
-            check(level.getBlockState(altar.east()).`is`(ModBlocks.TORII_PORTAL))
-            check(neighbors.filter { it != altar.east() }.all { level.getBlockState(it).`is`(Blocks.STONE) })
-            check(level.getBlockState(altar).`is`(ModBlocks.ALTAR))
-            check(!menu.clickMenuButton(player, 1))
-            level.setBlock(altar.above(), Blocks.AIR.defaultBlockState(), 3)
+            check(!AltarMenu(99, first.inventory).clickMenuButton(first, 1)) { "A detached menu must fail even after unlocking" }
+            val firstPosition = first.position()
+            check(menu.clickMenuButton(first, 1)) { "Unlocked Chase must replace the registered altar with the complete torii" }
+            check(ToriiStructure.hasPortal(level, anchor) && level.getBlockEntity(anchor) == null)
+            check(progress.altarPos == null && boss.entryPortalPos == anchor) { "Existing entry state must migrate to the replaced altar" }
+            check(progress.grayscaleForced == grayscale && progress.unlocked.isEmpty()) { "Chase must not alter color progress" }
+            check(first.containerMenu === first.inventoryMenu && second.containerMenu === second.inventoryMenu)
+            check(menu.carried.isEmpty && otherMenu.carried.isEmpty)
+            check(inventoryCount(first, Items.DIAMOND) == 3 && inventoryCount(second, Items.EMERALD) == 5)
+            check(first.position() == firstPosition) { "A player already clear of the frame must not move" }
+            check(second.position() == Vec3.atBottomCenterOf(anchor.north()) && second.deltaMovement == Vec3.ZERO) {
+                "Only the player intersecting the newly placed pillar should move to the front floor"
+            }
+            check(level.noCollision(second)) { "Relocated player must be clear of the frame" }
+            check(existingDrop.position() == existingPosition) { "Existing dropped items must not be relocated" }
+            val contents = level.allEntities.filterIsInstance<ItemEntity>().filter { it.uuid !in dropsBefore }
+            check(contents.all { it.item.`is`(Items.APPLE) }) { "Normally returned cursors must not also drop" }
+            check(contents.sumOf { it.item.count } == 13) { "Altar contents must drop exactly once" }
+            assertItemsStayInFront(helper, anchor, contents)
+            val placed = ToriiStructure.volumePositions(anchor).associateWith(level::getBlockState)
+            check(!menu.stillValid(first) && !menu.clickMenuButton(first, 1)) { "A stale menu must not place a second gate" }
+            check(placed.all { (pos, state) -> level.getBlockState(pos) == state })
+            check(contents.sumOf { it.item.count } == 13)
+        }
+    }
+
+    @GameTest
+    fun chaseProtectsCursorDropsWhenInventoryIsFull(helper: GameTestHelper) = isolated(helper) { progress, boss ->
+        val anchor = helper.absolutePos(BlockPos(3, 2, 1))
+        withAltar(helper, anchor) { altar ->
+            progress.setAltarPos(anchor)
+            boss.bossContentUnlocked = true
+            val player = helper.makeMockServerPlayerInLevel()
+            player.setPos(Vec3.atBottomCenterOf(anchor))
+            for (slot in 0 until player.inventory.containerSize) player.inventory.setItem(slot, ItemStack(Items.STONE, 64))
+            player.openMenu(altar)
+            val menu = player.containerMenu as AltarMenu
+            menu.carried = ItemStack(Items.EMERALD, 7)
+            altar.container.setItem(0, ItemStack(Items.APPLE, 11))
+            val dropsBefore = helper.level.allEntities.filterIsInstance<ItemEntity>().map { it.uuid }.toSet()
             check(menu.clickMenuButton(player, 1))
-            check(level.getBlockState(altar.above()).`is`(ModBlocks.TORII_PORTAL))
-            progress.setAltarPos(null)
-            check(!menu.clickMenuButton(player, 1))
-            check(level.getBlockState(altar.east()).`is`(ModBlocks.TORII_PORTAL))
+            val drops = helper.level.allEntities.filterIsInstance<ItemEntity>().filter {
+                it.uuid !in dropsBefore
+            }
+            check(drops.filter { it.item.`is`(Items.APPLE) }.sumOf { it.item.count } == 11)
+            check(drops.filter { it.item.`is`(Items.EMERALD) }.sumOf { it.item.count } == 7)
+            check(menu.carried.isEmpty && player.containerMenu === player.inventoryMenu)
+            assertItemsStayInFront(helper, anchor, drops)
+        }
+    }
+
+    @GameTest
+    fun chaseRejectsInvalidMenuAndOutOfHeightPlacementWithoutSideEffects(helper: GameTestHelper) = isolated(helper) { progress, boss ->
+        val anchor = helper.absolutePos(BlockPos(3, 2, 1)).atY(helper.level.maxY - 3)
+        withAltar(helper, anchor) { altar ->
+            progress.setAltarPos(anchor)
+            boss.entryPortalPos = anchor.below(20)
+            boss.bossContentUnlocked = true
+            val player = helper.makeMockServerPlayerInLevel()
+            player.setPos(Vec3.atBottomCenterOf(anchor.north()))
+            player.openMenu(altar)
+            val menu = player.containerMenu as AltarMenu
+            menu.carried = ItemStack(Items.DIAMOND, 6)
+            altar.container.setItem(0, ItemStack(Items.APPLE, 9))
+            val before = ToriiStructure.volumePositions(anchor).associateWith(helper.level::getBlockState)
+            check(menu.stillValid(player) && !menu.clickMenuButton(player, 1)) { "Volume extending above world height must reject Chase" }
+            check(player.containerMenu === menu && menu.carried.count == 6 && altar.container.getItem(0).count == 9)
+            check(before.all { (pos, state) -> helper.level.getBlockState(pos) == state })
+            check(progress.altarPos == anchor && boss.entryPortalPos == anchor.below(20))
+            player.setPos(Vec3.atBottomCenterOf(anchor.north(30)))
+            check(!menu.stillValid(player) && !menu.clickMenuButton(player, 1)) { "A distant player must not operate the altar" }
+            player.setPos(Vec3.atBottomCenterOf(anchor.north()))
+            progress.setAltarPos(anchor.east())
+            check(!menu.clickMenuButton(player, 1)) { "The menu must belong to the registered altar" }
+            check(player.containerMenu === menu && menu.carried.count == 6 && altar.container.getItem(0).count == 9)
+            altar.container.clearContent()
+            helper.level.setBlock(anchor, Blocks.AIR.defaultBlockState(), 3)
+            helper.level.setBlock(anchor, ModBlocks.ALTAR.defaultBlockState(), 3)
+            progress.setAltarPos(anchor)
+            check(!menu.stillValid(player) && !menu.clickMenuButton(player, 1)) {
+                "A new BE at the same position must not revive a stale menu"
+            }
+        }
+    }
+
+    private fun inventoryCount(player: ServerPlayer, item: Item): Int = (0 until player.inventory.containerSize).sumOf {
+        val stack = player.inventory.getItem(it)
+        if (stack.`is`(item)) stack.count else 0
+    }
+
+    private fun assertItemsStayInFront(helper: GameTestHelper, anchor: BlockPos, items: List<ItemEntity>) {
+        check(items.isNotEmpty())
+        val expectedCounts = items.groupBy { it.item.item }.mapValues { (_, drops) -> drops.sumOf { it.item.count } }
+        check(items.all { it.blockPosition() == anchor.north() }) { "New altar/cursor drops must start in front of the portal" }
+        repeat(8) {
+            items.filterNot { it.isRemoved }.forEach {
+                it.commonTick()
+                it.tick()
+            }
+            val alive = items.filterNot { it.isRemoved }
+            check(alive.all { it.level() === helper.level && helper.level.getEntity(it.uuid) === it }) {
+                "Altar/cursor drop teleported into the arena"
+            }
+            check(alive.all { it.blockPosition() == anchor.north() }) { "Altar/cursor drops must stay on the front floor" }
+            val counts = alive.groupBy { it.item.item }.mapValues { (_, drops) -> drops.sumOf { it.item.count } }
+            check(counts == expectedCounts) { "Item ticks must preserve every altar/cursor item, including merged stacks" }
+        }
+    }
+
+    private fun withAltar(helper: GameTestHelper, anchor: BlockPos, action: (AltarBlockEntity) -> Unit) {
+        val level = helper.level
+        val positions = ToriiStructure.volumePositions(anchor).filter(level::isInWorldBounds)
+        val previous = positions.associateWith(level::getBlockState)
+        val playersBefore = level.server.playerList.players.map { it.uuid }.toSet()
+        val itemsBefore = level.allEntities.filterIsInstance<ItemEntity>().map { it.uuid }.toSet()
+        try {
+            positions.forEach { level.setBlock(it, (if (it.y == anchor.y - 1) Blocks.STONE else Blocks.AIR).defaultBlockState(), 3) }
+            level.setBlock(anchor, ModBlocks.ALTAR.defaultBlockState(), 3)
+            action(level.getBlockEntity(anchor) as AltarBlockEntity)
         } finally {
-            previous.forEach { (pos, state) -> level.setBlock(pos, state, 3) }
+            level.server.playerList.players.toList().filter { it.uuid !in playersBefore }.forEach {
+                it.closeContainer()
+                level.server.playerList.remove(it)
+            }
+            (level.getBlockEntity(anchor) as? AltarBlockEntity)?.container?.clearContent()
+            previous.forEach { (pos, state) -> level.setBlock(pos, state, 3 or Block.UPDATE_KNOWN_SHAPE) }
+            level.allEntities.filterIsInstance<ItemEntity>().filter { it.uuid !in itemsBefore }.toList().forEach { it.discard() }
         }
     }
 
@@ -117,6 +253,7 @@ class BossCommandsGameTest {
         val boss = BossFightState.get(server)
         val colors = progress.unlocked.toSet()
         val altar = progress.altarPos
+        val entry = boss.entryPortalPos
         val arena = requireNotNull(server.getLevel(ModBossDimension.KEY))
         val entities = arena.allEntities.map { it.uuid }.toSet()
         val unlocked = boss.bossContentUnlocked
@@ -137,6 +274,7 @@ class BossCommandsGameTest {
             DyeColor.entries.forEach(progress::removeUnlocked)
             colors.forEach(progress::unlock)
             progress.setAltarPos(altar)
+            boss.entryPortalPos = entry
             boss.bossContentUnlocked = unlocked
             boss.fightActive = active
             boss.currentPhase = phase

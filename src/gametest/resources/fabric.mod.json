@@ -29,7 +29,8 @@
 			"net.yukulab.colorprogress.ShulkerTeleportGameTest",
 			"net.yukulab.colorprogress.GontaroBreathSoundGameTest",
 			"net.yukulab.colorprogress.BossSummonMaintenanceGameTest",
-			"net.yukulab.colorprogress.ToriiStructureLoadGameTest"
+			"net.yukulab.colorprogress.ToriiStructureLoadGameTest",
+			"net.yukulab.colorprogress.ToriiStructureGameTest"
 		],
 		"fabric-client-gametest": [
 			"net.yukulab.colorprogress.WallMountAndPlantColorClientGameTest",

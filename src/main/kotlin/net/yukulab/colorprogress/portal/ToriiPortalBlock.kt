@@ -1,7 +1,7 @@
 package net.yukulab.colorprogress.portal
 
 import net.minecraft.core.BlockPos
-import net.minecraft.core.particles.ParticleTypes
+import net.minecraft.core.particles.DustParticleOptions
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.util.RandomSource
 import net.minecraft.world.entity.Entity
@@ -16,14 +16,15 @@ import net.yukulab.colorprogress.bossdim.ModBossDimension
 
 class ToriiPortalBlock(properties: Properties) : Block(properties) {
     override fun animateTick(state: BlockState, level: Level, pos: BlockPos, random: RandomSource) {
+        val mist = DustParticleOptions(0x000000, 1.2f)
         for (i in 0 until 4) {
-            val x = pos.x + random.nextDouble()
-            val y = pos.y + random.nextDouble()
+            val x = pos.x + random.nextDouble() * 1.3 - 0.15
+            val y = pos.y + random.nextDouble() * 1.3 - 0.15
             val z = pos.z + random.nextDouble()
             val xa = (random.nextDouble() - 0.5) * 0.5
             val ya = (random.nextDouble() - 0.5) * 0.5
             val za = (random.nextDouble() - 0.5) * 0.5
-            level.addParticle(ParticleTypes.PORTAL, x, y, z, xa, ya, za)
+            level.addParticle(mist, x, y, z, xa, ya, za)
         }
     }
 
@@ -41,9 +42,15 @@ class ToriiPortalBlock(properties: Properties) : Block(properties) {
         val destination = level.server.getLevel(if (entering) ModBossDimension.KEY else Level.OVERWORLD) ?: return
         val fight = BossFightState.get(level.server)
         val target = if (entering) {
-            Vec3(8.0, 2.0, 8.0)
+            Vec3.atBottomCenterOf(ToriiStructure.RETURN_ANCHOR.north())
         } else {
-            Vec3.atBottomCenterOf(fight.entryPortalPos ?: destination.respawnData.pos())
+            val entry = fight.entryPortalPos
+            val arrival = when {
+                entry == null -> destination.respawnData.pos()
+                ToriiStructure.hasPortal(destination, entry) -> entry.north()
+                else -> entry // Keep existing single-block portals usable in older saves.
+            }
+            Vec3.atBottomCenterOf(arrival)
         }
         val transferred = entity.teleport(
             TeleportTransition(destination, target, Vec3.ZERO, entity.yRot, entity.xRot) { arrived ->

@@ -1,1 +1,7 @@
-{"model":{"type":"minecraft:model","model":"colorprogress:item/torii_portal"}}
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "colorprogress:item/torii_portal",
+    "tints": [{"type": "minecraft:constant", "value": -16777216}]
+  }
+}

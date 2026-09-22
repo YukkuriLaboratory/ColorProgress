@@ -4,7 +4,6 @@ import me.shedaniel.autoconfig.AutoConfig
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents
-import net.minecraft.core.BlockPos
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.tags.DamageTypeTags
@@ -17,6 +16,7 @@ import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.GameType
 import net.yukulab.colorprogress.ModConfig
 import net.yukulab.colorprogress.bossdim.ModBossDimension
+import net.yukulab.colorprogress.portal.ToriiStructure
 import net.yukulab.colorprogress.registry.ModBlocks
 import net.yukulab.colorprogress.registry.ModEntities
 import net.yukulab.colorprogress.registry.ModItems
@@ -165,12 +165,13 @@ object BossFightController {
         val brush = ItemEntity(arena, 3.0, boss.y, 8.0, ItemStack(ModItems.COLOR_BRUSH), 0.0, 0.0, 0.0)
         brush.setDefaultPickUpDelay()
         if (arena.addFreshEntity(brush)) tracked[brush.uuid] = TrackedSpawn(brush, now(arena.server), reward = true)
-        for (y in 2..arena.maxY) {
-            val pos = BlockPos(8, y, 8)
-            if (arena.getBlockState(pos).canBeReplaced()) {
-                if (arena.setBlock(pos, ModBlocks.TORII_PORTAL.defaultBlockState(), 3)) state.exitPortalPos = pos
-                return
-            }
+        val exit = ToriiStructure.RETURN_ANCHOR
+        if (ToriiStructure.place(arena, exit)) {
+            state.exitPortalPos = exit
+        } else {
+            // A custom world border or missing template must not strand the victorious players.
+            arena.setBlock(exit, ModBlocks.TORII_PORTAL.defaultBlockState(), 3)
+            if (arena.getBlockState(exit).`is`(ModBlocks.TORII_PORTAL)) state.exitPortalPos = exit
         }
     }
 
