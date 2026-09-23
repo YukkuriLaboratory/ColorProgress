@@ -23,7 +23,7 @@ data class BossSummon(
 sealed interface BreathEffect {
     val effectId: Identifier? get() = null
 
-    data class Status(override val effectId: Identifier, val amplifier: Int = 0) : BreathEffect
+    data class Status(override val effectId: Identifier, val amplifier: Int = 0, val durationTicks: Int = 100) : BreathEffect
 
     data object Ignite : BreathEffect
 
@@ -38,12 +38,12 @@ private fun summon(
     passengers: List<BossSummon> = emptyList(),
 ): BossSummon = BossSummon(Identifier.withDefaultNamespace(id), flags, countMultiplier, passengers)
 
-private fun status(id: String, amplifier: Int = 0): BreathEffect.Status =
-    BreathEffect.Status(Identifier.withDefaultNamespace(id), amplifier)
+private fun status(id: String, amplifier: Int = 0, durationTicks: Int = 100): BreathEffect.Status =
+    BreathEffect.Status(Identifier.withDefaultNamespace(id), amplifier, durationTicks)
 
 enum class BossPhase(val dye: DyeColor, val summons: List<BossSummon>, val breathEffect: BreathEffect?, val tntFlood: Boolean = false) {
     GREEN(DyeColor.GREEN, listOf(summon("zombie"), summon("bogged")), status("hunger")),
-    WHITE(DyeColor.WHITE, listOf(summon("skeleton"), summon("ghast")), status("levitation")),
+    WHITE(DyeColor.WHITE, listOf(summon("skeleton"), summon("ghast")), status("levitation", durationTicks = 80)),
     MAGENTA(
         DyeColor.MAGENTA,
         listOf(summon("shulker", SummonFlags(shulkerColor = DyeColor.MAGENTA)), summon("endermite", countMultiplier = 5)),

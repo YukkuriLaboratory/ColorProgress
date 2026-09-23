@@ -95,7 +95,13 @@ class GontaroBreathCloud(type: EntityType<out GontaroBreathCloud>, level: Level)
         waitTime = 0
         val effect = phase.breathEffect
         val effects = if (effect is BreathEffect.Status) {
-            listOf(MobEffectInstance(BuiltInRegistries.MOB_EFFECT.get(effect.effectId).orElseThrow(), EFFECT_TICKS, effect.amplifier))
+            listOf(
+                MobEffectInstance(
+                    BuiltInRegistries.MOB_EFFECT.get(effect.effectId).orElseThrow(),
+                    effect.durationTicks,
+                    effect.amplifier,
+                ),
+            )
         } else {
             emptyList()
         }

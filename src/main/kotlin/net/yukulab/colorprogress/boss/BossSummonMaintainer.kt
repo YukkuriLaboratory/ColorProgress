@@ -2,9 +2,7 @@ package net.yukulab.colorprogress.boss
 
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
-import net.minecraft.world.entity.EntityReference
 import net.minecraft.world.entity.Mob
-import net.minecraft.world.entity.NeutralMob
 import net.minecraft.world.phys.Vec3
 import net.yukulab.colorprogress.bossdim.BossArenaGeometry
 import java.util.UUID
@@ -18,14 +16,7 @@ object BossSummonMaintainer {
     fun maintain(arena: ServerLevel, boss: GontaroEntity, summonIds: Set<UUID>, players: List<ServerPlayer>) {
         for (id in summonIds) {
             val entity = arena.getEntity(id)
-            if (entity is Mob) {
-                val nearest = players.minByOrNull { entity.distanceToSqr(it) } ?: continue
-                entity.target = nearest
-                if (entity is NeutralMob) {
-                    entity.setPersistentAngerTarget(EntityReference.of(nearest))
-                    entity.startPersistentAngerTimer()
-                }
-            }
+            if (entity is Mob) BossSummonTargeting.maintainTarget(entity, players)
         }
         for (id in summonIds) {
             val entity = arena.getEntity(id)
