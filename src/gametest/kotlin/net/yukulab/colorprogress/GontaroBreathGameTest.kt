@@ -23,7 +23,19 @@ class GontaroBreathGameTest {
             val effect = contents.allEffects.single()
             check(effect.effect == MobEffects.HUNGER && effect.amplifier == 0)
             check(contents.color == BossPhase.GREEN.dye.textureDiffuseColor and 0xFFFFFF)
-            check(player.hasEffect(MobEffects.HUNGER))
+            check(player.getEffect(MobEffects.HUNGER)?.duration == 100)
+            check(player.health == 14f)
+        }
+    }
+
+    @GameTest
+    fun whiteBreathLevitationLastsFourSeconds(helper: GameTestHelper) {
+        impact(helper, BossPhase.WHITE) { cloud, player ->
+            val effect = checkNotNull(cloud.get(DataComponents.POTION_CONTENTS)).allEffects.single()
+            check(effect.effect == MobEffects.LEVITATION && effect.duration == 80)
+            check(player.getEffect(MobEffects.LEVITATION)?.duration == 80) {
+                "White breath must grant four seconds of levitation, leaving time before the next default breath"
+            }
             check(player.health == 14f)
         }
     }

@@ -1,8 +1,6 @@
 package net.yukulab.colorprogress.item
 
 import net.minecraft.server.level.ServerLevel
-import net.minecraft.sounds.SoundEvents
-import net.minecraft.sounds.SoundSource
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.InteractionResult
 import net.minecraft.world.entity.player.Player
@@ -18,7 +16,6 @@ class ColorBrushItem(properties: Properties) : Item(properties) {
             effect.setPos(player.position())
             if (!level.addFreshEntity(effect)) return InteractionResult.FAIL
             player.getItemInHand(hand).shrink(1)
-            level.playSound(null, player.x, player.y, player.z, SoundEvents.ENDER_DRAGON_DEATH, SoundSource.PLAYERS, 1f, 1f)
         }
         return InteractionResult.SUCCESS
     }
