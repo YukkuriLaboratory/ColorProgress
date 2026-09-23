@@ -21,6 +21,7 @@
             udev
             flite
             libxrandr
+            vulkan-loader
           ];
       in
       {
@@ -33,7 +34,13 @@
             pinact
             zizmor
           ];
+          env = {
+            SDL_VIDEO_DRIVER = "x11";
+          };
           shellHook = ''
+            # Keep LWJGL's context API aligned with SDL's X11 backend in this dev shell.
+            # An empty value still triggers LWJGL's Wayland detection, so remove it.
+            unset WAYLAND_DISPLAY
             export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${libraries}
           '';
         };
