@@ -33,7 +33,6 @@
   "message.colorprogress.chase.blocked": "The torii cannot be placed at this location.",
   "message.colorprogress.chase.locked": "Boss content is still locked.",
   "message.colorprogress.chase.missing_altar": "No altar position is registered.",
-  "message.colorprogress.chase.success": "A torii portal replaced the altar.",
   "message.colorprogress.locked_item": "%s is still locked.",
   "screen.colorprogress.altar.already_offered": "That item type has already been offered.",
   "screen.colorprogress.altar.already_unlocked": "That color is already unlocked.",

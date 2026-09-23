@@ -33,7 +33,6 @@
   "message.colorprogress.chase.blocked": "この場所に鳥居を設置できません。",
   "message.colorprogress.chase.locked": "ボスコンテンツはまだ解放されていません。",
   "message.colorprogress.chase.missing_altar": "祭壇の位置が登録されていません。",
-  "message.colorprogress.chase.success": "祭壇が鳥居ポータルに変わりました。",
   "message.colorprogress.locked_item": "%sはまだ解放されていません。",
   "screen.colorprogress.altar.already_offered": "その種類はすでに捧げられています。",
   "screen.colorprogress.altar.already_unlocked": "その色はすでに解放されています。",
