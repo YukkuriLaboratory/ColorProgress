@@ -18,4 +18,11 @@ public abstract class BossSkyColorMixin {
 		// night vision and other fog adjustments before Iris captures the final color.
 		return new Vector3f((rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f);
 	}
+
+	@ModifyExpressionValue(method = "computeFogColor", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/Mth;clamp(FFF)F"), require = 1, allow = 1)
+	private float colorprogress$skipArenaVoidDarkness(float darkness) {
+		// This clamp is the height-derived void darkness, before Darkness and blindness
+		// modify it. The arena floor is at minY, so suppress only that height penalty.
+		return ClientBossState.INSTANCE.getInBossDim() ? 0.0F : darkness;
+	}
 }

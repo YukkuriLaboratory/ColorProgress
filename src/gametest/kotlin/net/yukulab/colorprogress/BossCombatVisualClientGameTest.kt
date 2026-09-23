@@ -2,12 +2,15 @@ package net.yukulab.colorprogress
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext
+import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState
 import net.minecraft.core.BlockPos
+import net.minecraft.core.registries.Registries
 import net.minecraft.world.effect.MobEffectInstance
 import net.minecraft.world.effect.MobEffects
 import net.minecraft.world.item.DyeColor
 import net.minecraft.world.level.GameType
 import net.minecraft.world.level.block.Blocks
+import net.minecraft.world.level.levelgen.presets.WorldPresets
 import net.yukulab.colorprogress.boss.BossFightState
 import net.yukulab.colorprogress.boss.BossPhase
 import net.yukulab.colorprogress.boss.GontaroEntity
@@ -22,7 +25,7 @@ import org.apache.commons.lang3.function.FailableConsumer
 import java.awt.image.BufferedImage
 import java.util.function.Predicate
 
-/** Image regressions for the protection gate and Darkness in the full-bright arena. */
+/** Image regressions for the protection gate and status-effect fog at the actual arena floor. */
 class BossCombatVisualClientGameTest : FabricClientGameTest {
     override fun runTest(context: ClientGameTestContext) {
         val failures = mutableListOf<String>()
@@ -33,7 +36,10 @@ class BossCombatVisualClientGameTest : FabricClientGameTest {
                 failures += "$label: ${failure.message}"
             }
         }
-        context.worldBuilder().create().use { world ->
+        context.worldBuilder().adjustSettings { settings ->
+            val normal = settings.settings.worldgenLoadContext().lookupOrThrow(Registries.WORLD_PRESET).getOrThrow(WorldPresets.NORMAL)
+            settings.setWorldType(WorldCreationUiState.WorldTypeEntry(normal))
+        }.create().use { world ->
             lateinit var boss: GontaroEntity
             world.server.runOnServer(
                 FailableConsumer { server ->
@@ -44,10 +50,10 @@ class BossCombatVisualClientGameTest : FabricClientGameTest {
                         currentPhase = BossPhase.GREEN.number
                     }
                     for (x in -12..12) {
-                        for (z in -16..12) arena.setBlockAndUpdate(BlockPos(x, 124, z), Blocks.BEDROCK.defaultBlockState())
+                        for (z in -16..12) arena.setBlockAndUpdate(BlockPos(x, 0, z), Blocks.BEDROCK.defaultBlockState())
                     }
                     boss = GontaroEntity(ModEntities.GONTARO, arena)
-                    boss.setPos(0.5, 125.0, 8.5)
+                    boss.setPos(0.5, 1.0, 8.5)
                     boss.setYRot(180f)
                     boss.setYHeadRot(180f)
                     boss.setYBodyRot(180f)
@@ -56,7 +62,7 @@ class BossCombatVisualClientGameTest : FabricClientGameTest {
                     check(arena.addFreshEntity(boss))
                     val player = world.connection.serverPlayer
                     player.setGameMode(GameType.CREATIVE)
-                    player.teleportTo(arena, 0.5, 129.0, -14.5, emptySet(), 0f, 0f, false)
+                    player.teleportTo(arena, 0.5, 5.0, -14.5, emptySet(), 0f, 0f, false)
                     player.abilities.flying = true
                     player.onUpdateAbilities()
                 },
@@ -74,7 +80,7 @@ class BossCombatVisualClientGameTest : FabricClientGameTest {
                     client.options.darknessEffectScale().set(1.0)
                 },
             )
-            context.input.lookAt(BlockPos(0, 131, 8))
+            context.input.lookAt(BlockPos(0, 7, 8))
             world.connection.waitForChunksRender()
             // Hold the hover, texture animation and energy-swirl time steady across comparisons.
             world.server.runOnServer(FailableConsumer { it.tickRateManager().setFrozen(true) })
@@ -83,7 +89,7 @@ class BossCombatVisualClientGameTest : FabricClientGameTest {
                 for ((label, mask, enabled) in modes) {
                     setShaderState(context, mask, enabled)
                     world.connection.waitForChunksRender(false)
-                    waitForSceneCompiledAndVisible(context, BlockPos(0, 124, 8))
+                    waitForSceneCompiledAndVisible(context, BlockPos(0, 0, 8))
                     fun capture(active: Boolean, stage: String): BufferedImage {
                         world.server.runOnServer(FailableConsumer { boss.setBarrierActive(active) })
                         world.connection.waitForClientboundPackets()
@@ -108,7 +114,7 @@ class BossCombatVisualClientGameTest : FabricClientGameTest {
                     boss.discard()
                     val arena = checkNotNull(server.getLevel(ModBossDimension.KEY))
                     BossFightState.get(server).currentPhase = BossPhase.PURPLE.number
-                    for (y in 125..130) {
+                    for (y in 1..6) {
                         for (x in -6..-4) {
                             arena.setBlockAndUpdate(
                                 BlockPos(x, y, -7),
@@ -117,36 +123,40 @@ class BossCombatVisualClientGameTest : FabricClientGameTest {
                         }
                         for (x in 4..6) arena.setBlockAndUpdate(BlockPos(x, y, 8), Blocks.CONCRETE.white().defaultBlockState())
                     }
-                    world.connection.serverPlayer.teleportTo(arena, 0.5, 125.0, -14.5, emptySet(), 0f, 0f, false)
+                    world.connection.serverPlayer.teleportTo(arena, 0.5, 1.0, -14.5, emptySet(), 0f, 0f, false)
                 },
             )
             context.waitTick()
             world.connection.waitForClientboundPackets()
-            context.input.lookAt(BlockPos(0, 126, 8))
+            context.input.lookAt(BlockPos(0, 2, 8))
             for ((label, mask, enabled) in modes) {
-                world.server.runOnServer(FailableConsumer { world.connection.serverPlayer.removeEffect(MobEffects.DARKNESS) })
-                context.waitTicks(30)
                 setShaderState(context, mask, enabled)
                 world.connection.waitForChunksRender(false)
-                waitForSceneCompiledAndVisible(context, BlockPos(4, 126, 8))
-                val clear = captureDarknessPhase(context, "boss-combat-darkness-$label-clear")
-                world.server.runOnServer(
-                    FailableConsumer {
-                        world.connection.serverPlayer.addEffect(MobEffectInstance(MobEffects.DARKNESS, 240, 0, false, false))
-                    },
-                )
-                context.waitFor(Predicate { it.player?.hasEffect(MobEffects.DARKNESS) == true })
-                context.waitTicks(40)
-                world.connection.waitForClientboundPackets()
-                val dark = captureDarknessPhase(context, "boss-combat-darkness-$label-dark")
-                verify("darkness $label") { assertDarkness(clear, dark) }
+                waitForSceneCompiledAndVisible(context, BlockPos(4, 2, 8))
+                for ((effectLabel, effect) in listOf("darkness" to MobEffects.DARKNESS, "blindness" to MobEffects.BLINDNESS)) {
+                    val clear = captureFogPhase(context, "boss-combat-$effectLabel-$label-clear")
+                    world.server.runOnServer(
+                        FailableConsumer {
+                            world.connection.serverPlayer.addEffect(MobEffectInstance(effect, 240, 0, false, false))
+                        },
+                    )
+                    context.waitFor(Predicate { it.player?.hasEffect(effect) == true })
+                    context.waitTicks(40)
+                    world.connection.waitForClientboundPackets()
+                    val dark = captureFogPhase(context, "boss-combat-$effectLabel-$label-dark")
+                    verify("$effectLabel $label") { assertFog(clear, dark, effectLabel, effect == MobEffects.DARKNESS) }
+                    world.server.runOnServer(FailableConsumer { world.connection.serverPlayer.removeEffect(effect) })
+                    context.waitFor(Predicate { it.player?.hasEffect(effect) == false })
+                    context.waitTicks(30)
+                    val recovered = captureFogPhase(context, "boss-combat-$effectLabel-$label-recovered")
+                    verify("$effectLabel $label recovery") { assertSkyRecovered(clear, recovered, effectLabel) }
+                }
             }
-            world.server.runOnServer(FailableConsumer { world.connection.serverPlayer.removeEffect(MobEffects.DARKNESS) })
         }
         check(failures.isEmpty()) { "Boss combat visual failures:\n${failures.joinToString("\n")}" }
     }
 
-    private fun captureDarknessPhase(context: ClientGameTestContext, name: String): BufferedImage {
+    private fun captureFogPhase(context: ClientGameTestContext, name: String): BufferedImage {
         context.runOnClient(
             FailableConsumer { client ->
                 val player = checkNotNull(client.player)
@@ -181,7 +191,7 @@ class BossCombatVisualClientGameTest : FabricClientGameTest {
         check(remaining <= 30) { "Barrier or changed phase appearance remains after the gate opens" }
     }
 
-    private fun assertDarkness(clear: BufferedImage, dark: BufferedImage) {
+    private fun assertFog(clear: BufferedImage, dark: BufferedImage, effectLabel: String, preservesNear: Boolean) {
         val pixels = (clear.width / 10..clear.width * 9 / 10 step 2).flatMap { x ->
             (clear.height / 5..clear.height * 3 / 4 step 2).map { y -> x to y }
         }
@@ -199,13 +209,31 @@ class BossCombatVisualClientGameTest : FabricClientGameTest {
         }.average()
         val nearRatio = mean(dark, near) / mean(clear, near)
         val farRatio = mean(dark, far) / mean(clear, far)
+        val clearSky = Rgb.fromArgb(clear.getRGB(clear.width / 2, clear.height / 10))
         val sky = Rgb.fromArgb(dark.getRGB(dark.width / 2, dark.height / 10))
         val evidence = far.take(4).map { (x, y) -> "($x,$y):${Rgb.fromArgb(clear.getRGB(x, y))}->${Rgb.fromArgb(dark.getRGB(x, y))}" }
-        println("Boss darkness: near=${near.size}, far=${far.size}, nearRatio=$nearRatio, farRatio=$farRatio, sky=$sky, RGB=$evidence")
+        println(
+            "Boss $effectLabel: near=${near.size}, far=${far.size}, nearRatio=$nearRatio, farRatio=$farRatio, " +
+                "sky=$clearSky->$sky, RGB=$evidence",
+        )
         check(near.size >= 100 && far.size >= 100) { "Distance markers are missing" }
-        check(farRatio < 0.15) { "Darkness does not hide the distant arena" }
-        check(nearRatio > 0.55 && nearRatio > farRatio + 0.4) { "Darkness must preserve nearby visibility and hide distance" }
-        check(maxOf(sky.red, sky.green, sky.blue) <= 12) { "Phase sky tint overrides Darkness" }
+        check(maxOf(clearSky.red, clearSky.green, clearSky.blue) > 20) {
+            "Phase sky is already black before $effectLabel at the arena floor"
+        }
+        check(farRatio < 0.15) { "$effectLabel does not hide the distant arena" }
+        if (preservesNear) {
+            check(nearRatio > 0.55 && nearRatio > farRatio + 0.4) { "Darkness must preserve nearby visibility and hide distance" }
+        }
+        check(maxOf(sky.red, sky.green, sky.blue) <= 12) { "Phase sky tint overrides $effectLabel" }
+    }
+
+    private fun assertSkyRecovered(clear: BufferedImage, recovered: BufferedImage, effectLabel: String) {
+        val before = Rgb.fromArgb(clear.getRGB(clear.width / 2, clear.height / 10))
+        val after = Rgb.fromArgb(recovered.getRGB(recovered.width / 2, recovered.height / 10))
+        println("Boss $effectLabel recovery: sky=$before->$after")
+        check(maxOf(after.red, after.green, after.blue) > 20 && before.maxChannelDifference(after) <= 5) {
+            "Phase sky does not recover after $effectLabel expires"
+        }
     }
 
     private data class Mode(val label: String, val mask: Int, val enabled: Boolean)
