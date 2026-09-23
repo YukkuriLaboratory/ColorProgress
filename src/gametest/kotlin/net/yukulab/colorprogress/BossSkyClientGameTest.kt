@@ -3,25 +3,31 @@ package net.yukulab.colorprogress
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext
 import net.minecraft.client.Minecraft
+import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState
 import net.minecraft.core.BlockPos
+import net.minecraft.core.registries.Registries
 import net.minecraft.world.item.DyeColor
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 import net.minecraft.world.level.GameType
 import net.minecraft.world.level.Level
 import net.minecraft.world.level.block.Blocks
+import net.minecraft.world.level.levelgen.presets.WorldPresets
 import net.yukulab.colorprogress.boss.BossFightState
 import net.yukulab.colorprogress.boss.BossPhase
 import net.yukulab.colorprogress.boss.ClientBossState
+import net.yukulab.colorprogress.bossdim.BossArenaGeometry
 import net.yukulab.colorprogress.bossdim.ModBossDimension
+import net.yukulab.colorprogress.network.UnlockSync
+import net.yukulab.colorprogress.state.ColorProgressState
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.Rgb
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.SHADER_STATE_TIMEOUT_TICKS
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.applyMask
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.readScreenshot
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.setIrisShadersEnabled
-import net.yukulab.colorprogress.support.ClientShaderTestSupport.setShaderState
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.takeScreenshot
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.waitForSceneCompiledAndVisible
+import net.yukulab.colorprogress.support.ClientShaderTestSupport.waitForShaderState
 import org.apache.commons.lang3.function.FailableConsumer
 import java.awt.image.BufferedImage
 import java.util.function.Predicate
@@ -29,7 +35,28 @@ import kotlin.math.abs
 
 class BossSkyClientGameTest : FabricClientGameTest {
     override fun runTest(context: ClientGameTestContext) {
-        context.worldBuilder().create().use { world ->
+        // A flat overworld sends a one-block void-darkness range to every dimension;
+        // normal worlds use 32 blocks, which includes the arena's actual floor.
+        context.worldBuilder().adjustSettings { settings ->
+            val normal = settings.settings.worldgenLoadContext().lookupOrThrow(Registries.WORLD_PRESET).getOrThrow(WorldPresets.NORMAL)
+            settings.setWorldType(WorldCreationUiState.WorldTypeEntry(normal))
+        }.create().use { world ->
+            world.server.runOnServer(
+                FailableConsumer { server ->
+                    val progress = ColorProgressState.get(server)
+                    DyeColor.entries.forEach(progress::unlock)
+                    UnlockSync.broadcast(server, progress.unlockedMask(), progress.counts())
+                },
+            )
+            world.connection.waitForClientboundPackets()
+            waitForShaderState(context, expectedMask = 65535)
+            world.server.runOnServer(
+                FailableConsumer { server ->
+                    server.commands.performPrefixedCommand(server.createCommandSourceStack(), "colorprogress grayscale on")
+                },
+            )
+            world.connection.waitForClientboundPackets()
+            waitForShaderState(context, expectedMask = 0)
             world.server.runOnServer(
                 FailableConsumer { server ->
                     val level = checkNotNull(server.getLevel(ModBossDimension.KEY))
@@ -39,12 +66,22 @@ class BossSkyClientGameTest : FabricClientGameTest {
                     val player = world.connection.serverPlayer
                     player.setGameMode(GameType.CREATIVE)
                     for (x in -3..3) {
-                        for (z in -6..4) level.setBlockAndUpdate(BlockPos(x, 124, z), Blocks.STONE.defaultBlockState())
-                        for (y in 125..128) level.setBlockAndUpdate(BlockPos(x, y, 2), Blocks.WOOL.pick(DyeColor.RED).defaultBlockState())
+                        for (z in -6..4) {
+                            level.setBlockAndUpdate(
+                                BlockPos(x, BossArenaGeometry.FLOOR_Y, z),
+                                Blocks.STONE.defaultBlockState(),
+                            )
+                        }
+                        for (y in arenaY..arenaY + 3) {
+                            level.setBlockAndUpdate(
+                                BlockPos(x, y, 2),
+                                Blocks.WOOL.pick(DyeColor.RED).defaultBlockState(),
+                            )
+                        }
                     }
                     player.inventory.setItem(0, ItemStack(Items.WOOL.pick(DyeColor.RED)))
                     player.inventory.setSelectedSlot(1)
-                    player.teleportTo(level, 0.5, 125.0, -4.5, emptySet(), 0f, 0f, false)
+                    player.teleportTo(level, 0.5, arenaY.toDouble(), -4.5, emptySet(), 0f, 0f, false)
                 },
             )
             context.waitTick()
@@ -57,16 +94,23 @@ class BossSkyClientGameTest : FabricClientGameTest {
                     client.options.fov().set(70)
                 },
             )
-            context.input.lookAt(BlockPos(0, 127, 2))
+            context.input.lookAt(BlockPos(0, arenaY + 2, 2))
             world.connection.waitForChunksRender()
-            applyMask(context, 0)
+            context.runOnClient(
+                FailableConsumer { client ->
+                    check(ClientUnlockState.unlockedMask == 65535 && ClientUnlockState.grayscaleForced)
+                    check(client.level!!.levelData.voidDarknessOnsetRange() == 32f)
+                    check(abs(client.player!!.y - arenaY) <= 0.1)
+                    println("Boss sky regression: y=${client.player!!.y}, voidRange=32, trueMask=65535, forced=true")
+                },
+            )
             setIrisShadersEnabled(context, false)
-            waitForSceneCompiledAndVisible(context, BlockPos(0, 127, 2))
+            waitForSceneCompiledAndVisible(context, BlockPos(0, arenaY + 2, 2))
             val baseline = readScreenshot(takeScreenshot(context, "boss-arena-vanilla"))
             assertSky(baseline, BossPhase.GREEN)
-            setShaderState(context, 0)
+            setIrisShadersEnabled(context, true)
             world.connection.waitForChunksRender(false)
-            waitForSceneCompiledAndVisible(context, BlockPos(0, 127, 2))
+            waitForSceneCompiledAndVisible(context, BlockPos(0, arenaY + 2, 2))
             val locked = readScreenshot(takeScreenshot(context, "boss-arena-all-locked"))
             assertRed(baseline, locked, false)
             assertRed(baseline, locked, true)
@@ -87,7 +131,7 @@ class BossSkyClientGameTest : FabricClientGameTest {
             }
             println("Boss sky phase sweep: IrisReloader.reloadCount after=${IrisReloader.reloadCount}")
             applyMask(context, 65535)
-            waitForSceneCompiledAndVisible(context, BlockPos(0, 127, 2))
+            waitForSceneCompiledAndVisible(context, BlockPos(0, arenaY + 2, 2))
             val unlocked = readScreenshot(takeScreenshot(context, "boss-arena-all-unlocked"))
             assertRed(locked, unlocked, false)
             assertRed(locked, unlocked, true)
@@ -115,6 +159,7 @@ class BossSkyClientGameTest : FabricClientGameTest {
                 )
             }
             world.connection.waitForClientboundPackets()
+            context.waitFor(Predicate { it.gui.screen() == null }, SHADER_STATE_TIMEOUT_TICKS)
             world.connection.waitForChunksRender(false)
             context.waitTicks(3)
             val exited = readScreenshot(takeScreenshot(context, "boss-arena-exit"))
@@ -124,6 +169,8 @@ class BossSkyClientGameTest : FabricClientGameTest {
             check(gray >= samples.size * 0.9) { "Grayscale did not resume after leaving arena" }
         }
     }
+
+    private val arenaY = BossArenaGeometry.MIN_ENTITY_Y.toInt()
 
     private fun assertSky(image: BufferedImage, phase: BossPhase) {
         val expected = Rgb.fromArgb(phase.skyTintColor)
