@@ -36,7 +36,6 @@ internal val langEntries = listOf(
     LangEntry("message.colorprogress.chase.locked", "Boss content is still locked.", "ボスコンテンツはまだ解放されていません。"),
     LangEntry("message.colorprogress.chase.missing_altar", "No altar position is registered.", "祭壇の位置が登録されていません。"),
     LangEntry("message.colorprogress.chase.blocked", "The torii cannot be placed at this location.", "この場所に鳥居を設置できません。"),
-    LangEntry("message.colorprogress.chase.success", "A torii portal replaced the altar.", "祭壇が鳥居ポータルに変わりました。"),
     LangEntry("screen.colorprogress.altar.no_offered_items", "No items offered yet.", "まだ何も捧げられていません。"),
     LangEntry("screen.colorprogress.altar.unlocked", "UNLOCKED", "解放済み"),
     LangEntry("screen.colorprogress.altar.already_unlocked", "That color is already unlocked.", "その色はすでに解放されています。"),

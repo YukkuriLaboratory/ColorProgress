@@ -140,7 +140,6 @@ class AltarMenu(containerId: Int, playerInventory: Inventory, private val blockE
         }
         BossFightState.get(server).entryPortalPos = anchor.immutable()
         progress.setAltarPos(null)
-        player.sendOverlayMessage(Component.translatable("message.colorprogress.chase.success"))
         return true
     }
 
