@@ -34,6 +34,8 @@
 			"net.yukulab.colorprogress.ToriiStructureGameTest"
 		],
 		"fabric-client-gametest": [
+			"net.yukulab.colorprogress.TallSeagrassClientGameTest",
+			"net.yukulab.colorprogress.WaterloggedBigDripleafClientGameTest",
 			"net.yukulab.colorprogress.WallMountAndPlantColorClientGameTest",
 			"net.yukulab.colorprogress.GrayscaleForcedClientGameTest",
 			"net.yukulab.colorprogress.ToriiPortalParticleClientGameTest",
