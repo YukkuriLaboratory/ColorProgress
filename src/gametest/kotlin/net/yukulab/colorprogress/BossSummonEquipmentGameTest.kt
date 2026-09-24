@@ -2,7 +2,6 @@ package net.yukulab.colorprogress
 
 import me.shedaniel.autoconfig.AutoConfig
 import net.fabricmc.fabric.api.gametest.v1.GameTest
-import net.minecraft.core.registries.Registries
 import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.EntityType
@@ -17,7 +16,6 @@ import net.minecraft.world.entity.monster.zombie.Husk
 import net.minecraft.world.item.DyeColor
 import net.minecraft.world.item.Item
 import net.minecraft.world.item.Items
-import net.minecraft.world.item.enchantment.Enchantments
 import net.yukulab.colorprogress.boss.BossPhase
 import net.yukulab.colorprogress.boss.BossSummonSpawner
 import net.yukulab.colorprogress.boss.GontaroEntity
@@ -27,7 +25,7 @@ import net.yukulab.colorprogress.state.ColorProgressState
 
 class BossSummonEquipmentGameTest {
     @GameTest
-    fun allPhaseWeaponsArmorAndLootAreCorrect(helper: GameTestHelper) = withArena(helper) { arena, boss ->
+    fun allPhaseWeaponsWithoutArmorAndLootAreCorrect(helper: GameTestHelper) = withArena(helper) { arena, boss ->
         val expectedWeapons: Map<EntityType<*>, Item> = mapOf(
             EntityTypes.ZOMBIE to Items.DIAMOND_SWORD,
             EntityTypes.BOGGED to Items.BOW,
@@ -44,20 +42,13 @@ class BossSummonEquipmentGameTest {
             EntityTypes.PIGLIN_BRUTE to Items.GOLDEN_AXE,
             EntityTypes.VINDICATOR to Items.IRON_AXE,
         )
-        val armoredSpecies: Set<EntityType<*>> = setOf(
-            EntityTypes.ZOMBIE, EntityTypes.BOGGED, EntityTypes.SKELETON, EntityTypes.ZOMBIFIED_PIGLIN,
-            EntityTypes.HUSK, EntityTypes.PARCHED, EntityTypes.DROWNED, EntityTypes.STRAY,
-            EntityTypes.WITHER_SKELETON, EntityTypes.PIGLIN_BRUTE,
+        val armorSlots = listOf(
+            EquipmentSlot.HEAD,
+            EquipmentSlot.CHEST,
+            EquipmentSlot.LEGS,
+            EquipmentSlot.FEET,
         )
-        val armor = mapOf(
-            EquipmentSlot.HEAD to Items.DIAMOND_HELMET,
-            EquipmentSlot.CHEST to Items.DIAMOND_CHESTPLATE,
-            EquipmentSlot.LEGS to Items.DIAMOND_LEGGINGS,
-            EquipmentSlot.FEET to Items.DIAMOND_BOOTS,
-        )
-        val protection = arena.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.PROTECTION)
         val seenWeapons = mutableSetOf<EntityType<*>>()
-        val seenArmor = mutableSetOf<EntityType<*>>()
         val killer = helper.makeMockServerPlayerInLevel()
         val progress = ColorProgressState.get(arena.server)
         val previouslyLocked = DyeColor.entries.filterNot { it in progress.unlocked }
@@ -80,18 +71,9 @@ class BossSummonEquipmentGameTest {
                         } else {
                             check(mob.mainHandItem.isEmpty) { "${mob.type} should not receive a held weapon" }
                         }
-                        for ((slot, item) in armor) {
+                        for (slot in armorSlots) {
                             val stack = mob.getItemBySlot(slot)
-                            if (mob.type in armoredSpecies) {
-                                check(stack.`is`(item)) { "${mob.type} needs diamond armor in $slot" }
-                                check(stack.enchantments.getLevel(protection) == 2 && stack.enchantments.size() == 1) {
-                                    "${mob.type} needs exactly Protection II in $slot"
-                                }
-                                check(mob.dropChances.byEquipment(slot) == 0f) { "${mob.type} armor can drop" }
-                                seenArmor += mob.type
-                            } else {
-                                check(stack.isEmpty) { "${mob.type} must not receive invisible armor in $slot" }
-                            }
+                            check(stack.isEmpty) { "$phase ${mob.type} must not receive armor in $slot, found $stack" }
                         }
                         if (weapon != null) {
                             val healthBefore = mob.health
@@ -109,8 +91,7 @@ class BossSummonEquipmentGameTest {
                 }
             }
             check(seenWeapons == expectedWeapons.keys) { "Not all armed summon species were exercised" }
-            check(seenArmor == armoredSpecies) { "Not all armored summon species were exercised" }
-            println("ColorProgress summon equipment: armed=${seenWeapons.size}, armored=${seenArmor.size}, itemOrXpDrops=0")
+            println("ColorProgress summon equipment: armed=${seenWeapons.size}, armored=0, itemOrXpDrops=0")
         } finally {
             previouslyLocked.forEach(progress::removeUnlocked)
             arena.server.playerList.remove(killer)

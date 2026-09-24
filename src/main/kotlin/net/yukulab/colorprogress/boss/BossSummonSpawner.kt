@@ -81,7 +81,7 @@ object BossSummonSpawner {
             entity.load(TagValueInput.create(ProblemReporter.DISCARDING, arena.registryAccess(), tag))
         }
         if (entity is Mob) {
-            BossSummonEquipment.apply(entity, arena)
+            BossSummonEquipment.apply(entity)
             if (flags.trident) BossSummonEquipment.equipWeapon(entity, Items.TRIDENT)
             if (flags.ironSpear) BossSummonEquipment.equipWeapon(entity, Items.IRON_SPEAR)
             if (entity is Slime) flags.slimeSize?.let { entity.setSize(it, true) }
