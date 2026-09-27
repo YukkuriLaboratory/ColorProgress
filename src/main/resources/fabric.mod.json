@@ -3,7 +3,7 @@
 	"id": "colorprogress",
 	"version": "${version}",
 	"name": "ColorProgress",
-	"description": "色彩を失った世界で、祭壇にアイテムを捧げて16色を解放し、世界の色を取り戻すFabric Mod",
+	"description": "色彩を失った世界で、色彩の社にアイテムを捧げて16色を解放し、世界の色を取り戻すFabric Mod",
 	"authors": [
 		"YukkuriLaboratory"
 	],
