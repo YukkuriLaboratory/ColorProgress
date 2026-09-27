@@ -117,7 +117,9 @@ object BossFightController {
         }
         boss.setBarrierActive(gateClosed(state))
         boss.setPhase(state.currentPhase)
-        if (elapsed > 0 && elapsed % config.gontaro.breathIntervalTicks.coerceAtLeast(1) == 0L) {
+        if (elapsed > 0 && elapsed % config.gontaro.breathIntervalTicks.coerceAtLeast(1) == 0L &&
+            brush(arena)?.isBreathPaused() != true
+        ) {
             players.forEach(boss::fireBreathAt)
         }
     }

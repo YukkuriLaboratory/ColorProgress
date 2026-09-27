@@ -50,6 +50,8 @@
   "text.autoconfig.colorprogress/general.option.gontaro": "Gontaro boss",
   "text.autoconfig.colorprogress/general.option.gontaro.breathIntervalTicks": "Boss breath interval (ticks)",
   "text.autoconfig.colorprogress/general.option.gontaro.breathIntervalTicks.@Tooltip": "Fire breath at all surviving players in the arena every N ticks of the current boss phase (default: 100; minimum: 1).",
+  "text.autoconfig.colorprogress/general.option.gontaro.breathStopTicks": "Breath stop after brush hit (ticks)",
+  "text.autoconfig.colorprogress/general.option.gontaro.breathStopTicks.@Tooltip": "Whenever a projectile hits the orbiting brush during a boss fight, breath launches pause for this many ticks (default: 200; minimum: 1). Breaths already in flight and their lingering clouds are unaffected.",
   "text.autoconfig.colorprogress/general.option.gontaro.forcedPhaseTicks": "Summon timeout per boss phase (ticks)",
   "text.autoconfig.colorprogress/general.option.gontaro.forcedPhaseTicks.@Tooltip": "Clear all summoned mobs once this many ticks have passed in the current boss phase (default: 24000; minimum: 1).",
   "text.autoconfig.colorprogress/general.option.gontaro.maxHealth": "Boss max health",

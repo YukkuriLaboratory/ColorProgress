@@ -94,6 +94,18 @@ internal val langEntries = listOf(
         "現在のボスフェーズの経過中、N tick ごとにアリーナ内の生存プレイヤー全員へブレスを放ちます(既定: 100、最小: 1)。",
     ),
     LangEntry(
+        "text.autoconfig.colorprogress/general.option.gontaro.breathStopTicks",
+        "Breath stop after brush hit (ticks)",
+        "筆に矢を当てた後のブレス停止時間(tick)",
+    ),
+    LangEntry(
+        "text.autoconfig.colorprogress/general.option.gontaro.breathStopTicks.@Tooltip",
+        "Whenever a projectile hits the orbiting brush during a boss fight, breath launches pause for this many " +
+            "ticks (default: 200; minimum: 1). Breaths already in flight and their lingering clouds are unaffected.",
+        "ボス戦中に周回する筆に矢などの投射物が当たると、この時間の間ブレスの発射を止めます(既定: 200、最小: 1)。" +
+            "飛行中・残留中のブレスには影響しません。",
+    ),
+    LangEntry(
         "text.autoconfig.colorprogress/general.option.gontaro.maxHealth",
         "Boss max health",
         "ボスの最大体力",

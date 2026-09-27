@@ -64,7 +64,8 @@
 			"net.yukulab.colorprogress.BossCombatVisualClientGameTest",
 			"net.yukulab.colorprogress.BossChargedCreeperClientGameTest",
 			"net.yukulab.colorprogress.ColorBrushEffectClientGameTest",
-			"net.yukulab.colorprogress.GontaroBrushClientGameTest",
+ 			"net.yukulab.colorprogress.GontaroBrushClientGameTest",
+			"net.yukulab.colorprogress.GontaroBrushBreathClientGameTest",
 			"net.yukulab.colorprogress.ColorBrushItemClientGameTest",
 			"net.yukulab.colorprogress.PigSkinColorClientGameTest"
 		]

@@ -1,16 +1,30 @@
 package net.yukulab.colorprogress
 
+import com.mojang.authlib.GameProfile
+import io.netty.channel.embedded.EmbeddedChannel
+import me.shedaniel.autoconfig.AutoConfig
 import net.fabricmc.fabric.api.gametest.v1.GameTest
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.gametest.framework.GameTestHelper
+import net.minecraft.network.Connection
+import net.minecraft.network.protocol.PacketFlow
+import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket
 import net.minecraft.resources.Identifier
+import net.minecraft.server.level.ClientInformation
 import net.minecraft.server.level.ServerLevel
+import net.minecraft.server.level.ServerPlayer
+import net.minecraft.server.network.CommonListenerCookie
+import net.minecraft.server.network.ServerGamePacketListenerImpl
 import net.minecraft.world.entity.EntityTypes
 import net.minecraft.world.entity.item.ItemEntity
 import net.minecraft.world.entity.projectile.arrow.Arrow
+import net.minecraft.world.level.GameType
+import net.minecraft.world.phys.Vec3
+import net.yukulab.colorprogress.ModConfig
 import net.yukulab.colorprogress.boss.BossFightController
 import net.yukulab.colorprogress.boss.BossFightState
 import net.yukulab.colorprogress.boss.BossPhase
+import net.yukulab.colorprogress.boss.GontaroBreathEntity
 import net.yukulab.colorprogress.boss.GontaroBrushEntity
 import net.yukulab.colorprogress.boss.GontaroEntity
 import net.yukulab.colorprogress.bossdim.ModBossDimension
@@ -26,6 +40,10 @@ class GontaroBrushGameTest {
         val defeated = state.defeatedOnce
         state.bossContentUnlocked = true
         state.defeatedOnce = false
+        // A defeat inside the action places the victory torii; without restoring it the arena floor test flakes.
+        val returnVolume = ToriiStructure.volumePositions(ToriiStructure.RETURN_ANCHOR).associateWith(arena::getBlockState)
+        // The controller spawns boss, brush and rewards below; leftover entities must not leak across tests.
+        val previous = arena.allEntities.map { it.uuid }.toSet()
         try {
             // The controller ensures the brush alongside its boss on every combat tick.
             BossFightController.tick(arena.server)
@@ -35,6 +53,8 @@ class GontaroBrushGameTest {
             state.defeatedOnce = defeated
             state.fightActive = false
             BossFightController.discardTrackedRewards(arena)
+            arena.allEntities.toList().filter { it.uuid !in previous }.forEach { it.discard() }
+            returnVolume.forEach { (pos, block) -> arena.setBlock(pos, block, 3) }
         }
         helper.succeed()
     }
@@ -42,6 +62,88 @@ class GontaroBrushGameTest {
     private fun brushes(arena: ServerLevel): List<GontaroBrushEntity> = arena.allEntities.filterIsInstance<GontaroBrushEntity>()
 
     private fun bosses(arena: ServerLevel): List<GontaroEntity> = arena.allEntities.filterIsInstance<GontaroEntity>().filter { it.isAlive }
+
+    @GameTest
+    fun breathLaunchesFromBrushPositionNotTheBossMouth(helper: GameTestHelper) = encounter(helper) { arena, state ->
+        BossFightController.start(arena.server)
+        state.summonAliveIds.forEach { arena.getEntity(it)?.discard() }
+        state.summonAliveIds = emptySet()
+        val boss = requireNotNull(bosses(arena).singleOrNull())
+        val brush = requireNotNull(brushes(arena).singleOrNull()) { "Fight brush must exist while the encounter runs" }
+        brush.tick()
+        val mock = serverPlayer(arena)
+        mock.setPos(boss.x + 6.0, boss.y + 1.0, boss.z)
+        val breath = checkNotNull(boss.fireBreathAt(mock)) { "GREEN breath must launch" }
+        try {
+            check(breath.owner === boss && kotlin.math.abs(breath.deltaMovement.length() - 2.4) < 1.0e-5)
+            val toBrush = breath.position().distanceTo(brush.position())
+            val toMouth = breath.position().distanceTo(Vec3(boss.x, boss.eyeY, boss.z))
+            check(toBrush < 0.5) { "Breath must launch at the orbiting brush, distance=$toBrush" }
+            check(toMouth > 2.0) { "Breath must not launch from the boss mouth, distance=$toMouth" }
+        } finally {
+            arena.server.playerList.players.remove(mock)
+            mock.discard()
+        }
+    }
+
+    @GameTest
+    fun arrowHitOnBrushPausesBreathUntilConfiguredTicksElapse(helper: GameTestHelper) = encounter(helper) { arena, state ->
+        BossFightController.start(arena.server)
+        state.summonAliveIds.forEach { arena.getEntity(it)?.discard() }
+        state.summonAliveIds = emptySet()
+        val brush = requireNotNull(brushes(arena).singleOrNull())
+        val player = serverPlayer(arena)
+        val playerList = arena.server.playerList.players
+        try {
+            check(!brush.hurtServer(arena, arena.damageSources().generic(), 1f)) {
+                "Only projectile damage may pause breaths"
+            }
+            val config = AutoConfig.getConfigHolder(ModConfig::class.java).config
+            fun breaths(): Int = arena.allEntities.count { it is GontaroBreathEntity && !it.isRemoved }
+            fun volleyAt(elapsed: Long): Boolean {
+                state.phaseStartTick = arena.server.overworld().gameTime - elapsed
+                BossFightController.tick(arena.server)
+                val volley = breaths()
+                arena.allEntities.toList().filterIsInstance<GontaroBreathEntity>().forEach { it.discard() }
+                return volley > 0
+            }
+            // Anchored so elapsed % interval == 0 at the scheduled combat tick, without touching world time.
+            check(volleyAt(100)) { "The default interval must fire a breath before any brush hit" }
+            val arrow = Arrow(EntityTypes.ARROW, arena)
+            check(brush.hurtServer(arena, arena.damageSources().arrow(arrow, player), 1f)) {
+                "A projectile during the fight must be accepted by the brush"
+            }
+            check(brush.isBreathPaused())
+            check(!volleyAt(100)) { "Suppressed volley must not fire while the stop window is open" }
+            check(!volleyAt(200)) { "The stop window must cover its full configured span" }
+            repeat(config.gontaro.breathStopTicks) { brush.tick() }
+            check(!brush.isBreathPaused())
+            check(volleyAt(300)) { "Breaths must resume after the stop window" }
+        } finally {
+            playerList.remove(player)
+            player.discard()
+        }
+    }
+
+    /** Same condensed server player recipe the combat game tests use. */
+    private fun serverPlayer(arena: ServerLevel): ServerPlayer {
+        val player =
+            ServerPlayer(arena.server, arena, GameProfile(java.util.UUID.randomUUID(), "brushFighter"), ClientInformation.createDefault())
+        val connection = Connection(PacketFlow.SERVERBOUND)
+        EmbeddedChannel(connection)
+        player.connection = ServerGamePacketListenerImpl(
+            arena.server,
+            connection,
+            player,
+            CommonListenerCookie.createInitial(player.gameProfile, false),
+        )
+        player.setGameMode(GameType.SURVIVAL)
+        player.setPos(-15.0, 2.0, -15.0)
+        arena.addNewPlayer(player)
+        player.connection.handleAcceptPlayerLoad(ServerboundPlayerLoadedPacket())
+        check(player.connection.hasClientLoaded())
+        return player
+    }
 
     @GameTest
     fun preFightBrushIsRainbowAndOrbits(helper: GameTestHelper) {

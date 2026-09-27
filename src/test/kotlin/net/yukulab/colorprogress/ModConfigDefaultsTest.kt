@@ -12,6 +12,7 @@ class ModConfigDefaultsTest {
 
         assertEquals(640, config.gontaro.maxHealth)
         assertEquals(4, config.gontaro.summonCount)
+        assertEquals(200, config.gontaro.breathStopTicks)
         DyeColor.entries.forEach { assertEquals(16, config.requiredTypesFor(it)) }
         assertEquals(
             listOf(

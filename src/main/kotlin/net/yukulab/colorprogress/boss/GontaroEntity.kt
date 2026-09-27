@@ -91,11 +91,23 @@ class GontaroEntity(type: EntityType<out GontaroEntity>, level: Level) : Mob(typ
         val breath = GontaroBreathEntity(ModEntities.GONTARO_BREATH, server)
         breath.phase = phase
         breath.owner = this
-        breath.setPos(x, eyeY, z)
+        // The orbiting brush replaces the mouth as the breath source; there is always exactly one.
+        val brush = server.allEntities.filterIsInstance<GontaroBrushEntity>().firstOrNull { it.isAlive }
+        val origin = brush?.position() ?: Vec3(x, eyeY, z)
+        breath.setPos(origin.x, origin.y, origin.z)
         val direction = target.position().add(0.0, target.bbHeight / 2.0, 0.0).subtract(breath.position())
         breath.shoot(direction.x, direction.y, direction.z, 2.4f, 0f)
         return if (server.addFreshEntity(breath)) {
-            server.playSound(null, x, eyeY, z, SoundEvents.SPLASH_POTION_THROW, SoundSource.HOSTILE, 1.0f, 0.9f + random.nextFloat() * 0.3f)
+            server.playSound(
+                null,
+                origin.x,
+                origin.y,
+                origin.z,
+                SoundEvents.SPLASH_POTION_THROW,
+                SoundSource.HOSTILE,
+                1.0f,
+                0.9f + random.nextFloat() * 0.3f,
+            )
             breath
         } else {
             null

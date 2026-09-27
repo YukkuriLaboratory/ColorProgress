@@ -1,8 +1,10 @@
 package net.yukulab.colorprogress.boss
 
+import me.shedaniel.autoconfig.AutoConfig
 import net.minecraft.network.syncher.EntityDataSerializers
 import net.minecraft.network.syncher.SynchedEntityData
 import net.minecraft.server.level.ServerLevel
+import net.minecraft.tags.DamageTypeTags
 import net.minecraft.world.damagesource.DamageSource
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.EntityType
@@ -12,6 +14,7 @@ import net.minecraft.world.level.material.PushReaction
 import net.minecraft.world.level.storage.ValueInput
 import net.minecraft.world.level.storage.ValueOutput
 import net.minecraft.world.phys.Vec3
+import net.yukulab.colorprogress.ModConfig
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -25,6 +28,11 @@ class GontaroBrushEntity(type: EntityType<out GontaroBrushEntity>, level: Level)
     }
 
     fun getColorState(): Int = entityData.get(COLOR_STATE)
+
+    /** True while projectile hits keep breaths suppressed. Reduced once per server brush tick. */
+    fun isBreathPaused(): Boolean = breathPauseTicks > 0
+
+    private var breathPauseTicks = 0
 
     private fun setColorState(color: Int) {
         if (entityData.get(COLOR_STATE) != color) entityData.set(COLOR_STATE, color)
@@ -45,6 +53,7 @@ class GontaroBrushEntity(type: EntityType<out GontaroBrushEntity>, level: Level)
         setColorState(if (BossFightState.get(server.server).fightActive) boss.getSyncedPhase() else 0)
         applyOrbitPosition(boss)
         orbitTick++
+        if (breathPauseTicks > 0) breathPauseTicks--
         deltaMovement = Vec3.ZERO
     }
 
@@ -71,7 +80,20 @@ class GontaroBrushEntity(type: EntityType<out GontaroBrushEntity>, level: Level)
     override fun getPickResult() = null
 
     override fun shouldRenderAtSqrDistance(distance: Double): Boolean = distance < 256.0 * 256.0
-    override fun hurtServer(level: ServerLevel, source: DamageSource, damage: Float): Boolean = false
+
+    // Projectiles must reach the server-side brush so a player shot is one shared decision for the whole room.
+    override fun canBeHitByProjectile(): Boolean {
+        val server = (level() as? ServerLevel)?.server ?: return false
+        return isAlive && BossFightState.get(server).fightActive
+    }
+
+    override fun hurtServer(level: ServerLevel, source: DamageSource, damage: Float): Boolean {
+        val server = level.server
+        if (!source.`is`(DamageTypeTags.IS_PROJECTILE) || !BossFightState.get(server).fightActive) return false
+        // Every fresh hit reopens the full stop window; the in-memory pause dies with the brush respawn.
+        breathPauseTicks = AutoConfig.getConfigHolder(ModConfig::class.java).config.gontaro.breathStopTicks.coerceAtLeast(1)
+        return true
+    }
     override fun canBeCollidedWith(other: Entity?): Boolean = false
     override fun canCollideWith(other: Entity): Boolean = false
     override fun isPickable(): Boolean = false
