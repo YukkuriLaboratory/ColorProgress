@@ -31,7 +31,8 @@
 			"net.yukulab.colorprogress.BossSummonMaintenanceGameTest",
 			"net.yukulab.colorprogress.BossSummonTargetingGameTest",
 			"net.yukulab.colorprogress.ToriiStructureLoadGameTest",
-			"net.yukulab.colorprogress.ToriiStructureGameTest"
+			"net.yukulab.colorprogress.ToriiStructureGameTest",
+			"net.yukulab.colorprogress.GontaroBrushGameTest"
 		],
 		"fabric-client-gametest": [
 			"net.yukulab.colorprogress.TallSeagrassClientGameTest",
@@ -63,6 +64,7 @@
 			"net.yukulab.colorprogress.BossCombatVisualClientGameTest",
 			"net.yukulab.colorprogress.BossChargedCreeperClientGameTest",
 			"net.yukulab.colorprogress.ColorBrushEffectClientGameTest",
+			"net.yukulab.colorprogress.GontaroBrushClientGameTest",
 			"net.yukulab.colorprogress.PigSkinColorClientGameTest"
 		]
 	},
