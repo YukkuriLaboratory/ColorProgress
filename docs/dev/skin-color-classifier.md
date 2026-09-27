@@ -1,5 +1,81 @@
 # Synthetic player-skin HSV regression (2026-09-14)
 
+## Pig skin PINK ownership regression (2026-09-27, GH#21/YKLB-130)
+
+With only RED unlocked, part of a live pig's skin was restored red. The
+`2026-09-26-test-play-findings/pig-red-only.png` report shows the temperate pig
+texels -(230,121,115) h3.13/s.50, (228,104,106) h359.0/s.54, (198,97,90)
+h3.89/s.55 and (137,71,70) h0.9/s.49 -(those are vanilla
+`textures/entity/pig/pig_temperate.png` values; the in-game render reproduces
+the same RGBs under noon lighting). All of them are nearer to
+`MUTED_RED_HSV`/(12,.62) than to any other anchor, so they were RED-owned.
+
+`PIG_PINK_HSV = (4/360,.53,1)` is a PINK-owned anchor in both the shared
+shaderpack library and the GUI shader. Distances are
+`circularHueDistance^2 + ((saturation - anchorSaturation) * .25)^2`.
+
+| Sample | Winner (unchanged/new) | PIG_PINK distance | MUTED_RED distance |
+|---|---|---:|---:|
+| pig (230,121,115) | PIG_PINK / PINK (new owner) | .000062 | .003165 |
+| pig (228,104,106) | PIG_PINK / PINK (new owner) | .000202 | .001662 |
+| pig (198,97,90) | PIG_PINK / PINK (new owner) | .000015 | .000861 |
+| pig (137,71,70) | PIG_PINK / PINK (new owner) | .000179 | .002020 |
+| pig body (230,145,139) | PIG_PINK / PINK (new owner) | .001128 | .003638 |
+| salmon (233,106,87) | MUTED_RED / RED (unchanged) | .000792 | .000095 |
+| muted red control (145,73,55) | MUTED_RED / RED (unchanged) | .000311 | .000000 |
+| warm red control (72,24,9) | WARM_RED / RED (unchanged) | .006645 | .000002 |
+| red anchor control (176,46,37) | RED dye (unchanged) | .004227 | ~.000003 |
+| blonde-25 (250,124,47) | BLONDE / YELLOW (unchanged) | .005193 | .006714 |
+| orange control (250,118,5) | ORANGE dye (unchanged) | .013500 | .023592 |
+| peach reimu (251,190,156) | PEACH / ORANGE (unchanged) | .027503 | .005181 |
+
+`PigSkinColorClientGameTest` spawns a NoAI temperate pig on the white-concrete
+client stage, captures shader-off / all-unlocked / locked / RED-only / PINK-only
+PNGs (`build/pig-*.png`), picks up to six uniform 9x9 patches per distinct skin
+texel color from the all-unlocked baseline (hue 0-8 deg, saturation .35-.65),
+and requires >=95% of pixels: gray (channel spread <=8) under locked and
+RED-only, restored within 12 of the baseline RGB under PINK-only. The darkest
+shadow texels (137,71,70)/(190,80,77) are included because each color carries
+its own sampling budget.
+
+### Failing-first evidence (anchors removed)
+
+`/tmp/opencode/pig-red4.log`, `BUILD FAILED in 29s`, 40 samples.
+
+| Assertion | Pixel | Baseline | Actual RED output | Passing pixels |
+|---|---|---|---|---|
+| pig gray under RED-only | 379,249 | 228,104,106 | 228,104,106 | 12/40 |
+| pig restored by PINK | 375,248 | 228,104,106 | 131,131,131 | 0/40 |
+| locked gray | 375,248 | 228,104,106 | 131,131,131 | 40/40 |
+
+The RED run additionally confirmed the muted red / warm red / blonde / orange
+false-positive suites are untouched; only the pig changed hands.
+
+### GREEN and regression evidence
+
+Visible (non-headless) run `./gradlew runClientGameTest` with JDK 25 via mise:
+`/tmp/opencode/pig-full-green.log`, `BUILD SUCCESSFUL in 8m 9s`.
+All 30 registered client suites passed, including
+`SkinColorClientGameTest` (muted red 1650/1660/1675 and warm red RED-owned;
+blonde-25/30/35/45 YELLOW-owned 345/349/350/414), `SkinToneOrangeClientGameTest`
+(orange 2722/2722) and every band/mask of the new pig suite
+(locked 40/40 gray, RED-only 40/40 gray, PINK-only 40/40 restored to
+`228,104,106` at xy=375,248).
+
+`./gradlew build -x runGameTest`: `BUILD SUCCESSFUL in 11s`; ktlint clean.
+`./gradlew runGameTest` fails pre-existing on
+`colorprogress-test:boss_arena_game_test_floor_walls_and_void`
+("floor at 5,7 on tick 0"); identical on clean main
+(`/tmp/opencode/gametest-baseline.log`) and therefore not caused by this task.
+
+## Files changed by this task
+
+- `docs/dev/b1/shaderpack/ColorProgress-B1/shaders/lib/colorprogress_hsv_classify.glsl`
+- `src/client/resources/assets/colorprogress/shaders/post/gui_grayscale.fsh`
+- `src/gametest/kotlin/net/yukulab/colorprogress/PigSkinColorClientGameTest.kt` (new)
+- `src/gametest/resources/fabric.mod.json`
+- `docs/dev/skin-color-classifier.md`
+
 ## Peach skin ownership regression (2026-09-17)
 
 `SkinToneOrangeClientGameTest` creates a 64x64 dynamic skin texture and renders

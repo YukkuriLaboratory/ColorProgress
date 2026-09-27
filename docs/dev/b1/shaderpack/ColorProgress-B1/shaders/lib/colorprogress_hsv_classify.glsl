@@ -21,6 +21,8 @@ const vec3 MUTED_RED_HSV = vec3(12.0 / 360.0, 0.62, 1.0);
 const vec3 WARM_RED_HSV = vec3(14.0 / 360.0, 0.88, 1.0);
 const vec3 BLONDE_HSV = vec3(29.0 / 360.0, 0.80, 1.0);
 const vec3 PEACH_HSV = vec3(23.0 / 360.0, 0.36, 1.0);
+// Pig skin texels (h 0-4 deg, sat .49-.55) sit closest to MUTED_RED; PINK anchor retakes them.
+const vec3 PIG_PINK_HSV = vec3(4.0 / 360.0, 0.53, 1.0);
 
 // Minecraft 26.2 DyeColor#getTextureDiffuseColor, in DyeColor id order.
 const vec3 DYE_COLORS[DYE_COLOR_COUNT] = vec3[](
@@ -105,6 +107,7 @@ float unlockedHueWeight(vec3 hsv) {
     considerAnchor(hsv, WARM_RED_HSV, 14, bestDistance, bestAnchor, bestDyeId);
     considerAnchor(hsv, BLONDE_HSV, 4, bestDistance, bestAnchor, bestDyeId);
     considerAnchor(hsv, PEACH_HSV, 1, bestDistance, bestAnchor, bestDyeId);
+    considerAnchor(hsv, PIG_PINK_HSV, PINK_DYE_ID, bestDistance, bestAnchor, bestDyeId);
     if (!isUnlocked(bestDyeId)) return 0.0;
     float weight = anchorWeight(hsv, rgbToHsv(DYE_COLORS[bestDyeId]));
     if (bestDyeId == 14) {
@@ -121,6 +124,7 @@ float unlockedHueWeight(vec3 hsv) {
     if (bestDyeId == PINK_DYE_ID) {
         weight = max(weight, anchorWeight(hsv, CHERRY_SHADE_HSV));
         weight = max(weight, anchorWeight(hsv, CHERRY_HSV));
+        weight = max(weight, anchorWeight(hsv, PIG_PINK_HSV));
     }
     return weight;
 }
