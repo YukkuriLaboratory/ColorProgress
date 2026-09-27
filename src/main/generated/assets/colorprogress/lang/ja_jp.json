@@ -50,6 +50,8 @@
   "text.autoconfig.colorprogress/general.option.gontaro": "ボス「ゴンたろう」",
   "text.autoconfig.colorprogress/general.option.gontaro.breathIntervalTicks": "ボスのブレス間隔(tick)",
   "text.autoconfig.colorprogress/general.option.gontaro.breathIntervalTicks.@Tooltip": "現在のボスフェーズの経過中、N tick ごとにアリーナ内の生存プレイヤー全員へブレスを放ちます(既定: 100、最小: 1)。",
+  "text.autoconfig.colorprogress/general.option.gontaro.breathStopTicks": "筆に矢を当てた後のブレス停止時間(tick)",
+  "text.autoconfig.colorprogress/general.option.gontaro.breathStopTicks.@Tooltip": "ボス戦中に周回する筆に矢などの投射物が当たると、この時間の間ブレスの発射を止めます(既定: 200、最小: 1)。飛行中・残留中のブレスには影響しません。",
   "text.autoconfig.colorprogress/general.option.gontaro.forcedPhaseTicks": "ボス各フェーズの召喚体クリアまでの時間(tick)",
   "text.autoconfig.colorprogress/general.option.gontaro.forcedPhaseTicks.@Tooltip": "現在のボスフェーズの経過時間に達すると召喚体を全て消去します(既定: 24000、最小: 1)。",
   "text.autoconfig.colorprogress/general.option.gontaro.maxHealth": "ボスの最大体力",

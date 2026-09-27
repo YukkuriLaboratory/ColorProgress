@@ -61,6 +61,12 @@ class ConfigLangClientGameTest : FabricClientGameTest {
                 "Fire breath at all surviving players in the arena every N ticks",
                 "ごとにアリーナ内の生存プレイヤー全員へブレスを放ちます",
             ),
+            Translation("option.gontaro.breathStopTicks", "Breath stop after brush hit (ticks)", "筆に矢を当てた後のブレス停止時間"),
+            Translation(
+                "option.gontaro.breathStopTicks.@Tooltip",
+                "Whenever a projectile hits the orbiting brush",
+                "周回する筆に矢などの投射物が当たると",
+            ),
             Translation("option.gontaro.maxHealth", "Boss max health", "ボスの最大体力"),
             Translation(
                 "option.gontaro.maxHealth.@Tooltip",
