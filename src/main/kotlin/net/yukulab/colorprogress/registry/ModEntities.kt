@@ -13,6 +13,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes
 import net.yukulab.colorprogress.MOD_ID
 import net.yukulab.colorprogress.boss.GontaroBreathCloud
 import net.yukulab.colorprogress.boss.GontaroBreathEntity
+import net.yukulab.colorprogress.boss.GontaroBrushEntity
 import net.yukulab.colorprogress.boss.GontaroEntity
 import net.yukulab.colorprogress.entity.ColorBrushEffectEntity
 
@@ -40,6 +41,16 @@ object ModEntities {
         cloudKey,
         EntityType.Builder.of(::GontaroBreathCloud, MobCategory.MISC).sized(6f, 0.5f)
             .clientTrackingRange(10).updateInterval(10).build(cloudKey),
+    )
+    private val brushOrbiterKey = ResourceKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(MOD_ID, "gontaro_brush"))
+    val GONTARO_BRUSH: EntityType<GontaroBrushEntity> = Registry.register(
+        BuiltInRegistries.ENTITY_TYPE,
+        brushOrbiterKey,
+        EntityType.Builder.of(::GontaroBrushEntity, MobCategory.MISC)
+            .sized(0.75f, 0.75f)
+            .clientTrackingRange(10)
+            .updateInterval(1)
+            .build(brushOrbiterKey),
     )
     private val gontaroKey = ResourceKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(MOD_ID, "gontaro"))
 

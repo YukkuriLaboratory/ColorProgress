@@ -20,6 +20,7 @@ import net.yukulab.colorprogress.boss.BossFightController
 import net.yukulab.colorprogress.boss.BossFightState
 import net.yukulab.colorprogress.boss.BossPhase
 import net.yukulab.colorprogress.boss.GontaroBreathEntity
+import net.yukulab.colorprogress.boss.GontaroBrushEntity
 import net.yukulab.colorprogress.boss.GontaroEntity
 import net.yukulab.colorprogress.bossdim.ModBossDimension
 import java.util.UUID
@@ -146,7 +147,7 @@ class BossPrespawnGameTest {
         }
         check(!state.fightActive && state.summonAliveIds.isEmpty()) { "Pre-start ticks must not activate combat or summons" }
         val created = arena.allEntities.filter { it.uuid !in previous }
-        check(created.all { it === boss || it === target }) {
+        check(created.all { it === boss || it === target || it is GontaroBrushEntity }) {
             "Pre-start boss must not create combat entities: ${created.filter {
                 it !== boss && it !== target
             }.map { it.type.toString() }}"

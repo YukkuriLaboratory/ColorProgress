@@ -69,10 +69,12 @@ object BossFightController {
                 setPhase(BossPhase.BLACK.number)
                 setBarrierActive(false)
             }
+            ensureBrush(arena)
         }
         if (!state.fightActive) return
         val arena = server.getLevel(ModBossDimension.KEY) ?: return
         val boss = boss(arena) ?: return
+        ensureBrush(arena)
         val config = AutoConfig.getConfigHolder(ModConfig::class.java).config
         val players = arena.players().filter { it.isAlive && it.gameMode() == GameType.SURVIVAL }
         if (players.isEmpty()) {
@@ -161,10 +163,15 @@ object BossFightController {
     }
 
     private fun rewardFirstVictory(arena: ServerLevel, state: BossFightState, boss: GontaroEntity) {
-        // Keep the falling reward five blocks west of the fixed central return portal.
-        val brush = ItemEntity(arena, 3.0, boss.y, 8.0, ItemStack(ModItems.COLOR_BRUSH), 0.0, 0.0, 0.0)
-        brush.setDefaultPickUpDelay()
-        if (arena.addFreshEntity(brush)) tracked[brush.uuid] = TrackedSpawn(brush, now(arena.server), reward = true)
+        // Drop exactly where the orbiting brush last hovered; its radius keeps clear of the portal.
+        val brush = brush(arena)
+        val fallX = brush?.x ?: 3.0
+        val fallY = brush?.y ?: boss.y
+        val fallZ = brush?.z ?: 8.0
+        brush?.discard()
+        val brushItem = ItemEntity(arena, fallX, fallY, fallZ, ItemStack(ModItems.COLOR_BRUSH), 0.0, 0.0, 0.0)
+        brushItem.setDefaultPickUpDelay()
+        if (arena.addFreshEntity(brushItem)) tracked[brushItem.uuid] = TrackedSpawn(brushItem, now(arena.server), reward = true)
         val exit = ToriiStructure.RETURN_ANCHOR
         if (ToriiStructure.place(arena, exit)) {
             state.exitPortalPos = exit
@@ -200,6 +207,17 @@ object BossFightController {
     }
 
     private fun boss(arena: ServerLevel): GontaroEntity? = arena.allEntities.filterIsInstance<GontaroEntity>().firstOrNull { it.isAlive }
+
+    private fun ensureBrush(arena: ServerLevel) {
+        if (brush(arena) != null) return
+        val boss = boss(arena) ?: return
+        val brush = GontaroBrushEntity(ModEntities.GONTARO_BRUSH, arena)
+        brush.setPos(boss.x + GontaroBrushEntity.ORBIT_RADIUS, boss.y + GontaroBrushEntity.HOVER_HEIGHT, boss.z)
+        arena.addFreshEntity(brush)
+    }
+
+    private fun brush(arena: ServerLevel): GontaroBrushEntity? =
+        arena.allEntities.filterIsInstance<GontaroBrushEntity>().firstOrNull { it.isAlive }
 
     private fun prune(arena: ServerLevel, state: BossFightState) {
         val alive = state.summonAliveIds.filterTo(mutableSetOf()) { id ->

@@ -11,6 +11,7 @@ import net.yukulab.colorprogress.boss.BossDimGrayscaleHook
 import net.yukulab.colorprogress.client.colorname.ColorNameDisplay
 import net.yukulab.colorprogress.client.render.ColorBrushEffectRenderer
 import net.yukulab.colorprogress.client.render.boss.GontaroBreathRenderer
+import net.yukulab.colorprogress.client.render.boss.GontaroBrushRenderer
 import net.yukulab.colorprogress.client.render.boss.GontaroFoxModel
 import net.yukulab.colorprogress.client.render.boss.GontaroRenderer
 import net.yukulab.colorprogress.client.screen.AltarScreen
@@ -35,6 +36,7 @@ object ColorProgressClient : ClientModInitializer {
         ModelLayerRegistry.registerModelLayer(GontaroFoxModel.LAYER_LOCATION, GontaroFoxModel<*>::createBodyLayer)
         ModelLayerRegistry.registerModelLayer(GontaroFoxModel.ARMOR_LAYER_LOCATION, GontaroFoxModel<*>::createArmorLayer)
         EntityRendererRegistry.register(ModEntities.GONTARO, ::GontaroRenderer)
+        EntityRendererRegistry.register(ModEntities.GONTARO_BRUSH, ::GontaroBrushRenderer)
         EntityRendererRegistry.register(ModEntities.GONTARO_BREATH, ::GontaroBreathRenderer)
         EntityRendererRegistry.register(ModEntities.GONTARO_BREATH_CLOUD, ::NoopRenderer)
         EntityRendererRegistry.register(ModEntities.COLOR_BRUSH_EFFECT, ::ColorBrushEffectRenderer)
