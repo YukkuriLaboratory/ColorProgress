@@ -42,6 +42,8 @@ class GontaroBrushGameTest {
         state.defeatedOnce = false
         // A defeat inside the action places the victory torii; without restoring it the arena floor test flakes.
         val returnVolume = ToriiStructure.volumePositions(ToriiStructure.RETURN_ANCHOR).associateWith(arena::getBlockState)
+        // The controller spawns boss, brush and rewards below; leftover entities must not leak across tests.
+        val previous = arena.allEntities.map { it.uuid }.toSet()
         try {
             // The controller ensures the brush alongside its boss on every combat tick.
             BossFightController.tick(arena.server)
@@ -51,6 +53,7 @@ class GontaroBrushGameTest {
             state.defeatedOnce = defeated
             state.fightActive = false
             BossFightController.discardTrackedRewards(arena)
+            arena.allEntities.toList().filter { it.uuid !in previous }.forEach { it.discard() }
             returnVolume.forEach { (pos, block) -> arena.setBlock(pos, block, 3) }
         }
         helper.succeed()
