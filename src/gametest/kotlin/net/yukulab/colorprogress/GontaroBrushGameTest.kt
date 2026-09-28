@@ -109,11 +109,22 @@ class GontaroBrushGameTest {
             }
             // Anchored so elapsed % interval == 0 at the scheduled combat tick, without touching world time.
             check(volleyAt(100)) { "The default interval must fire a breath before any brush hit" }
+            // Fire through the visible center of the billboard from outside the boss's hitbox.
+            // Directly calling hurtServer would miss a mismatch between the sprite and the projectile hitbox.
+            val boss = requireNotNull(bosses(arena).singleOrNull())
+            val awayFromBoss = Vec3(brush.x - boss.x, 0.0, brush.z - boss.z).normalize()
+            val visibleCenter = brush.position().add(0.0, GontaroBrushEntity.SPRITE_VERTICAL_OFFSET, 0.0)
             val arrow = Arrow(EntityTypes.ARROW, arena)
-            check(brush.hurtServer(arena, arena.damageSources().arrow(arrow, player), 1f)) {
-                "A projectile during the fight must be accepted by the brush"
-            }
-            check(brush.isBreathPaused())
+            arrow.setOwner(player)
+            arrow.setPos(visibleCenter.add(awayFromBoss.scale(3.0)))
+            arrow.shoot(-awayFromBoss.x, 0.0, -awayFromBoss.z, 4.0f, 0.0f)
+            check(arena.addFreshEntity(arrow))
+            arrow.tick()
+            println(
+                "ColorProgress brush arrow evidence: visibleCenter=$visibleCenter " +
+                    "hitbox=${brush.boundingBox} paused=${brush.isBreathPaused()}",
+            )
+            check(brush.isBreathPaused()) { "An arrow through the visible brush center must pause breaths" }
             check(!volleyAt(100)) { "Suppressed volley must not fire while the stop window is open" }
             check(!volleyAt(200)) { "The stop window must cover its full configured span" }
             repeat(config.gontaro.breathStopTicks) { brush.tick() }

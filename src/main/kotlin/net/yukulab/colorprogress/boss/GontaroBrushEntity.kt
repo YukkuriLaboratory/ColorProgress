@@ -13,10 +13,12 @@ import net.minecraft.world.level.Level
 import net.minecraft.world.level.material.PushReaction
 import net.minecraft.world.level.storage.ValueInput
 import net.minecraft.world.level.storage.ValueOutput
+import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import net.yukulab.colorprogress.ModConfig
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * Server-authoritative giant brush orbiting the boss: all players see the same position and color
@@ -74,6 +76,17 @@ class GontaroBrushEntity(type: EntityType<out GontaroBrushEntity>, level: Level)
 
     override fun isAlwaysTicking(): Boolean = true
 
+    // Projectile collision uses this box, not the expanded render-culling box below.
+    // Enclose the camera-facing square at any yaw or pitch so visible brush pixels can be shot.
+    override fun makeBoundingBox(position: Vec3): AABB = AABB(
+        position.x - HITBOX_HORIZONTAL_RADIUS,
+        position.y + SPRITE_VERTICAL_OFFSET - SPRITE_SIZE / 2.0,
+        position.z - HITBOX_HORIZONTAL_RADIUS,
+        position.x + HITBOX_HORIZONTAL_RADIUS,
+        position.y + SPRITE_VERTICAL_OFFSET + SPRITE_SIZE / 2.0,
+        position.z + HITBOX_HORIZONTAL_RADIUS,
+    )
+
     override fun getInterpolatedBoundingBox(partialTicks: Float) = super.getInterpolatedBoundingBox(partialTicks).inflate(3.0)
 
     @Deprecated("Deprecated in Java")
@@ -125,6 +138,9 @@ class GontaroBrushEntity(type: EntityType<out GontaroBrushEntity>, level: Level)
         const val HOVER_HEIGHT = 3.5
         const val BOB_AMPLITUDE = 0.7
         const val ORBIT_PERIOD_TICKS = 400
+        const val SPRITE_SIZE = 2.5
+        const val SPRITE_VERTICAL_OFFSET = -HOVER_HEIGHT * 0.25
+        private val HITBOX_HORIZONTAL_RADIUS = SPRITE_SIZE / 2.0 * sqrt(2.0)
         private val COLOR_STATE = SynchedEntityData.defineId(GontaroBrushEntity::class.java, EntityDataSerializers.INT)
     }
 }

@@ -36,10 +36,10 @@ class GontaroBrushRenderer(context: EntityRendererProvider.Context) :
         if (state.brushColor !in 0..BossPhase.entries.size) return
         val texture = textureForColor(state.brushColor)
         poseStack.pushPose()
-        // Center the sprite on the orbit point instead of letting it hang from the feet.
-        poseStack.translate(0.0, GontaroBrushEntity.HOVER_HEIGHT * -0.25, 0.0)
+        // Use the same vertical offset as the server-side projectile hitbox.
+        poseStack.translate(0.0, GontaroBrushEntity.SPRITE_VERTICAL_OFFSET, 0.0)
         poseStack.rotate(camera.orientation)
-        val half = SIZE / 2f
+        val half = (GontaroBrushEntity.SPRITE_SIZE / 2.0).toFloat()
         poseStack.scale(half, half, half)
         collector.submitCustomGeometry(poseStack, RenderTypes.entityCutoutCull(texture)) { pose, buffer ->
             // Quad layout mirrors the vanilla billboard quads (e.g. the fishing hook):
@@ -63,8 +63,6 @@ class GontaroBrushRenderer(context: EntityRendererProvider.Context) :
     }
 
     companion object {
-        private const val SIZE = 2.5f
-
         private fun vertex(buffer: VertexConsumer, pose: PoseStack.Pose, light: Int, x: Float, y: Float, u: Float, v: Float) {
             buffer.addVertex(pose, x, y, 0.0f).setColor(-1).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY)
                 .setLight(light).setNormal(pose, 0f, 0f, 1f)
