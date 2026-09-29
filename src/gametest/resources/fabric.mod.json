@@ -40,6 +40,7 @@
 			"net.yukulab.colorprogress.PluralCropBlockColorClientGameTest",
 			"net.yukulab.colorprogress.WheatStageConsistencyClientGameTest",
 			"net.yukulab.colorprogress.WaterloggedBigDripleafClientGameTest",
+			"net.yukulab.colorprogress.WorldgenDripleafClientGameTest",
 			"net.yukulab.colorprogress.WallMountAndPlantColorClientGameTest",
 			"net.yukulab.colorprogress.GrayscaleForcedClientGameTest",
 			"net.yukulab.colorprogress.ToriiPortalParticleClientGameTest",
@@ -70,7 +71,8 @@
 			"net.yukulab.colorprogress.GontaroBrushBreathClientGameTest",
 			"net.yukulab.colorprogress.ColorBrushItemClientGameTest",
 			"net.yukulab.colorprogress.PigSkinColorClientGameTest",
-			"net.yukulab.colorprogress.FarmAnimalVariantClientGameTest"
+			"net.yukulab.colorprogress.FarmAnimalVariantClientGameTest",
+			"net.yukulab.colorprogress.ChickenVariantClientGameTest"
 		]
 	},
 	"depends": {
