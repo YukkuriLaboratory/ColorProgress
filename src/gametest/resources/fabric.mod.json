@@ -7,6 +7,7 @@
 	"entrypoints": {
 		"fabric-gametest": [
 			"net.yukulab.colorprogress.BossFightGameTest",
+			"net.yukulab.colorprogress.BossTransitionSoundGameTest",
 			"net.yukulab.colorprogress.BossIllusionerGameTest",
 			"net.yukulab.colorprogress.BossSummonResistanceGameTest",
 			"net.yukulab.colorprogress.BossSummonEquipmentGameTest",
@@ -47,6 +48,7 @@
 			"net.yukulab.colorprogress.ConfigScreenClientGameTest",
 			"net.yukulab.colorprogress.GontaroBreathClientGameTest",
 			"net.yukulab.colorprogress.BossSkyClientGameTest",
+			"net.yukulab.colorprogress.BossTransitionClientGameTest",
 			"net.yukulab.colorprogress.LavaColorClientGameTest",
 			"net.yukulab.colorprogress.DurabilityBarClientGameTest",
 			"net.yukulab.colorprogress.ConfigLangClientGameTest",
@@ -67,7 +69,8 @@
  			"net.yukulab.colorprogress.GontaroBrushClientGameTest",
 			"net.yukulab.colorprogress.GontaroBrushBreathClientGameTest",
 			"net.yukulab.colorprogress.ColorBrushItemClientGameTest",
-			"net.yukulab.colorprogress.PigSkinColorClientGameTest"
+			"net.yukulab.colorprogress.PigSkinColorClientGameTest",
+			"net.yukulab.colorprogress.FarmAnimalVariantClientGameTest"
 		]
 	},
 	"depends": {

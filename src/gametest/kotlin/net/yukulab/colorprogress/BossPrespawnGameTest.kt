@@ -104,7 +104,7 @@ class BossPrespawnGameTest {
         state.defeatedOnce = false
         val boss = prespawn(arena)
         check(boss.getSyncedPhase() == BossPhase.BLACK.number) { "Conversation boss must use the original black skin" }
-        check(boss.position().distanceToSqr(net.minecraft.world.phys.Vec3(8.0, 7.0, 8.0)) < 0.0001)
+        check(boss.position().distanceToSqr(net.minecraft.world.phys.Vec3(0.0, 7.0, 0.0)) < 0.0001)
         val maxHealth = AutoConfig.getConfigHolder(ModConfig::class.java).config.gontaro.maxHealth.coerceAtLeast(1).toFloat()
         check(boss.maxHealth == maxHealth && boss.health == maxHealth)
         check(prespawn(arena) === boss) { "Repeated idle ticks must reuse the same boss" }
@@ -113,10 +113,18 @@ class BossPrespawnGameTest {
     }
 
     @GameTest
+    fun idleSavedBossRecentersWithoutResettingHover(helper: GameTestHelper) = encounter(helper) { arena, _ ->
+        val boss = prespawn(arena)
+        boss.setPos(8.0, 7.2, 8.0)
+        check(prespawn(arena) === boss)
+        check(boss.x == 0.0 && boss.z == 0.0 && boss.y == 7.2) { "Saved boss must move to the floor center without changing hover height" }
+    }
+
+    @GameTest
     fun prespawnBossFacesSurvivalPlayer(helper: GameTestHelper) = encounter(helper) { arena, _ ->
         val boss = prespawn(arena)
         val nearest = player(arena)
-        player(arena).setPos(-12.0, 2.0, 8.0)
+        player(arena).setPos(-16.0, 2.0, -16.0)
         player(arena).also {
             it.setGameMode(GameType.SPECTATOR)
             it.setPos(8.0, 7.0, 9.0)
@@ -166,7 +174,9 @@ class BossPrespawnGameTest {
         encounter(helper) { arena, state ->
             val boss = prespawn(arena)
             boss.health = 1f
+            boss.setPos(8.0, 7.2, 8.0)
             BossFightController.start(arena.server)
+            check(boss.x == 0.0 && boss.z == 0.0 && boss.y == 7.2) { "Starting a saved encounter must recenter the boss" }
             check(state.fightActive && state.currentPhase == 1 && boss.getSyncedPhase() == 1)
             check(state.summonAliveIds.isNotEmpty()) { "Starting must spawn phase-1 summons" }
             check(state.summonAliveIds.all { arena.getEntity(it)?.isAlive == true })

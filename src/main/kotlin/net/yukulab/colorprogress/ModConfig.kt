@@ -126,6 +126,9 @@ class ModConfig : ConfigData {
         /** ボス戦中に筆（ブレス発射位置）へ矢などの投射物が当たると、その後この時間ブレスの発射を止める。 */
         var breathStopTicks: Int = 200
 
+        /** ブレス停止の終了後、筆への投射物で再び停止できるまでの時間。0で待ち時間なし。 */
+        var breathStopCooldownTicks: Int = 200
+
         /** ボスの最大体力。 */
         var maxHealth: Int = 640
 

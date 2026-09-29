@@ -15,8 +15,8 @@ import net.yukulab.colorprogress.network.payload.BossPhaseS2CPayload
 object BossPhaseSync {
     private val lastSent = mutableMapOf<MinecraftServer, BossPhaseS2CPayload>()
 
-    fun broadcast(server: MinecraftServer, phase: Int, hp: Float) {
-        val payload = BossPhaseS2CPayload(phase, hp)
+    fun broadcast(server: MinecraftServer, phase: Int, hp: Float, transitionTicks: Int = -1) {
+        val payload = BossPhaseS2CPayload(phase, hp, transitionTicks)
         server.playerList.players.forEach { ServerPlayNetworking.send(it, payload) }
         lastSent[server] = payload
     }
@@ -30,7 +30,13 @@ object BossPhaseSync {
         } else {
             state.currentPhase
         }
-        return BossPhaseS2CPayload(phase, if (state.fightActive) (40f - state.phaseCumulativeDamage).coerceAtLeast(0f) else 0f)
+        val remainingHp = if (state.fightActive) (40f - state.phaseCumulativeDamage).coerceAtLeast(0f) else 0f
+        val transition = if (state.fightActive && state.transitionStage > 0) {
+            (server.overworld().gameTime - state.transitionStartTick).coerceIn(0L, 20L).toInt()
+        } else {
+            -1
+        }
+        return BossPhaseS2CPayload(phase, remainingHp, transition)
     }
 
     fun init() {
@@ -40,13 +46,13 @@ object BossPhaseSync {
         ServerEntityEvents.ENTITY_LOAD.register { entity, level ->
             if (entity is GontaroEntity && ModBossDimension.isArena(level)) {
                 val payload = snapshot(level.server)
-                broadcast(level.server, payload.phase, payload.hp)
+                broadcast(level.server, payload.phase, payload.hp, payload.transitionTicks)
             }
         }
         // SavedData remains authoritative until the encounter FSM calls broadcast directly.
         ServerTickEvents.END_SERVER_TICK.register { server ->
             val payload = snapshot(server)
-            if (payload != lastSent[server]) broadcast(server, payload.phase, payload.hp)
+            if (payload != lastSent[server]) broadcast(server, payload.phase, payload.hp, payload.transitionTicks)
         }
         ServerLifecycleEvents.SERVER_STOPPED.register { server -> lastSent.remove(server) }
     }

@@ -65,6 +65,7 @@ class BossFightGameTest {
             state.fightActive = false
             state.currentPhase = 1
             state.phaseCumulativeDamage = 0f
+            state.transitionStage = 0
             state.summonAliveIds = emptySet()
             state.bossContentUnlocked = unlocked
             state.defeatedOnce = defeated
@@ -101,9 +102,23 @@ class BossFightGameTest {
     }
 
     @GameTest
-    fun damageCapAndTransition(helper: GameTestHelper) = encounter(helper) { _, state, boss ->
+    fun damageCapAndTransition(helper: GameTestHelper) = encounter(helper) { arena, state, boss ->
+        player(arena)
         check(shoot(boss, 500f))
-        check(boss.health == 600f && state.phaseCumulativeDamage == 0f && state.currentPhase == 2)
+        check(boss.health == 600f && state.phaseCumulativeDamage == 40f && state.currentPhase == 1)
+        check(state.transitionStage == 1 && state.summonAliveIds.isEmpty() && boss.isBarrierActive())
+        val clock = arena.server.overworld().levelData as ServerLevelData
+        val start = state.transitionStartTick
+        for (tick in 0L..19L) {
+            clock.setGameTime(start + tick)
+            BossFightController.tick(arena.server)
+            check(!shoot(boss, 500f) && boss.health == 600f && boss.isBarrierActive())
+            check(state.summonAliveIds.isEmpty()) { "Summons appeared before tick 20" }
+            check(state.currentPhase == if (tick < 16) 1 else 2) { "Sky changed outside tick 16" }
+        }
+        clock.setGameTime(start + 20)
+        BossFightController.tick(arena.server)
+        check(state.transitionStage == 0 && state.phaseCumulativeDamage == 0f && state.currentPhase == 2)
         check(boss.getSyncedPhase() == 2 && state.summonAliveIds.size == 8)
         check(!shoot(boss, 5f) && boss.health == 600f && boss.isBarrierActive())
     }
@@ -138,6 +153,9 @@ class BossFightGameTest {
         player(arena)
         state.currentPhase = BossPhase.PINK.number
         check(shoot(boss, 40f))
+        val transitionClock = arena.server.overworld().levelData as ServerLevelData
+        transitionClock.setGameTime(state.transitionStartTick + 20)
+        BossFightController.tick(arena.server)
         check(state.currentPhase == BossPhase.RED.number)
         val clock = arena.server.overworld().levelData as ServerLevelData
         val phaseStart = state.phaseStartTick
@@ -220,6 +238,9 @@ class BossFightGameTest {
         repeat(BossTntWaves.WAVE_COUNT) { wave ->
             val safe = player(arena)
             safe.setPos(BossTntWaves.safeCenter(wave))
+            val edge = player(arena)
+            val center = BossTntWaves.safeCenter(wave)
+            edge.setPos(center.x + 3.0, center.y, center.z)
             val exposed = player(arena)
             val first = BossTntWaves.positions(wave).first()
             exposed.setPos(first.x, 1.0, first.z)
@@ -234,11 +255,16 @@ class BossFightGameTest {
                 }
                 check(tnt.all { it.isRemoved })
                 check(safe.health == 20f) { "Wave $wave hit its refuge: health=${safe.health}" }
+                check(edge.health < 20f) { "Wave $wave must hurt players three blocks outside the narrow refuge" }
                 check(exposed.health < 20f) { "Wave $wave must remain dangerous outside its refuge" }
-                println("TNT wave=$wave count=${tnt.size} refuge=${safe.position()} health=${safe.health} exposed=${exposed.health}")
+                println(
+                    "TNT wave=$wave count=" + tnt.size + " refuge=" + safe.position() + " health=" + safe.health +
+                        " edge=" + edge.health + " exposed=" + exposed.health,
+                )
             } finally {
                 tnt.forEach { it.discard() }
                 safe.discard()
+                edge.discard()
                 exposed.discard()
             }
         }

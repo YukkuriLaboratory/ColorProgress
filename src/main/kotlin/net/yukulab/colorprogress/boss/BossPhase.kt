@@ -17,6 +17,7 @@ data class BossSummon(
     val entityTypeId: Identifier,
     val flags: SummonFlags = SummonFlags(),
     val countMultiplier: Int = 1,
+    val countDivisor: Int = 1,
     val passengers: List<BossSummon> = emptyList(),
 )
 
@@ -24,6 +25,8 @@ sealed interface BreathEffect {
     val effectId: Identifier? get() = null
 
     data class Status(override val effectId: Identifier, val amplifier: Int = 0, val durationTicks: Int = 100) : BreathEffect
+
+    data object ClearStatusEffects : BreathEffect
 
     data object Ignite : BreathEffect
 
@@ -35,8 +38,9 @@ private fun summon(
     id: String,
     flags: SummonFlags = SummonFlags(),
     countMultiplier: Int = 1,
+    countDivisor: Int = 1,
     passengers: List<BossSummon> = emptyList(),
-): BossSummon = BossSummon(Identifier.withDefaultNamespace(id), flags, countMultiplier, passengers)
+): BossSummon = BossSummon(Identifier.withDefaultNamespace(id), flags, countMultiplier, countDivisor, passengers)
 
 private fun status(id: String, amplifier: Int = 0, durationTicks: Int = 100): BreathEffect.Status =
     BreathEffect.Status(Identifier.withDefaultNamespace(id), amplifier, durationTicks)
@@ -49,7 +53,7 @@ enum class BossPhase(val dye: DyeColor, val summons: List<BossSummon>, val breat
         listOf(summon("shulker", SummonFlags(shulkerColor = DyeColor.MAGENTA)), summon("endermite", countMultiplier = 5)),
         status("instant_damage", amplifier = 1),
     ),
-    PINK(DyeColor.PINK, listOf(summon("zombified_piglin"), summon("zoglin")), status("unluck")),
+    PINK(DyeColor.PINK, listOf(summon("zombified_piglin"), summon("zoglin")), BreathEffect.ClearStatusEffects),
     RED(DyeColor.RED, emptyList(), null, tntFlood = true),
     GRAY(
         DyeColor.GRAY,
@@ -80,7 +84,11 @@ enum class BossPhase(val dye: DyeColor, val summons: List<BossSummon>, val breat
         listOf(summon("creeper", SummonFlags(charged = true)), summon("slime", SummonFlags(slimeSize = 6))),
         status("nausea"),
     ),
-    BLUE(DyeColor.BLUE, listOf(summon("illusioner"), summon("phantom", countMultiplier = 3)), status("blindness")),
+    BLUE(
+        DyeColor.BLUE,
+        listOf(summon("illusioner", countDivisor = 2), summon("phantom", countMultiplier = 2)),
+        status("blindness"),
+    ),
     PURPLE(DyeColor.PURPLE, listOf(summon("enderman", SummonFlags(hostile = true)), summon("witch")), status("darkness")),
     BLACK(DyeColor.BLACK, listOf(summon("wither_skeleton"), summon("piglin_brute"), summon("vindicator")), status("wither", amplifier = 1)),
     ;

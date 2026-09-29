@@ -44,10 +44,11 @@ class GontaroBrushRenderer(context: EntityRendererProvider.Context) :
         collector.submitCustomGeometry(poseStack, RenderTypes.entityCutoutCull(texture)) { pose, buffer ->
             // Quad layout mirrors the vanilla billboard quads (e.g. the fishing hook):
             // all setters must run in that same order to fill the entity vertex format.
-            vertex(buffer, pose, state.lightCoords, -1f, -1f, 0f, 1f)
-            vertex(buffer, pose, state.lightCoords, 1f, -1f, 1f, 1f)
-            vertex(buffer, pose, state.lightCoords, 1f, 1f, 1f, 0f)
-            vertex(buffer, pose, state.lightCoords, -1f, 1f, 0f, 0f)
+            // Flip V so the supplied brush tip points down without replacing the original textures.
+            vertex(buffer, pose, state.lightCoords, -1f, -1f, 0f, 0f)
+            vertex(buffer, pose, state.lightCoords, 1f, -1f, 1f, 0f)
+            vertex(buffer, pose, state.lightCoords, 1f, 1f, 1f, 1f)
+            vertex(buffer, pose, state.lightCoords, -1f, 1f, 0f, 1f)
         }
         poseStack.popPose()
         super.submit(state, poseStack, collector, camera)

@@ -1,41 +1,60 @@
 package net.yukulab.colorprogress.boss
 
+import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.entity.Mob
+import net.minecraft.world.entity.animal.camel.CamelHusk
+import net.minecraft.world.entity.monster.Vex
 import net.minecraft.world.phys.Vec3
 import net.yukulab.colorprogress.bossdim.BossArenaGeometry
 import java.util.UUID
-import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.sin
 
 object BossSummonMaintainer {
     const val MAINTENANCE_INTERVAL = 10L
 
     fun maintain(arena: ServerLevel, boss: GontaroEntity, summonIds: Set<UUID>, players: List<ServerPlayer>) {
-        for (id in summonIds) {
-            val entity = arena.getEntity(id)
-            if (entity is Mob) BossSummonTargeting.maintainTarget(entity, players)
-        }
-        for (id in summonIds) {
-            val entity = arena.getEntity(id)
-            if (entity is Mob) {
-                if (BossArenaGeometry.contains(entity.boundingBox)) continue
+        val summons = summonIds.mapNotNull { arena.getEntity(it) as? Mob }.filter { it.isAlive }
+        restoreJockeys(summons)
+        summons.forEach { BossSummonTargeting.maintainTarget(it, players) }
+        val groups = summons.groupBy { BuiltInRegistries.ENTITY_TYPE.getKey(it.type).toString() }.toSortedMap().values
+        for ((groupIndex, group) in groups.withIndex()) {
+            // Stable slots avoid UUID hash collisions and do not depend on set iteration order.
+            for ((index, entity) in group.sortedBy { it.uuid }.withIndex()) {
+                if (entity.isPassenger || BossArenaGeometry.contains(entity.boundingBox)) continue
                 val grossEscape = entity.x < BossArenaGeometry.PLAYABLE_MIN - 10 || entity.x > BossArenaGeometry.PLAYABLE_MAX + 11 ||
                     entity.z < BossArenaGeometry.PLAYABLE_MIN - 10 || entity.z > BossArenaGeometry.PLAYABLE_MAX + 11 ||
                     entity.y < BossArenaGeometry.FLOOR_Y - 10 || entity.y > 40.0
+                // Vexes phase through the arena shell while charging. Rescue only large escapes,
+                // so routine maintenance does not erase their movement every ten ticks.
+                if (entity is Vex && !grossEscape) continue
                 if (grossEscape) {
-                    val angle = Math.toRadians((abs(id.hashCode().toLong()) % 360).toDouble())
-                    entity.teleportTo(
-                        BossArenaGeometry.clampSpawnCoordinate(boss.x + 10.0 * cos(angle)),
-                        2.0,
-                        BossArenaGeometry.clampSpawnCoordinate(boss.z + 10.0 * sin(angle)),
-                    )
+                    val position = BossSummonSpawner.ringPosition(boss, index, group.size, groupIndex, groups.size)
+                    entity.teleportTo(position.x, position.y, position.z)
                 }
                 val corrected = BossArenaGeometry.clampPosition(entity.position(), entity.boundingBox)
                 entity.teleportTo(corrected.x, corrected.y, corrected.z)
                 entity.deltaMovement = Vec3.ZERO
+            }
+        }
+    }
+
+    private fun restoreJockeys(summons: List<Mob>) {
+        val byId = summons.associateBy { it.uuid }
+        for (camel in summons.filterIsInstance<CamelHusk>()) {
+            val riders = camel.entityTags().mapNotNull { tag ->
+                if (!tag.startsWith(BossSummonSpawner.RIDER_TAG_PREFIX)) return@mapNotNull null
+                val parts = tag.removePrefix(BossSummonSpawner.RIDER_TAG_PREFIX).split('.', limit = 2)
+                val seat = parts.first().toIntOrNull() ?: return@mapNotNull null
+                val id = parts.getOrNull(1)?.let { runCatching { UUID.fromString(it) }.getOrNull() } ?: return@mapNotNull null
+                byId[id]?.let { seat to it }
+            }.sortedBy { it.first }.map { it.second }
+            if (riders.isEmpty() || camel.passengers == riders) continue
+            // Reinsert both surviving riders when necessary: mounting only the front rider
+            // after a dismount would put the Husk behind the still-mounted Parched.
+            riders.forEach { it.stopRiding() }
+            for (rider in riders) {
+                if (rider.startRiding(camel, true, false)) camel.positionRider(rider)
             }
         }
     }

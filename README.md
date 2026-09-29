@@ -51,10 +51,11 @@ ModMenu の設定ボタン（Cloth Config）または `config/colorprogress/gene
 - `bossColors`: ボスと対応色のマッピング（`エンティティID=色名` のリスト。既定: `minecraft:wither=black`, `minecraft:ender_dragon=purple`, `minecraft:evoker=gray`, `minecraft:piglin_brute=yellow`, `minecraft:elder_guardian=cyan`, `minecraft:warden=green`）
 - `gontaro`: ボス「ゴンたろう」関連の設定（汎用ボスの対応色 `bossColors` とは別枠の折りたたみカテゴリ）
     - `gontaro.maxHealth`: 最大体力（既定: 640）
-    - `gontaro.summonCount`: ボス戦フェーズごとの各種召喚モブ数（既定: 4。エンダーマイト・シルバーフィッシュ・フグ・ハチは5倍、ヴェックス・ファントムは3倍。灰色はラクダハスクとハスク・パーチドの騎乗組数。赤フェーズのTNTは安全地帯が移る3ウェーブで、この設定の影響を受けません）
+    - `gontaro.summonCount`: ボス戦フェーズごとの各種召喚モブ数（既定: 4。エンダーマイト・シルバーフィッシュ・フグ・ハチは5倍、ヴェックスは3倍、ファントムは2倍、イリュージョナーは半分（端数切り捨て）。灰色はラクダハスクとハスク・パーチドの騎乗組数。赤フェーズのTNTは安全地帯が移る3ウェーブで、この設定の影響を受けません）
     - `gontaro.forcedPhaseTicks`: 現在のフェーズの経過時間に達すると召喚体を全て消去する時間 tick（既定: 24000）
     - `gontaro.breathIntervalTicks`: ブレス発射間隔 tick（既定: 100。ブレスはゴンたろうの口ではなく周回する筆の先端から放たれます）
-    - `gontaro.breathStopTicks`: ボス戦中に筆へ矢などの投射物を当てると、この時間ブレスの発射を止める tick（既定: 200。飛行中・残留中のブレスには影響しません）
+    - `gontaro.breathStopTicks`: ボス戦中に筆へ矢などの投射物を当てると、この時間ブレスの発射と筆の周回を止める tick（既定: 200。停止中の再命中では延長されず、飛行中・残留中のブレスには影響しません）
+    - `gontaro.breathStopCooldownTicks`: ブレス停止の終了後、筆を再中断できるまでの tick（既定: 200、最小: 0）。停止中・クールタイム中も、命中時の音とパーティクルは周囲のプレイヤーに共有されます。
 - `restrictions`: 未解放色の各使用制限の ON/OFF（11 カテゴリのトグル。詳しくは次節）
 - `autoDeployShaderpack`: Iris 導入時に同梱シェーダーパックを自動デプロイ・有効化するか（既定: true。Iris を他の用途に使っていて自動選択を外したい場合は false に）
 - `craftingExemptRecipes`: クラフト制限から免除するレシピ ID の一覧（既定: 空）

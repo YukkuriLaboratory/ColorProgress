@@ -36,7 +36,7 @@ class BossPhaseTest {
             listOf("wither_skeleton", "piglin_brute", "vindicator"),
         )
         val effects = listOf(
-            "hunger", "levitation", "instant_damage", "unluck", null, "infested", null, "slowness",
+            "hunger", "levitation", "instant_damage", null, null, "infested", null, "slowness",
             "mining_fatigue", "weakness", "poison", null, "nausea", "blindness", "darkness", "wither",
         )
         assertEquals(colors, BossPhase.entries.map { it.dye.name })
@@ -48,6 +48,7 @@ class BossPhaseTest {
             fun checkSummon(summon: BossSummon) {
                 assertTrue(BuiltInRegistries.ENTITY_TYPE.containsKey(summon.entityTypeId), "$summon")
                 assertTrue(summon.countMultiplier >= 1)
+                assertTrue(summon.countDivisor >= 1)
                 summon.passengers.forEach(::checkSummon)
             }
             phase.summons.forEach(::checkSummon)
@@ -60,6 +61,7 @@ class BossPhaseTest {
         assertEquals(listOf(BossPhase.RED), BossPhase.entries.filter { it.tntFlood })
         assertTrue(BossPhase.RED.summons.isEmpty())
         assertNull(BossPhase.RED.breathEffect)
+        assertEquals(BreathEffect.ClearStatusEffects, BossPhase.PINK.breathEffect)
         assertEquals(BreathEffect.Ignite, BossPhase.ORANGE.breathEffect)
         assertEquals(BreathEffect.Freeze, BossPhase.LIGHT_BLUE.breathEffect)
         assertEquals(1, (BossPhase.MAGENTA.breathEffect as BreathEffect.Status).amplifier)
@@ -83,9 +85,12 @@ class BossPhaseTest {
         val multiplied = BossPhase.entries.flatMap { it.summons }.filter { it.countMultiplier != 1 }
             .associate { it.entityTypeId.path to it.countMultiplier }
         assertEquals(
-            mapOf("endermite" to 5, "silverfish" to 5, "pufferfish" to 5, "bee" to 5, "vex" to 3, "phantom" to 3),
+            mapOf("endermite" to 5, "silverfish" to 5, "pufferfish" to 5, "bee" to 5, "vex" to 3, "phantom" to 2),
             multiplied,
         )
-        assertTrue(BossPhase.GRAY.summons.single().passengers.all { it.countMultiplier == 1 })
+        val divided = BossPhase.entries.flatMap { it.summons }.filter { it.countDivisor != 1 }
+            .associate { it.entityTypeId.path to it.countDivisor }
+        assertEquals(mapOf("illusioner" to 2), divided)
+        assertTrue(BossPhase.GRAY.summons.single().passengers.all { it.countMultiplier == 1 && it.countDivisor == 1 })
     }
 }

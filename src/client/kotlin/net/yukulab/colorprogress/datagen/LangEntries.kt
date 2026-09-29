@@ -100,10 +100,23 @@ internal val langEntries = listOf(
     ),
     LangEntry(
         "text.autoconfig.colorprogress/general.option.gontaro.breathStopTicks.@Tooltip",
-        "Whenever a projectile hits the orbiting brush during a boss fight, breath launches pause for this many " +
-            "ticks (default: 200; minimum: 1). Breaths already in flight and their lingering clouds are unaffected.",
-        "ボス戦中に周回する筆に矢などの投射物が当たると、この時間の間ブレスの発射を止めます(既定: 200、最小: 1)。" +
-            "飛行中・残留中のブレスには影響しません。",
+        "When a projectile hits the orbiting brush outside its interruption cooldown, breath launches and the " +
+            "brush orbit pause for this many ticks (default: 200; minimum: 1). Further hits do not extend the pause. " +
+            "Breaths already in flight and their lingering clouds are unaffected.",
+        "周回する筆に矢などの投射物が当たると、クールタイム中を除き、この時間ブレスの発射と筆の周回を止めます" +
+            "(既定: 200、最小: 1)。停止中の再命中では延長されず、飛行中・残留中のブレスには影響しません。",
+    ),
+    LangEntry(
+        "text.autoconfig.colorprogress/general.option.gontaro.breathStopCooldownTicks",
+        "Brush interruption cooldown (ticks)",
+        "筆の再中断クールタイム(tick)",
+    ),
+    LangEntry(
+        "text.autoconfig.colorprogress/general.option.gontaro.breathStopCooldownTicks.@Tooltip",
+        "After the breath stop ends, wait this many ticks before another projectile can interrupt the brush " +
+            "(default: 200; minimum: 0). Hits still produce sound and particles during this cooldown.",
+        "ブレス停止が終了してから、再び投射物で筆を中断できるまでの時間です(既定: 200、最小: 0)。" +
+            "クールタイム中の命中でも音とパーティクルは発生します。",
     ),
     LangEntry(
         "text.autoconfig.colorprogress/general.option.gontaro.maxHealth",
@@ -123,10 +136,10 @@ internal val langEntries = listOf(
     LangEntry(
         "text.autoconfig.colorprogress/general.option.gontaro.summonCount.@Tooltip",
         "Base count per species (default: 4; minimum: 1). " +
-            "Endermites, silverfish, pufferfish and bees use 5x; vexes and phantoms use 3x. " +
+            "Endermites, silverfish, pufferfish and bees use 5x; vexes use 3x; phantoms use 2x; illusioners use half (rounded down). " +
             "Gray uses this many camel-husk groups. TNT uses 3 fixed waves.",
         "各種の基本召喚数を設定します(既定: 4、最小: 1)。" +
-            "エンダーマイト・シルバーフィッシュ・フグ・ハチは5倍、ヴェックス・ファントムは3倍。" +
+            "エンダーマイト・シルバーフィッシュ・フグ・ハチは5倍、ヴェックスは3倍、ファントムは2倍、イリュージョナーは半分(端数切り捨て)。" +
             "灰色はラクダハスクの騎乗組数です。TNTはこの値に関係なく固定3ウェーブです。",
     ),
     LangEntry("text.autoconfig.colorprogress/general.option.requiredTypesPerColor.white", "White", "白色"),

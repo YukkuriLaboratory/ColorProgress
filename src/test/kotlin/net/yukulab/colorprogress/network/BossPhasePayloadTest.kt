@@ -18,7 +18,7 @@ class BossPhasePayloadTest {
         for (phase in 1..16) {
             val buffer = buffer()
             try {
-                val payload = BossPhaseS2CPayload(phase, 40f - phase * 1.25f)
+                val payload = BossPhaseS2CPayload(phase, 40f - phase * 1.25f, phase)
                 BossPhaseS2CPayload.CODEC.encode(buffer, payload)
                 assertEquals(payload, BossPhaseS2CPayload.CODEC.decode(buffer))
                 assertEquals(0, buffer.readableBytes())
@@ -35,6 +35,7 @@ class BossPhasePayloadTest {
             try {
                 buffer.writeVarInt(phase)
                 buffer.writeFloat(hp)
+                buffer.writeVarInt(-1)
                 assertThrows(IllegalArgumentException::class.java) { BossPhaseS2CPayload.CODEC.decode(buffer) }
             } finally {
                 buffer.release()
@@ -48,6 +49,7 @@ class BossPhasePayloadTest {
         try {
             buffer.writeVarInt(16)
             buffer.writeFloat(0f)
+            buffer.writeVarInt(-1)
             assertEquals(BossPhaseS2CPayload(16, 0f), BossPhaseS2CPayload.CODEC.decode(buffer))
         } finally {
             buffer.release()

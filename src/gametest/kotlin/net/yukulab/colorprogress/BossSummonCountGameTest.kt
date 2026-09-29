@@ -15,9 +15,14 @@ import net.yukulab.colorprogress.boss.BossPhase
 import net.yukulab.colorprogress.boss.BossSummonSpawner
 import net.yukulab.colorprogress.boss.BossTntWaves
 import net.yukulab.colorprogress.boss.GontaroEntity
+import net.yukulab.colorprogress.bossdim.BossArenaGeometry
 import net.yukulab.colorprogress.bossdim.ModBossDimension
 import net.yukulab.colorprogress.registry.ModEntities
 import java.util.UUID
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.sqrt
 
 class BossSummonCountGameTest {
     @GameTest
@@ -28,13 +33,33 @@ class BossSummonCountGameTest {
             Triple(BossPhase.LIGHT_GRAY, EntityTypes.SILVERFISH, 5),
             Triple(BossPhase.YELLOW, EntityTypes.BEE, 5),
             Triple(BossPhase.LIGHT_BLUE, EntityTypes.VEX, 3),
-            Triple(BossPhase.BLUE, EntityTypes.PHANTOM, 3),
         )
         for (count in listOf(1, 3, 7)) {
             for ((phase, species, multiplier) in cases) {
                 verifySummons(helper, phase, count, expected = count * (multiplier + 1)) { entities ->
                     check(entities.count { it.type == species } == count * multiplier) { "$phase did not multiply $species by $multiplier" }
                     check(entities.count { it.type != species } == count) { "$phase changed the companion species count" }
+                }
+            }
+        }
+        helper.succeed()
+    }
+
+    @GameTest
+    fun blueSummonsHalfAsManyIllusionersRoundedDownAndTwiceAsManyPhantoms(helper: GameTestHelper) = helper.whenBossArenaReady {
+        for ((count, illusioners, phantoms) in listOf(
+            Triple(1, 0, 2),
+            Triple(2, 1, 4),
+            Triple(3, 1, 6),
+            Triple(4, 2, 8),
+            Triple(7, 3, 14),
+        )) {
+            verifySummons(helper, BossPhase.BLUE, count, expected = illusioners + phantoms) { entities ->
+                check(entities.count { it.type == EntityTypes.ILLUSIONER } == illusioners) {
+                    "BLUE must summon $illusioners illusioners for configured count $count, rounding down"
+                }
+                check(entities.count { it.type == EntityTypes.PHANTOM } == phantoms) {
+                    "BLUE must summon $phantoms phantoms for configured count $count"
                 }
             }
         }
@@ -79,13 +104,52 @@ class BossSummonCountGameTest {
         helper.succeed()
     }
 
+    @GameTest
+    fun eachSpeciesSpansFullRingWithoutBoundaryCollisions(helper: GameTestHelper) = helper.whenBossArenaReady {
+        val phases = listOf(BossPhase.MAGENTA, BossPhase.LIGHT_GRAY, BossPhase.YELLOW, BossPhase.WHITE, BossPhase.LIME)
+        for (count in listOf(3, 4, 7)) {
+            for (phase in phases) {
+                var previousPositions: Map<EntityType<*>, List<Pair<Double, Double>>>? = null
+                repeat(2) {
+                    verifySummons(helper, phase, count, phase.summons.sumOf { it.countMultiplier * count }) { entities ->
+                        val species = entities.groupBy { it.type }
+                        for ((type, group) in species) {
+                            // Independent geometric checks catch contiguous species arcs and wall clamping.
+                            check(abs(group.map { it.x }.average()) <= 0.75 && abs(group.map { it.z }.average()) <= 0.75) {
+                                "$phase/$type must surround the arena center"
+                            }
+                            val angles = group.map { atan2(it.z, it.x) }.sorted()
+                            for (index in angles.indices) {
+                                val next = if (index == angles.lastIndex) angles.first() + 2 * PI else angles[index + 1]
+                                check(abs(next - angles[index] - 2 * PI / group.size) <= 0.15) {
+                                    "$phase/$type must have even angular gaps, got ${next - angles[index]}"
+                                }
+                            }
+                            for (entity in group) {
+                                check(abs(sqrt(entity.x * entity.x + entity.z * entity.z) - 10.0) <= 0.75)
+                                check(BossArenaGeometry.contains(entity.boundingBox)) { "$type intersects an arena boundary" }
+                                check(entity.level().getBlockCollisions(entity, entity.boundingBox).none()) {
+                                    "$type at ${entity.position()} intersects a floor or wall block"
+                                }
+                            }
+                        }
+                        val positions = species.mapValues { (_, group) -> group.map { it.x to it.z }.sortedBy { it.first } }
+                        previousPositions?.let { check(it == positions) { "$phase positions must be deterministic" } }
+                        previousPositions = positions
+                    }
+                }
+            }
+        }
+        helper.succeed()
+    }
+
     private fun verifySummons(helper: GameTestHelper, phase: BossPhase, count: Int, expected: Int, verify: (List<Entity>) -> Unit) {
         val arena = requireNotNull(helper.level.server.getLevel(ModBossDimension.KEY))
         val config = AutoConfig.getConfigHolder(ModConfig::class.java).config
         val previousCount = config.gontaro.summonCount
         val existingIds = arena.allEntities.map { it.uuid }.toSet()
         val boss = GontaroEntity(ModEntities.GONTARO, arena)
-        boss.setPos(8.0, 7.0, 8.0)
+        boss.setPos(0.0, 7.0, 0.0)
         check(arena.addFreshEntity(boss))
         var ids = emptySet<UUID>()
         try {

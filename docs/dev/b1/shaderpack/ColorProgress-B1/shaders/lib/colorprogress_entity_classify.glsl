@@ -1,0 +1,32 @@
+// Included after colorprogress_classify.glsl. Player skins and other species keep
+// the general HSV anchors: their reds overlap the actual warm cow coat colors.
+const int COLORPROGRESS_COW_ID = 30001;
+const int COLORPROGRESS_PIG_ID = 30002;
+
+bool colorprogressApplyFarmAnimal(int entity, inout vec4 color) {
+    if (entity != COLORPROGRESS_COW_ID && entity != COLORPROGRESS_PIG_ID) return false;
+    vec3 hsv = rgbToHsv(color.rgb);
+    float hue = hsv.x * 360.0;
+    int dye = -1;
+    // Vanilla cow coats span h11-28, S.29-.75; pink muzzles/udders are h0.
+    // Saturated orange tufts belong to ORANGE and brown fur/horns to BROWN.
+    if (entity == COLORPROGRESS_COW_ID && hue >= 9.0 && hue <= 40.0 && hsv.y >= 0.26) {
+        dye = hue >= 20.0 && hsv.y >= 0.67 ? 1 : 12;
+    }
+    // The warm pig has orange-brown skin (h5-25) as well as red-brown legs.
+    // Scope PINK ownership to pigs so identical cow and player texels retain
+    // their own colors. The cold pig's cream/tan fur has S.35-.45; its darkest
+    // brown texel is h14, S.56. Leave both on the existing HSV path.
+    bool pinkSkin = (hue <= 8.0 || hue >= 350.0) && hsv.y >= 0.26;
+    bool warmPigSkin = hue > 8.0 && hue <= 32.0 &&
+        (hsv.y >= 0.59 || (hue >= 21.0 && hsv.y >= 0.48));
+    if (entity == COLORPROGRESS_PIG_ID && (pinkSkin || warmPigSkin)) {
+        dye = PINK_DYE_ID;
+    }
+    if (dye < 0) return false;
+#if defined(COLORPROGRESS_GRAYSCALE_DISABLED) && COLORPROGRESS_GRAYSCALE_DISABLED
+    return true;
+#endif
+    if (!isUnlocked(dye)) color.rgb = vec3(colorprogressLuminance(color.rgb));
+    return true;
+}

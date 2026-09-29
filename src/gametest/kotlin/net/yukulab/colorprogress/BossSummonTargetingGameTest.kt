@@ -27,6 +27,7 @@ import net.minecraft.world.entity.schedule.Activity
 import net.minecraft.world.level.GameType
 import net.minecraft.world.phys.Vec3
 import net.yukulab.colorprogress.boss.BossFightState
+import net.yukulab.colorprogress.boss.BossSummonMaintainer
 import net.yukulab.colorprogress.boss.BossSummonSpawner
 import net.yukulab.colorprogress.boss.GontaroEntity
 import net.yukulab.colorprogress.bossdim.ModBossDimension
@@ -188,6 +189,30 @@ class BossSummonTargetingGameTest {
             tick(summon) { assertTarget(summon, third) }
             listOf(first, second, third, summon).forEach { it.discard() }
         }
+    }
+
+    @GameTest
+    fun vexChargesFromBelowFloorWithPeriodicMaintenance(helper: GameTestHelper) = inArena(helper) { arena, boss ->
+        val target = player(arena, 10.5)
+        target.setPos(10.5, 1.0, 0.5)
+        val vex = checkNotNull(EntityTypes.VEX.create(arena, EntitySpawnReason.EVENT))
+        vex.setPos(0.5, 0.8, 0.5)
+        vex.isNoGravity = true
+        vex.random.setSeed(40L)
+        vex.addTag(BossSummonSpawner.SUMMON_TAG)
+        check(arena.addFreshEntity(vex))
+        var charged = false
+        var reachedPlayer = false
+        repeat(240) { tick ->
+            if (tick % BossSummonMaintainer.MAINTENANCE_INTERVAL.toInt() == 0) {
+                BossSummonMaintainer.maintain(arena, boss, setOf(vex.uuid), listOf(target))
+            }
+            arena.tickNonPassenger(vex)
+            charged = charged || vex.isCharging
+            reachedPlayer = reachedPlayer || vex.boundingBox.intersects(target.boundingBox)
+        }
+        check(charged && reachedPlayer) { "Vex must charge through the floor and reach its target with maintenance enabled" }
+        assertTarget(vex, target)
     }
 
     @GameTest

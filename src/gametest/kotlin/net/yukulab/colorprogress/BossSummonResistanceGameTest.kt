@@ -19,6 +19,7 @@ import net.minecraft.world.entity.AreaEffectCloud
 import net.minecraft.world.entity.EntitySpawnReason
 import net.minecraft.world.entity.EntityTypes
 import net.minecraft.world.entity.ai.attributes.Attributes
+import net.minecraft.world.entity.animal.bee.Bee
 import net.minecraft.world.entity.animal.fish.Pufferfish
 import net.minecraft.world.entity.monster.Creeper
 import net.minecraft.world.entity.monster.cubemob.Slime
@@ -95,6 +96,48 @@ class BossSummonResistanceGameTest {
             check(protected.health == protected.maxHealth) { "Tagged arena pufferfish took water-outside drowning damage" }
             check(!ordinary.isAlive && !outside.isAlive) { "Normal and non-arena fish must still suffocate" }
             check(protected.hurtServer(arena, protected.damageSources().generic(), 10f) && !protected.isAlive)
+        } finally {
+            outside.discard()
+        }
+    }
+
+    private fun bee(level: ServerLevel, tagged: Boolean): Bee = checkNotNull(EntityTypes.BEE.create(level, EntitySpawnReason.EVENT)).also {
+        if (tagged) it.addTag(BossSummonSpawner.SUMMON_TAG)
+        it.setPos(0.0, 8.0, 0.0)
+        it.isNoAi = true
+        it.isNoGravity = true
+        check(level.addFreshEntity(it))
+    }
+
+    @GameTest
+    fun summonedBeesResistFireButRemainVulnerableToWaterAndCombat(helper: GameTestHelper) = inArena(helper) { arena ->
+        val protected = bee(arena, true)
+        val ordinary = bee(arena, false)
+        val outside = bee(helper.level, true)
+        val otherSummon = pufferfish(arena, true)
+        try {
+            check(protected.fireImmune() && !ordinary.fireImmune() && !outside.fireImmune() && !otherSummon.fireImmune())
+            for (source in listOf(
+                protected.damageSources().inFire(),
+                protected.damageSources().onFire(),
+                protected.damageSources().lava(),
+            )) {
+                protected.damageCooldownTime = 0
+                check(!protected.hurtServer(arena, source, 4f) && protected.health == protected.maxHealth) {
+                    "Summoned bee took fire damage from $source"
+                }
+            }
+            protected.setRemainingFireTicks(40)
+            protected.baseTick()
+            check(protected.remainingFireTicks <= 0 && !protected.isOnFire && protected.health == protected.maxHealth)
+            check(ordinary.hurtServer(arena, ordinary.damageSources().inFire(), 1f))
+            check(outside.hurtServer(helper.level, outside.damageSources().inFire(), 1f))
+            check(otherSummon.hurtServer(arena, otherSummon.damageSources().inFire(), 1f))
+            check(protected.hurtServer(arena, protected.damageSources().drown(), 1f)) { "Water damage must remain effective" }
+            protected.damageCooldownTime = 0
+            check(protected.hurtServer(arena, protected.damageSources().generic(), 20f) && !protected.isAlive) {
+                "Fire immunity must not prevent normal combat kills"
+            }
         } finally {
             outside.discard()
         }

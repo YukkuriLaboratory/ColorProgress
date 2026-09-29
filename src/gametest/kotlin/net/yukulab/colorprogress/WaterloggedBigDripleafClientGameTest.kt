@@ -7,7 +7,9 @@ import net.minecraft.core.BlockPos
 import net.minecraft.world.item.DyeColor
 import net.minecraft.world.level.GameType
 import net.minecraft.world.level.block.Blocks
+import net.minecraft.world.level.block.DoublePlantBlock
 import net.minecraft.world.level.block.state.properties.BlockStateProperties
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf
 import net.minecraft.world.level.material.Fluids
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.Rgb
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.applyMask
@@ -100,6 +102,88 @@ class WaterloggedBigDripleafClientGameTest : FabricClientGameTest {
             applyMask(context, (1 shl DyeColor.BLUE.ordinal) or (1 shl DyeColor.GREEN.ordinal))
             val submergedBoth = capture("submerged-blue-green-unlocked")
             evaluateSubmerged(baseline, submergedBaseline, submergedLocked, submergedBlue, submergedBoth)
+            world.server.runOnServer(
+                FailableConsumer { server ->
+                    val level = server.overworld()
+                    // The preceding submerged case spills water into adjacent air.
+                    // Rebuild a bounded one-block-deep pool before modelling natural growth.
+                    val white = Blocks.CONCRETE.white().defaultBlockState()
+                    for (x in -5..5) {
+                        for (z in -2..6) {
+                            level.setBlockAndUpdate(BlockPos(x, 64, z), white)
+                            for (y in 65..69) level.setBlockAndUpdate(BlockPos(x, y, z), Blocks.AIR.defaultBlockState())
+                        }
+                    }
+                    for (x in -2..2) {
+                        for (z in 1..5) {
+                            level.setBlockAndUpdate(BlockPos(x, 64, z), Blocks.WATER.defaultBlockState())
+                        }
+                    }
+                    val stemPos = BlockPos(0, 64, 3)
+                    val leafPos = stemPos.above()
+                    level.setBlockAndUpdate(stemPos.below(), Blocks.CLAY.defaultBlockState())
+                    level.setBlockAndUpdate(
+                        stemPos,
+                        Blocks.BIG_DRIPLEAF_STEM.defaultBlockState().setValue(BlockStateProperties.WATERLOGGED, true),
+                    )
+                    level.setBlockAndUpdate(leafPos, Blocks.BIG_DRIPLEAF.defaultBlockState())
+                    check(level.getBlockState(stemPos).block == Blocks.BIG_DRIPLEAF_STEM)
+                    check(level.getFluidState(stemPos).isSourceOfType(Fluids.WATER))
+                    check(level.getBlockState(leafPos).block == Blocks.BIG_DRIPLEAF)
+                    check(!level.getBlockState(leafPos).getValue(BlockStateProperties.WATERLOGGED))
+                },
+            )
+            context.waitTick()
+            world.connection.waitForClientboundPackets()
+            context.input.lookAt(BlockPos(0, 65, 3))
+            world.connection.waitForChunksRender()
+            context.waitTicks(20)
+            setShaderState(context, 0, enableShaders = false)
+            val naturalBaseline = capture("natural-baseline")
+            setShaderState(context, 0)
+            val naturalLocked = capture("natural-locked")
+            applyMask(context, 1 shl DyeColor.BLUE.ordinal)
+            val naturalBlue = capture("natural-blue-unlocked")
+            applyMask(context, (1 shl DyeColor.BLUE.ordinal) or (1 shl DyeColor.GREEN.ordinal))
+            val naturalBoth = capture("natural-blue-green-unlocked")
+            evaluateNatural("big", naturalBaseline, naturalLocked, naturalBlue, naturalBoth)
+            world.server.runOnServer(
+                FailableConsumer { server ->
+                    val level = server.overworld()
+                    val lowerPos = BlockPos(0, 64, 3)
+                    val upperPos = lowerPos.above()
+                    level.setBlockAndUpdate(upperPos, Blocks.AIR.defaultBlockState())
+                    level.setBlockAndUpdate(lowerPos, Blocks.WATER.defaultBlockState())
+                    level.setBlockAndUpdate(
+                        lowerPos,
+                        Blocks.SMALL_DRIPLEAF.defaultBlockState()
+                            .setValue(DoublePlantBlock.HALF, DoubleBlockHalf.LOWER)
+                            .setValue(BlockStateProperties.WATERLOGGED, true),
+                    )
+                    level.setBlockAndUpdate(
+                        upperPos,
+                        Blocks.SMALL_DRIPLEAF.defaultBlockState()
+                            .setValue(DoublePlantBlock.HALF, DoubleBlockHalf.UPPER)
+                            .setValue(BlockStateProperties.WATERLOGGED, false),
+                    )
+                    check(level.getBlockState(lowerPos).block == Blocks.SMALL_DRIPLEAF)
+                    check(level.getFluidState(lowerPos).isSourceOfType(Fluids.WATER))
+                    check(level.getBlockState(upperPos).block == Blocks.SMALL_DRIPLEAF)
+                },
+            )
+            context.waitTick()
+            world.connection.waitForClientboundPackets()
+            world.connection.waitForChunksRender()
+            context.waitTicks(20)
+            setShaderState(context, 0, enableShaders = false)
+            val smallBaseline = capture("natural-small-baseline")
+            setShaderState(context, 0)
+            val smallLocked = capture("natural-small-locked")
+            applyMask(context, 1 shl DyeColor.BLUE.ordinal)
+            val smallBlue = capture("natural-small-blue-unlocked")
+            applyMask(context, (1 shl DyeColor.BLUE.ordinal) or (1 shl DyeColor.GREEN.ordinal))
+            val smallBoth = capture("natural-small-blue-green-unlocked")
+            evaluateNatural("small", smallBaseline, smallLocked, smallBlue, smallBoth)
             applyMask(context, 0)
         }
         context.waitForScreen(TitleScreen::class.java)
@@ -180,6 +264,52 @@ class WaterloggedBigDripleafClientGameTest : FabricClientGameTest {
                 matchesVanilla >= overLeaf.size * 4 / 5,
         ) { "Submerged waterlogged dripleaf must show vanilla water over the leaf and restore both BLUE and GREEN" }
     }
+
+    private fun evaluateNatural(
+        name: String,
+        baseline: BufferedImage,
+        locked: BufferedImage,
+        blue: BufferedImage,
+        blueAndGreen: BufferedImage,
+    ) {
+        check(listOf(locked, blue, blueAndGreen).all { it.width == baseline.width && it.height == baseline.height })
+        val cx = baseline.width / 2
+        val cy = baseline.height / 2
+        val water = mutableListOf<Pixel>()
+        val leaf = mutableListOf<Pixel>()
+        for (y in cy - 110 until cy + 130 step 3) {
+            for (x in cx - 140 until cx + 140 step 3) {
+                val sample = pixel(x, y, baseline, locked, blue, blueAndGreen)
+                if (sample.baseline.blue - maxOf(sample.baseline.red, sample.baseline.green) >= 20) water += sample
+                if (sample.baseline.green - maxOf(sample.baseline.red, sample.baseline.blue) >= 20) leaf += sample
+            }
+        }
+        val waterLocked = water.count { it.locked.channelSpread <= 8 }
+        val waterBlue = water.count { it.blue.blue - maxOf(it.blue.red, it.blue.green) >= 20 }
+        val waterBoth = water.count { it.blueAndGreen.maxChannelDifference(it.baseline) <= 16 }
+        val waterShape = water.count { kotlin.math.abs(it.locked.red - luminance(it.baseline)) <= 8 }
+        val leafLocked = leaf.count { it.locked.channelSpread <= 8 }
+        val leafShape = leaf.count { kotlin.math.abs(it.locked.red - luminance(it.baseline)) <= 5 }
+        val leafBlueOnly = leaf.count { it.blue.channelSpread <= 8 }
+        val leafBoth = leaf.count { it.blueAndGreen.green - maxOf(it.blueAndGreen.red, it.blueAndGreen.blue) >= 20 }
+        val leafMatchesVanilla = leaf.count { it.blueAndGreen.maxChannelDifference(it.baseline) <= 16 }
+        println(
+            "ColorProgress issue43 natural $name dripleaf water=${water.size} locked=$waterLocked blue=$waterBlue " +
+                "matchesVanilla=$waterBoth shape=$waterShape RGB=${water.take(3)}; leaf=${leaf.size} locked=$leafLocked " +
+                "shape=$leafShape blueOnly=$leafBlueOnly both=$leafBoth matchesVanilla=$leafMatchesVanilla RGB=${leaf.take(3)}",
+        )
+        check(
+            water.size >= 100 && waterLocked >= water.size * 9 / 10 && waterBlue >= water.size * 9 / 10 &&
+                waterBoth >= water.size * 4 / 5 && waterShape >= water.size * 9 / 10,
+        ) { "Water surrounding a naturally shaped dripleaf stem must remain visible and unlock with BLUE" }
+        check(
+            leaf.size >= 50 && leafLocked >= leaf.size * 9 / 10 && leafShape >= leaf.size * 9 / 10 &&
+                leafBlueOnly >= leaf.size * 9 / 10 &&
+                leafBoth >= leaf.size * 9 / 10 && leafMatchesVanilla >= leaf.size * 4 / 5,
+        ) { "Naturally shaped dripleaf foliage must match vanilla visibility and unlock with GREEN" }
+    }
+
+    private fun luminance(rgb: Rgb): Double = 0.2126 * rgb.red + 0.7152 * rgb.green + 0.0722 * rgb.blue
 
     private fun pixel(x: Int, y: Int, vararg images: BufferedImage): Pixel {
         val colors = images.map { Rgb.fromArgb(it.getRGB(x, y)) }

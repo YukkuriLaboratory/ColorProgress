@@ -134,6 +134,8 @@ class GontaroBreathCloud(type: EntityType<out GontaroBreathCloud>, level: Level)
             val frostDamage = if (phase.breathEffect == BreathEffect.Freeze) 1f else 0f
             player.hurtServer(server, player.damageSources().indirectMagic(this, owner), BASE_DAMAGE + frostDamage)
             when (phase.breathEffect) {
+                BreathEffect.ClearStatusEffects -> player.removeAllEffects()
+
                 BreathEffect.Ignite -> player.remainingFireTicks = EFFECT_TICKS
 
                 BreathEffect.Freeze -> player.ticksFrozen = player.ticksRequiredToFreeze

@@ -6,10 +6,11 @@ import net.minecraft.network.codec.StreamCodec
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload
 import net.yukulab.colorprogress.id
 
-/** hp is remaining phase health; zero denotes an inactive encounter. */
-data class BossPhaseS2CPayload(val phase: Int, val hp: Float) : CustomPacketPayload {
+/** hp is remaining phase health; transitionTicks is -1 outside the phase transition. */
+data class BossPhaseS2CPayload(val phase: Int, val hp: Float, val transitionTicks: Int = -1) : CustomPacketPayload {
     init {
         require(phase in 1..16)
+        require(transitionTicks in -1..20)
         require(hp.isFinite() && hp >= 0f)
     }
 
@@ -22,6 +23,8 @@ data class BossPhaseS2CPayload(val phase: Int, val hp: Float) : CustomPacketPayl
             BossPhaseS2CPayload::phase,
             ByteBufCodecs.FLOAT,
             BossPhaseS2CPayload::hp,
+            ByteBufCodecs.VAR_INT,
+            BossPhaseS2CPayload::transitionTicks,
             ::BossPhaseS2CPayload,
         )
     }

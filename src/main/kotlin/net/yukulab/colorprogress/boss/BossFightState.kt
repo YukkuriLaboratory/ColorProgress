@@ -25,8 +25,24 @@ class BossFightState private constructor(
     phaseStartTick: Long,
     awaitingReentry: Boolean,
     tntWavesSpawned: Int,
+    transitionStartTick: Long,
+    transitionStage: Int,
 ) : SavedData() {
-    constructor() : this(false, false, 1, 0f, emptySet(), false, Optional.empty(), Optional.empty(), 0L, false, 0)
+    constructor() : this(false, false, 1, 0f, emptySet(), false, Optional.empty(), Optional.empty(), 0L, false, 0, 0L, 0)
+
+    /** 0 = fighting, 1 = inversion, 2 = sky revealed, 3 = thunder played. */
+    var transitionStage: Int = transitionStage
+        set(value) {
+            require(value in 0..3)
+            field = value
+            setDirty()
+        }
+
+    var transitionStartTick: Long = transitionStartTick
+        set(value) {
+            field = value
+            setDirty()
+        }
 
     var tntWavesSpawned: Int = tntWavesSpawned
         set(value) {
@@ -113,6 +129,8 @@ class BossFightState private constructor(
                     0,
                     BossTntWaves.WAVE_COUNT,
                 ).optionalFieldOf("tnt_waves_spawned", 0).forGetter(BossFightState::tntWavesSpawned),
+                Codec.LONG.optionalFieldOf("transition_start_tick", 0L).forGetter(BossFightState::transitionStartTick),
+                Codec.intRange(0, 3).optionalFieldOf("transition_stage", 0).forGetter(BossFightState::transitionStage),
             ).apply(instance, ::BossFightState)
         }
 

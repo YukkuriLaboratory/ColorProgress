@@ -3,6 +3,7 @@ package net.yukulab.colorprogress.mixin.client;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import net.yukulab.colorprogress.client.postprocess.GuiGrayscalePass;
+import net.yukulab.colorprogress.client.postprocess.BossTransitionPass;
 import net.yukulab.colorprogress.client.screen.AltarScreen;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -30,6 +31,7 @@ public abstract class GameRendererGrayscaleMixin {
 			} else {
 				GuiGrayscalePass.process();
 			}
+			BossTransitionPass.process();
 		}
 	}
 }

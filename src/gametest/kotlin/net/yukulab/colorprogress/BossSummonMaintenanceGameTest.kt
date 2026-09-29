@@ -11,9 +11,12 @@ import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.server.network.CommonListenerCookie
 import net.minecraft.server.network.ServerGamePacketListenerImpl
+import net.minecraft.util.ProblemReporter
 import net.minecraft.world.entity.EntityReference
 import net.minecraft.world.entity.EntitySpawnReason
 import net.minecraft.world.entity.EntityTypes
+import net.minecraft.world.entity.Mob
+import net.minecraft.world.entity.animal.camel.CamelHusk
 import net.minecraft.world.entity.animal.golem.IronGolem
 import net.minecraft.world.entity.monster.Silverfish
 import net.minecraft.world.entity.monster.Vex
@@ -21,6 +24,8 @@ import net.minecraft.world.entity.monster.illager.Pillager
 import net.minecraft.world.item.Items
 import net.minecraft.world.level.GameType
 import net.minecraft.world.level.storage.ServerLevelData
+import net.minecraft.world.level.storage.TagValueInput
+import net.minecraft.world.level.storage.TagValueOutput
 import net.minecraft.world.phys.Vec3
 import net.yukulab.colorprogress.boss.BossFightController
 import net.yukulab.colorprogress.boss.BossFightState
@@ -32,9 +37,14 @@ import net.yukulab.colorprogress.bossdim.BossArenaGeometry
 import net.yukulab.colorprogress.bossdim.ModBossDimension
 import net.yukulab.colorprogress.registry.ModEntities
 import java.util.UUID
+import kotlin.math.abs
+
+private typealias EncounterAction = (ServerLevel, BossFightState, GontaroEntity) -> Unit
 
 class BossSummonMaintenanceGameTest {
-    private fun encounter(helper: GameTestHelper, action: (ServerLevel, BossFightState, GontaroEntity) -> Unit) {
+    private fun encounter(helper: GameTestHelper, action: EncounterAction) = helper.whenBossArenaReady { readyEncounter(helper, action) }
+
+    private fun readyEncounter(helper: GameTestHelper, action: EncounterAction) {
         val arena = requireNotNull(helper.level.server.getLevel(ModBossDimension.KEY))
         val state = BossFightState.get(arena.server)
         val previous = arena.allEntities.map { it.uuid }.toSet()
@@ -54,7 +64,7 @@ class BossSummonMaintenanceGameTest {
             state.awaitingReentry = false
             state.phaseStartTick = gameTime
             val boss = GontaroEntity(ModEntities.GONTARO, arena)
-            boss.setPos(8.0, 7.0, 8.0)
+            boss.setPos(0.0, 7.0, 0.0)
             check(arena.addFreshEntity(boss))
             action(arena, state, boss)
         } finally {
@@ -86,7 +96,8 @@ class BossSummonMaintenanceGameTest {
         return player
     }
 
-    private fun vex(arena: ServerLevel, position: Vec3): Vex = Vex(EntityTypes.VEX, arena).also {
+    private fun vex(arena: ServerLevel, position: Vec3, id: UUID = UUID.randomUUID()): Vex = Vex(EntityTypes.VEX, arena).also {
+        it.uuid = id
         it.setPos(position)
         it.addTag(BossSummonSpawner.SUMMON_TAG)
         it.setPersistenceRequired()
@@ -124,38 +135,104 @@ class BossSummonMaintenanceGameTest {
     }
 
     @GameTest
-    fun escapedFlyerClampedInside(helper: GameTestHelper) = encounter(helper) { arena, _, boss ->
-        val vex = vex(arena, Vec3(20.5, 10.0, 8.5))
-        vex.noPhysics = true
-        vex.deltaMovement = Vec3(0.3, -0.2, 0.1)
-        BossSummonMaintainer.maintain(arena, boss, setOf(vex.uuid), emptyList())
-        check(BossArenaGeometry.contains(vex.boundingBox)) { "Escaped vex must be fully inside after one maintenance pass" }
-        check(vex.deltaMovement == Vec3.ZERO) { "Boundary correction must clear escaping momentum" }
+    fun dismountedJockeysReturnToOriginalSeats(helper: GameTestHelper) = encounter(helper) { arena, _, boss ->
+        val summons = BossSummonSpawner.spawn(arena, boss, BossPhase.GRAY)
+        val ids = summons.map { it.uuid }.toSet()
+        val camel = summons.filterIsInstance<CamelHusk>().first()
+        val riders = camel.passengers.toList()
+        for (dismounted in listOf(listOf(riders[0]), listOf(riders[1]), riders)) {
+            dismounted.forEach { it.stopRiding() }
+            BossSummonMaintainer.maintain(arena, boss, ids, emptyList())
+            check(camel.passengers == riders && riders.all { it.vehicle === camel }) {
+                "Living jockeys must return to the original camel in Husk/Parched seat order"
+            }
+        }
+        camel.ejectPassengers()
+        riders.reversed().forEach { check(it.startRiding(camel, true, false)) }
+        BossSummonMaintainer.maintain(arena, boss, ids.reversed().toSet(), emptyList())
+        check(camel.passengers == riders) { "Incorrect passenger order must be repaired independently of tracked UUID order" }
+        val otherCamels = summons.filterIsInstance<CamelHusk>().drop(1)
+        check(otherCamels.all { it.passengers.size == 2 }) { "Jockey repair must not steal another camel's riders" }
     }
 
     @GameTest
-    fun vexIntersectingAnyWallIsCorrected(helper: GameTestHelper) = encounter(helper) { arena, _, boss ->
-        for (position in listOf(Vec3(-17.1, 2.0, 8.5), Vec3(17.9, 2.0, 8.5), Vec3(8.5, 2.0, -17.1), Vec3(8.5, 2.0, 17.9))) {
-            val vex = vex(arena, position)
-            vex.noPhysics = true
-            check(!BossArenaGeometry.contains(vex.boundingBox))
-            BossSummonMaintainer.maintain(arena, boss, setOf(vex.uuid), emptyList())
-            check(BossArenaGeometry.contains(vex.boundingBox)) { "Vex remains inside a wall: ${vex.boundingBox}" }
-            check(arena.noCollision(vex)) { "Corrected vex still intersects a barrier" }
-            vex.discard()
+    fun jockeyIdentitySurvivesSaveWhileDismounted(helper: GameTestHelper) = encounter(helper) { arena, _, boss ->
+        val summons = BossSummonSpawner.spawn(arena, boss, BossPhase.GRAY)
+        val ids = summons.map { it.uuid }.toSet()
+        val original = summons.filterIsInstance<CamelHusk>().first()
+        val riders = original.passengers.toList()
+        original.ejectPassengers()
+        val saved = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, arena.registryAccess())
+        original.saveWithoutId(saved)
+        original.discard()
+        val restored = checkNotNull(EntityTypes.CAMEL_HUSK.create(arena, EntitySpawnReason.EVENT))
+        restored.load(TagValueInput.create(ProblemReporter.DISCARDING, arena.registryAccess(), saved.buildResult()))
+        check(arena.addFreshEntity(restored))
+        BossSummonMaintainer.maintain(arena, boss, ids, emptyList())
+        check(restored.passengers == riders && riders.all { it.vehicle === restored }) {
+            "Saved mount identity must reconnect the existing dismounted riders"
         }
     }
 
     @GameTest
-    fun vexBelowOrIntersectingFloorIsCorrected(helper: GameTestHelper) = encounter(helper) { arena, _, boss ->
-        for (y in listOf(0.8, -2.0)) {
-            val vex = vex(arena, Vec3(3.5, y, 3.5))
+    fun deadJockeysAndMountsAreNotReplaced(helper: GameTestHelper) = encounter(helper) { arena, _, boss ->
+        val summons = BossSummonSpawner.spawn(arena, boss, BossPhase.GRAY)
+        val ids = summons.map { it.uuid }.toSet()
+        val before = arena.allEntities.map { it.uuid }.toSet()
+        val camel = summons.filterIsInstance<CamelHusk>().first()
+        val front = camel.passengers[0] as Mob
+        val rear = camel.passengers[1] as Mob
+        front.stopRiding()
+        front.health = 0f
+        rear.stopRiding()
+        BossSummonMaintainer.maintain(arena, boss, ids, emptyList())
+        check(camel.passengers == listOf(rear) && front.vehicle == null && !front.isAlive)
+        rear.stopRiding()
+        rear.health = 0f
+        BossSummonMaintainer.maintain(arena, boss, ids, emptyList())
+        check(camel.passengers.isEmpty()) { "Dead riders must never be replaced or remounted" }
+        val otherCamel = summons.filterIsInstance<CamelHusk>()[1]
+        val livingRiders = otherCamel.passengers.toList()
+        otherCamel.ejectPassengers()
+        otherCamel.health = 0f
+        BossSummonMaintainer.maintain(arena, boss, ids, emptyList())
+        check(livingRiders.all { it.vehicle == null }) { "Surviving riders must not mount a dead camel" }
+        check(arena.allEntities.map { it.uuid }.toSet() == before) { "Maintenance must never spawn replacements" }
+    }
+
+    @GameTest
+    fun escapedBeeClampedInside(helper: GameTestHelper) = encounter(helper) { arena, _, boss ->
+        val bee = checkNotNull(EntityTypes.BEE.create(arena, EntitySpawnReason.EVENT))
+        bee.setPos(20.5, 10.0, 8.5)
+        bee.addTag(BossSummonSpawner.SUMMON_TAG)
+        check(arena.addFreshEntity(bee))
+        bee.deltaMovement = Vec3(0.3, -0.2, 0.1)
+        BossSummonMaintainer.maintain(arena, boss, setOf(bee.uuid), emptyList())
+        check(BossArenaGeometry.contains(bee.boundingBox)) { "Ordinary flyers must still be clamped inside" }
+        check(bee.deltaMovement == Vec3.ZERO) { "Boundary correction must clear escaping momentum" }
+    }
+
+    @GameTest
+    fun vexPhasingThroughShellKeepsPositionAndChargeVelocity(helper: GameTestHelper) = encounter(helper) { arena, _, boss ->
+        for (position in listOf(
+            Vec3(-17.1, 2.0, 8.5),
+            Vec3(17.9, 2.0, 8.5),
+            Vec3(8.5, 2.0, -17.1),
+            Vec3(8.5, 2.0, 17.9),
+            Vec3(20.5, 10.0, 8.5),
+            Vec3(3.5, 0.8, 3.5),
+            Vec3(3.5, -2.0, 3.5),
+            Vec3(3.5, 25.0, 3.5),
+        )) {
+            val vex = vex(arena, position)
             vex.noPhysics = true
-            vex.deltaMovement = Vec3(0.0, -0.3, 0.0)
-            BossSummonMaintainer.maintain(arena, boss, setOf(vex.uuid), emptyList())
-            check(vex.boundingBox.minY >= 1.0 && BossArenaGeometry.contains(vex.boundingBox)) { "Vex remains inside or below bedrock" }
-            check(arena.noCollision(vex) && vex.deltaMovement == Vec3.ZERO) {
-                "Floor correction must remove collision and downward velocity"
+            vex.setIsCharging(true)
+            val velocity = Vec3(0.15, 0.3, -0.1)
+            vex.deltaMovement = velocity
+            check(!BossArenaGeometry.contains(vex.boundingBox))
+            repeat(5) { BossSummonMaintainer.maintain(arena, boss, setOf(vex.uuid), emptyList()) }
+            check(vex.position() == position && vex.deltaMovement == velocity && vex.isCharging) {
+                "Minor boundary phasing must preserve the Vex's position and charge velocity at $position"
             }
             vex.discard()
         }
@@ -186,13 +263,45 @@ class BossSummonMaintenanceGameTest {
 
     @GameTest
     fun grossEscapeTeleportsToRing(helper: GameTestHelper) = encounter(helper) { arena, _, boss ->
-        val vex = vex(arena, Vec3(8.5, 45.5, 8.5))
-        vex.deltaMovement = Vec3(0.0, 0.5, 0.0)
-        BossSummonMaintainer.maintain(arena, boss, setOf(vex.uuid), emptyList())
-        check(vex.y < 3.0) { "T-C2: gross escape must teleport to ground ring, y=${vex.y}" }
-        check((vex.x - 8.0) * (vex.x - 8.0) + (vex.z - 8.0) * (vex.z - 8.0) <= 121.0)
-        check(BossArenaGeometry.contains(vex.boundingBox))
-        check(vex.deltaMovement == Vec3.ZERO) { "T-C2: teleport must clear velocity" }
+        for (position in listOf(
+            Vec3(-28.0, 5.0, 0.0),
+            Vec3(29.0, 5.0, 0.0),
+            Vec3(0.0, 5.0, -28.0),
+            Vec3(0.0, 5.0, 29.0),
+            Vec3(8.5, 45.5, 8.5),
+            Vec3(8.5, -11.0, 8.5),
+        )) {
+            val vex = vex(arena, position)
+            vex.deltaMovement = Vec3(0.0, 0.5, 0.0)
+            BossSummonMaintainer.maintain(arena, boss, setOf(vex.uuid), emptyList())
+            check(vex.y < 3.0) { "T-C2: gross escape must teleport to ground ring, y=${vex.y}" }
+            check(abs(vex.x * vex.x + vex.z * vex.z - 100.0) < 0.001)
+            check(BossArenaGeometry.contains(vex.boundingBox))
+            check(vex.deltaMovement == Vec3.ZERO) { "T-C2: teleport must clear velocity" }
+            vex.discard()
+        }
+    }
+
+    @GameTest
+    fun grossEscapesUseDistinctStableSlotsEvenWithUuidHashCollisions(helper: GameTestHelper) = encounter(helper) { arena, _, boss ->
+        val sharedBits = UUID.randomUUID().mostSignificantBits
+        val escaped = (1..4).map { index ->
+            val bits = index.toLong()
+            vex(arena, Vec3(0.0, 45.0, 0.0), UUID(sharedBits, (bits shl 32) or bits))
+        }
+        check(escaped.map { it.uuid.hashCode() }.distinct().size == 1) { "Fixture must reproduce UUID hash collisions" }
+        val ids = escaped.mapTo(linkedSetOf()) { it.uuid }
+        BossSummonMaintainer.maintain(arena, boss, ids, emptyList())
+        val positions = escaped.associate { it.uuid to it.position() }
+        for ((index, entity) in escaped.withIndex()) {
+            check(BossArenaGeometry.contains(entity.boundingBox) && arena.noCollision(entity))
+            for (other in escaped.drop(index + 1)) {
+                check(entity.distanceToSqr(other) >= 190.0) { "Escaped summons must occupy separate quadrants" }
+            }
+        }
+        escaped.forEach { it.setPos(0.0, 45.0, 0.0) }
+        BossSummonMaintainer.maintain(arena, boss, ids.reversed().toSet(), emptyList())
+        check(escaped.all { it.position() == positions[it.uuid] }) { "Rescue slots must not depend on UUID set order" }
     }
 
     @GameTest

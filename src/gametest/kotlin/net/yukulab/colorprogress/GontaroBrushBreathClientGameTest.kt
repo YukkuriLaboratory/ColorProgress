@@ -24,6 +24,7 @@ class GontaroBrushBreathClientGameTest : FabricClientGameTest {
         context.worldBuilder().create().use { world ->
             lateinit var boss: GontaroEntity
             lateinit var brushUuid: UUID
+            lateinit var cameraTarget: BlockPos
             world.server.runOnServer(
                 FailableConsumer { server ->
                     // The controller creates the boss and its brush as soon as the content is visible.
@@ -35,7 +36,8 @@ class GontaroBrushBreathClientGameTest : FabricClientGameTest {
                     brushUuid = arena.allEntities.filterIsInstance<GontaroBrushEntity>().single().uuid
                     val player = world.connection.serverPlayer
                     player.setGameMode(GameType.SURVIVAL)
-                    player.teleportTo(arena, 8.0, 12.0, -20.0, emptySet(), 0f, 0f, false)
+                    player.teleportTo(arena, boss.x, boss.y + 11.0, boss.z - 14.0, emptySet(), 0f, 0f, false)
+                    cameraTarget = BlockPos.containing(boss.x, boss.y + 9.0, boss.z)
                 },
             )
             context.waitTick()
@@ -51,7 +53,7 @@ class GontaroBrushBreathClientGameTest : FabricClientGameTest {
                     if (!client.gui.hud.isHidden) client.gui.hud.toggle()
                 },
             )
-            context.input.lookAt(BlockPos(8, 10, 8))
+            context.input.lookAt(cameraTarget)
             world.connection.waitForChunksRender()
             context.waitFor(
                 Predicate { client -> client.level?.entitiesForRendering()?.any { it.uuid == brushUuid } == true },

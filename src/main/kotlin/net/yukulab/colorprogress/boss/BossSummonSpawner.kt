@@ -22,13 +22,13 @@ import kotlin.math.sin
 
 object BossSummonSpawner {
     const val SUMMON_TAG = "colorprogress.boss_summon"
+    internal const val RIDER_TAG_PREFIX = "colorprogress.boss_rider."
+    private const val SPAWN_RADIUS = 10.0
 
     fun spawn(arena: ServerLevel, boss: GontaroEntity, phase: BossPhase): List<Entity> {
         if (phase.tntFlood) return BossTntWaves.spawn(arena, 0)
         val entities = mutableListOf<Entity>()
         val count = AutoConfig.getConfigHolder(ModConfig::class.java).config.gontaro.summonCount.coerceAtLeast(1)
-        val total = phase.summons.sumOf { it.countMultiplier * count }
-        var index = 0
         fun createGroup(spec: BossSummon, position: Vec3): Entity {
             val entity = BuiltInRegistries.ENTITY_TYPE.getValue(spec.entityTypeId).create(arena, EntitySpawnReason.EVENT)
                 ?: error("Cannot create summon ${spec.entityTypeId}")
@@ -42,24 +42,19 @@ object BossSummonSpawner {
             entity.addTag(SUMMON_TAG)
             if (entity is Mob) entity.setPersistenceRequired()
             // Vanilla uses passenger insertion order for front (Husk) and rear (Parched) seats.
-            for (passenger in spec.passengers) {
+            for ((seat, passenger) in spec.passengers.withIndex()) {
                 val rider = createGroup(passenger, position)
                 check(rider.startRiding(entity, true, false)) { "Cannot mount ${passenger.entityTypeId} on ${spec.entityTypeId}" }
+                // Entity tags persist across saves, including when a rider has dismounted.
+                entity.addTag("$RIDER_TAG_PREFIX$seat.${rider.uuid}")
             }
             return entity
         }
         try {
-            for (spec in phase.summons) {
-                repeat(count * spec.countMultiplier) {
-                    val angle = 2 * PI * index++ / total
-                    createGroup(
-                        spec,
-                        Vec3(
-                            BossArenaGeometry.clampSpawnCoordinate(boss.x + 10 * cos(angle)),
-                            2.0,
-                            BossArenaGeometry.clampSpawnCoordinate(boss.z + 10 * sin(angle)),
-                        ),
-                    )
+            for ((groupIndex, spec) in phase.summons.withIndex()) {
+                val groupSize = count * spec.countMultiplier / spec.countDivisor
+                repeat(groupSize) { index ->
+                    createGroup(spec, ringPosition(boss, index, groupSize, groupIndex, phase.summons.size))
                 }
             }
             entities.forEach { check(arena.addFreshEntity(it)) { "Cannot add summon ${it.type} to arena" } }
@@ -68,6 +63,16 @@ object BossSummonSpawner {
             entities.asReversed().forEach { it.discard() }
             throw failure
         }
+    }
+
+    /** Spread each species around the full circle, with an offset between species. */
+    internal fun ringPosition(boss: GontaroEntity, index: Int, count: Int, groupIndex: Int, groupCount: Int): Vec3 {
+        val angle = 2 * PI * (index + groupIndex.toDouble() / groupCount) / count
+        // Shift the whole ring when handling a legacy/off-center boss; clamping individual
+        // points collapses several summons onto the same wall-adjacent coordinates.
+        val centerX = boss.x.coerceIn(BossArenaGeometry.SPAWN_MIN + SPAWN_RADIUS, BossArenaGeometry.SPAWN_MAX - SPAWN_RADIUS)
+        val centerZ = boss.z.coerceIn(BossArenaGeometry.SPAWN_MIN + SPAWN_RADIUS, BossArenaGeometry.SPAWN_MAX - SPAWN_RADIUS)
+        return Vec3(centerX + SPAWN_RADIUS * cos(angle), BossArenaGeometry.MIN_ENTITY_Y + 1.0, centerZ + SPAWN_RADIUS * sin(angle))
     }
 
     fun applyFlags(entity: Entity, flags: SummonFlags, arena: ServerLevel) {

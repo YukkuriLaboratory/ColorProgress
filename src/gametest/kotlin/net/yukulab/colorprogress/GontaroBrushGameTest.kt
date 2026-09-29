@@ -4,10 +4,13 @@ import com.mojang.authlib.GameProfile
 import io.netty.channel.embedded.EmbeddedChannel
 import me.shedaniel.autoconfig.AutoConfig
 import net.fabricmc.fabric.api.gametest.v1.GameTest
+import net.minecraft.core.particles.ParticleTypes
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.network.Connection
 import net.minecraft.network.protocol.PacketFlow
+import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket
+import net.minecraft.network.protocol.game.ClientboundSoundPacket
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket
 import net.minecraft.resources.Identifier
 import net.minecraft.server.level.ClientInformation
@@ -15,6 +18,7 @@ import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.server.network.CommonListenerCookie
 import net.minecraft.server.network.ServerGamePacketListenerImpl
+import net.minecraft.sounds.SoundSource
 import net.minecraft.world.entity.EntityTypes
 import net.minecraft.world.entity.item.ItemEntity
 import net.minecraft.world.entity.projectile.arrow.Arrow
@@ -136,12 +140,122 @@ class GontaroBrushGameTest {
         }
     }
 
+    @GameTest
+    fun repeatedBrushHitsRespectFixedPauseAndPostPauseCooldown(helper: GameTestHelper) = encounter(helper) { arena, state ->
+        state.fightActive = true
+        val brush = brushes(arena).single()
+        val config = AutoConfig.getConfigHolder(ModConfig::class.java).config.gontaro
+        val previousPause = config.breathStopTicks
+        val previousCooldown = config.breathStopCooldownTicks
+        try {
+            config.breathStopTicks = 6
+            config.breathStopCooldownTicks = 8
+            val arrow = Arrow(EntityTypes.ARROW, arena)
+            fun hit() = check(brush.hurtServer(arena, arena.damageSources().arrow(arrow, null), 1f))
+            brush.tick()
+            hit()
+            val stoppedPosition = brush.position()
+            val stoppedOrbit = brush.orbitTicks()
+            repeat(2) { brush.tick() }
+            hit()
+            repeat(3) { brush.tick() }
+            check(brush.isBreathPaused()) { "The configured six-tick stop must not finish early" }
+            brush.tick()
+            check(!brush.isBreathPaused()) { "A second hit must not extend the original six-tick stop" }
+            check(brush.position() == stoppedPosition && brush.orbitTicks() == stoppedOrbit) {
+                "The whole brush, including its bobbing, must stay stationary during the stop"
+            }
+            repeat(8) { elapsed ->
+                hit()
+                check(!brush.isBreathPaused()) { "Cooldown must reject interruption at tick $elapsed/8" }
+                brush.tick()
+            }
+            check(brush.orbitTicks() == stoppedOrbit + 8) { "The brush orbit must resume during the cooldown" }
+            hit()
+            check(brush.isBreathPaused()) { "A projectile must interrupt the brush again after all cooldown ticks" }
+            // A manually edited negative cooldown is treated as zero and can never permanently lock the brush.
+            config.breathStopCooldownTicks = -1
+            repeat(6) { brush.tick() }
+            hit()
+            check(brush.isBreathPaused()) { "Nonpositive cooldown must allow immediate re-interruption after the stop" }
+            println("Gontaro brush interruption: stop=6, cooldown=8, no extension, orbit frozen/resumed, negative cooldown=0")
+        } finally {
+            config.breathStopTicks = previousPause
+            config.breathStopCooldownTicks = previousCooldown
+        }
+    }
+
+    @GameTest
+    fun brushHitsSendSharedSoundAndParticlesEvenDuringPauseAndCooldown(helper: GameTestHelper) = encounter(helper) { arena, state ->
+        state.fightActive = true
+        val brush = brushes(arena).single()
+        brush.tick()
+        val channels = mutableListOf<EmbeddedChannel>()
+        val shooter = serverPlayer(arena, channels)
+        val observer = serverPlayer(arena, channels)
+        val listeners = listOf(shooter, observer)
+        val playerList = arena.server.playerList.players
+        listeners.forEach { check(playerList.add(it)) }
+        shooter.setPos(brush.x + 5.0, brush.y, brush.z)
+        observer.setPos(brush.x + 24.0, brush.y, brush.z)
+        val config = AutoConfig.getConfigHolder(ModConfig::class.java).config.gontaro
+        val previousPause = config.breathStopTicks
+        val previousCooldown = config.breathStopCooldownTicks
+        try {
+            config.breathStopTicks = 2
+            config.breathStopCooldownTicks = 3
+            channels.forEach(::receivedPackets)
+            check(!brush.hurtServer(arena, arena.damageSources().generic(), 1f))
+            check(channels.all { receivedPackets(it).isEmpty() }) { "Non-projectile damage must not send brush-hit effects" }
+            val arrow = Arrow(EntityTypes.ARROW, arena)
+            for (stage in listOf("initial", "paused", "cooldown")) {
+                if (stage == "cooldown") repeat(2) { brush.tick() }
+                check(brush.hurtServer(arena, arena.damageSources().arrow(arrow, shooter), 1f))
+                check(brush.isBreathPaused() == (stage != "cooldown"))
+                channels.forEachIndexed { index, channel ->
+                    val packets = receivedPackets(channel)
+                    val sound = packets.filterIsInstance<ClientboundSoundPacket>().single()
+                    val particles = packets.filterIsInstance<ClientboundLevelParticlesPacket>().single()
+                    check(sound.sound.unwrapKey().orElseThrow().identifier().toString() == "minecraft:block.amethyst_block.hit")
+                    check(sound.source == SoundSource.HOSTILE && sound.volume == 2.0f && sound.pitch == 1.4f)
+                    check(particles.particle() == ParticleTypes.CRIT && particles.count() == 16 && particles.alwaysShow())
+                    check(
+                        particles.x() == brush.x && particles.y() == brush.y + GontaroBrushEntity.SPRITE_VERTICAL_OFFSET &&
+                            particles.z() == brush.z,
+                    )
+                    check(
+                        kotlin.math.abs(sound.x - particles.x().toFloat()) <= 0.125f &&
+                            kotlin.math.abs(sound.y - particles.y().toFloat()) <= 0.125f &&
+                            kotlin.math.abs(sound.z - particles.z().toFloat()) <= 0.125f,
+                    )
+                    println("Gontaro brush hit: stage=$stage, listener=$index, sound=${sound.sound}, particles=${particles.count()}")
+                }
+            }
+        } finally {
+            config.breathStopTicks = previousPause
+            config.breathStopCooldownTicks = previousCooldown
+            listeners.forEach {
+                playerList.remove(it)
+                it.discard()
+            }
+            channels.forEach { it.finishAndReleaseAll() }
+        }
+    }
+
+    private fun receivedPackets(channel: EmbeddedChannel): List<Any> {
+        channel.runPendingTasks()
+        val packets = mutableListOf<Any>()
+        while (true) packets += channel.readOutbound<Any>() ?: break
+        return packets
+    }
+
     /** Same condensed server player recipe the combat game tests use. */
-    private fun serverPlayer(arena: ServerLevel): ServerPlayer {
+    private fun serverPlayer(arena: ServerLevel, channels: MutableList<EmbeddedChannel>? = null): ServerPlayer {
         val player =
             ServerPlayer(arena.server, arena, GameProfile(java.util.UUID.randomUUID(), "brushFighter"), ClientInformation.createDefault())
         val connection = Connection(PacketFlow.SERVERBOUND)
-        EmbeddedChannel(connection)
+        val channel = EmbeddedChannel(connection)
+        channels?.add(channel)
         player.connection = ServerGamePacketListenerImpl(
             arena.server,
             connection,
@@ -154,6 +268,25 @@ class GontaroBrushGameTest {
         player.connection.handleAcceptPlayerLoad(ServerboundPlayerLoadedPacket())
         check(player.connection.hasClientLoaded())
         return player
+    }
+
+    @GameTest
+    fun brushCompletesOneOrbitEveryTenSeconds(helper: GameTestHelper) = encounter(helper) { arena, _ ->
+        val boss = requireNotNull(bosses(arena).singleOrNull())
+        val brush = requireNotNull(brushes(arena).singleOrNull())
+        brush.tick()
+        val initial = brush.position().subtract(boss.position())
+        for (quarter in 1..4) {
+            repeat(50) { brush.tick() }
+            val angle = quarter * Math.PI / 2.0
+            val expectedX = initial.x * kotlin.math.cos(angle) - initial.z * kotlin.math.sin(angle)
+            val expectedZ = initial.x * kotlin.math.sin(angle) + initial.z * kotlin.math.cos(angle)
+            val actual = brush.position().subtract(boss.position())
+            println("Gontaro brush orbit: ticks=${quarter * 50}, offset=$actual, expected=($expectedX,$expectedZ)")
+            check(kotlin.math.abs(actual.x - expectedX) < 1.0e-6 && kotlin.math.abs(actual.z - expectedZ) < 1.0e-6) {
+                "Brush must complete a quarter orbit every 50 ticks: quarter=$quarter, offset=$actual"
+            }
+        }
     }
 
     @GameTest

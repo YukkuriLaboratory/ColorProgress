@@ -2,6 +2,11 @@
 
 #include "/lib/colorprogress_classify.glsl"
 
+#ifdef COLORPROGRESS_SOURCE_FARM_ANIMAL
+#include "/lib/colorprogress_entity_classify.glsl"
+uniform int entityId;
+#endif
+
 flat in int colorprogressId;
 
 #ifdef COLORPROGRESS_SOURCE_BLOCK_ENTITY
@@ -40,6 +45,16 @@ void main() {
     int id = colorprogressId >= 0 ? colorprogressId : currentRenderedItemId;
 #else
     int id = colorprogressId;
+#endif
+#ifdef COLORPROGRESS_SOURCE_FARM_ANIMAL
+    // Equipment/items keep their explicit item classification; species ownership
+    // applies only to unclassified entity model fragments.
+    bool classifiedItem = id == COLORPROGRESS_ALTAR_ID ||
+        (id >= COLORPROGRESS_COLOR_ID_BASE && id < COLORPROGRESS_COLOR_ID_BASE + COLORPROGRESS_COLOR_COUNT);
+    if (!classifiedItem && colorprogressApplyFarmAnimal(entityId, color)) {
+        colorprogressData = vec4(0.0, 1.0, 0.0, 1.0);
+        return;
+    }
 #endif
     vec2 flags = colorprogressApply(id, color);
     colorprogressData = vec4(flags.x, flags.y, 0.0, 1.0);

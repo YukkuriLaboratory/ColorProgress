@@ -64,8 +64,14 @@ class ConfigLangClientGameTest : FabricClientGameTest {
             Translation("option.gontaro.breathStopTicks", "Breath stop after brush hit (ticks)", "筆に矢を当てた後のブレス停止時間"),
             Translation(
                 "option.gontaro.breathStopTicks.@Tooltip",
-                "Whenever a projectile hits the orbiting brush",
+                "When a projectile hits the orbiting brush outside its interruption cooldown",
                 "周回する筆に矢などの投射物が当たると",
+            ),
+            Translation("option.gontaro.breathStopCooldownTicks", "Brush interruption cooldown (ticks)", "筆の再中断クールタイム(tick)"),
+            Translation(
+                "option.gontaro.breathStopCooldownTicks.@Tooltip",
+                "After the breath stop ends",
+                "ブレス停止が終了してから",
             ),
             Translation("option.gontaro.maxHealth", "Boss max health", "ボスの最大体力"),
             Translation(
@@ -76,8 +82,8 @@ class ConfigLangClientGameTest : FabricClientGameTest {
             Translation("option.gontaro.summonCount", "Summoned mobs per species", "フェーズごとの各種召喚モブ数"),
             Translation(
                 "option.gontaro.summonCount.@Tooltip",
-                "Endermites, silverfish, pufferfish and bees use 5x; vexes and phantoms use 3x.",
-                "エンダーマイト・シルバーフィッシュ・フグ・ハチは5倍、ヴェックス・ファントムは3倍。",
+                "Endermites, silverfish, pufferfish and bees use 5x; vexes use 3x; phantoms use 2x; illusioners use half (rounded down).",
+                "エンダーマイト・シルバーフィッシュ・フグ・ハチは5倍、ヴェックスは3倍、ファントムは2倍、イリュージョナーは半分(端数切り捨て)。",
             ),
             Translation(
                 "option.gontaro.summonCount.@Tooltip",

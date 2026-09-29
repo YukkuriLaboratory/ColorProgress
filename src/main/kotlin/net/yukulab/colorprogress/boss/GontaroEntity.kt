@@ -103,10 +103,10 @@ class GontaroEntity(type: EntityType<out GontaroEntity>, level: Level) : Mob(typ
                 origin.x,
                 origin.y,
                 origin.z,
-                SoundEvents.SPLASH_POTION_THROW,
+                SoundEvents.BUCKET_FILL,
                 SoundSource.HOSTILE,
-                1.0f,
-                0.9f + random.nextFloat() * 0.3f,
+                2.0f,
+                1.2f,
             )
             breath
         } else {

@@ -4,6 +4,7 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest
 import net.minecraft.core.BlockPos
 import net.minecraft.core.component.DataComponents
 import net.minecraft.gametest.framework.GameTestHelper
+import net.minecraft.world.effect.MobEffectInstance
 import net.minecraft.world.effect.MobEffects
 import net.minecraft.world.entity.AreaEffectCloud
 import net.minecraft.world.entity.EntityTypes
@@ -36,6 +37,39 @@ class GontaroBreathGameTest {
             check(player.getEffect(MobEffects.LEVITATION)?.duration == 80) {
                 "White breath must grant four seconds of levitation, leaving time before the next default breath"
             }
+            check(player.health == 14f)
+        }
+    }
+
+    @GameTest
+    fun pinkBreathClearsAllStatusEffectsAndStillDealsSixDamage(helper: GameTestHelper) {
+        impact(helper, BossPhase.PINK, preparePlayer = { player ->
+            player.addEffect(MobEffectInstance(MobEffects.SPEED, 600, 0))
+            player.addEffect(MobEffectInstance(MobEffects.SPEED, 200, 1))
+            player.addEffect(MobEffectInstance(MobEffects.NIGHT_VISION, 600))
+            player.addEffect(MobEffectInstance(MobEffects.POISON, 600))
+            player.addEffect(MobEffectInstance(MobEffects.UNLUCK, 600))
+            check(player.activeEffects.size == 4)
+        }) { cloud, player ->
+            check(checkNotNull(cloud.get(DataComponents.POTION_CONTENTS)).allEffects.none())
+            check(player.activeEffects.isEmpty()) { "Pink breath must remove beneficial, harmful and hidden status effects" }
+            check(!player.hasEffect(MobEffects.UNLUCK)) { "Pink breath must not apply unluck" }
+            check(player.health == 14f) { "Clearing effects must retain six points of base breath damage" }
+        }
+    }
+
+    @GameTest
+    fun blueBreathKeepsBlindness(helper: GameTestHelper) {
+        impact(helper, BossPhase.BLUE) { _, player ->
+            check(player.hasEffect(MobEffects.BLINDNESS) && !player.hasEffect(MobEffects.DARKNESS))
+            check(player.health == 14f)
+        }
+    }
+
+    @GameTest
+    fun purpleBreathKeepsDarkness(helper: GameTestHelper) {
+        impact(helper, BossPhase.PURPLE) { _, player ->
+            check(player.hasEffect(MobEffects.DARKNESS) && !player.hasEffect(MobEffects.BLINDNESS))
             check(player.health == 14f)
         }
     }
@@ -185,12 +219,18 @@ class GontaroBreathGameTest {
         helper.succeed()
     }
 
-    private fun impact(helper: GameTestHelper, phase: BossPhase, verify: (AreaEffectCloud, Player) -> Unit) {
+    private fun impact(
+        helper: GameTestHelper,
+        phase: BossPhase,
+        preparePlayer: (Player) -> Unit = {},
+        verify: (AreaEffectCloud, Player) -> Unit,
+    ) {
         val boss = helper.spawn(ModEntities.GONTARO, BlockPos(1, 30, 1))
         boss.setPhase(phase.number)
         val player = helper.makeMockPlayer(GameType.SURVIVAL)
         player.setPos(boss.x + 5, boss.eyeY - 0.5, boss.z)
         helper.level.addFreshEntity(player)
+        preparePlayer(player)
         val breath = checkNotNull(boss.fireBreathAt(player))
         check(breath.owner === boss && abs(breath.deltaMovement.length() - 2.4) < 1.0e-5)
         // Drive real movement/collision deterministically without player gravity between ticks.

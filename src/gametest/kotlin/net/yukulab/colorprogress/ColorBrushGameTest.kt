@@ -1,11 +1,20 @@
 package net.yukulab.colorprogress
 
+import com.mojang.authlib.GameProfile
+import io.netty.channel.embedded.EmbeddedChannel
 import net.fabricmc.fabric.api.gametest.v1.GameTest
 import net.minecraft.core.BlockPos
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.gametest.framework.GameTestHelper
+import net.minecraft.network.Connection
+import net.minecraft.network.protocol.PacketFlow
+import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket
 import net.minecraft.resources.Identifier
+import net.minecraft.server.level.ClientInformation
 import net.minecraft.server.level.ServerLevel
+import net.minecraft.server.level.ServerPlayer
+import net.minecraft.server.network.CommonListenerCookie
+import net.minecraft.server.network.ServerGamePacketListenerImpl
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.InteractionResult
 import net.minecraft.world.entity.Entity
@@ -19,17 +28,20 @@ import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.GameType
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.border.WorldBorder
+import net.minecraft.world.level.storage.ServerLevelData
 import net.minecraft.world.phys.Vec3
 import net.yukulab.colorprogress.boss.BossFightController
 import net.yukulab.colorprogress.boss.BossFightState
 import net.yukulab.colorprogress.boss.BossPhase
 import net.yukulab.colorprogress.boss.BossTntWaves
+import net.yukulab.colorprogress.boss.GontaroBrushEntity
 import net.yukulab.colorprogress.boss.GontaroEntity
 import net.yukulab.colorprogress.bossdim.ModBossDimension
 import net.yukulab.colorprogress.entity.ColorBrushEffectEntity
 import net.yukulab.colorprogress.portal.ToriiStructure
 import net.yukulab.colorprogress.registry.ModBlocks
 import net.yukulab.colorprogress.state.ColorProgressState
+import java.util.UUID
 
 class ColorBrushGameTest {
     private val brushId = Identifier.fromNamespaceAndPath("colorprogress", "color_brush")
@@ -62,6 +74,7 @@ class ColorBrushGameTest {
             state.fightActive = false
             state.currentPhase = 1
             state.phaseCumulativeDamage = 0f
+            state.transitionStage = 0
             state.summonAliveIds = emptySet()
             state.awaitingReentry = false
             state.bossContentUnlocked = unlocked
@@ -78,17 +91,44 @@ class ColorBrushGameTest {
     private fun win(arena: ServerLevel, state: BossFightState): Vec3 {
         BossFightController.start(arena.server)
         val boss = arena.allEntities.filterIsInstance<GontaroEntity>().single { !it.isRemoved }
-        val position = boss.position()
-        repeat(16) {
-            state.summonAliveIds.forEach { arena.getEntity(it)?.discard() }
-            state.summonAliveIds = emptySet()
-            // This fixture skips defeated summons; skip all completed TNT waves too.
-            if (state.currentPhase == BossPhase.RED.number) state.tntWavesSpawned = BossTntWaves.WAVE_COUNT
-            val arrow = Arrow(EntityTypes.ARROW, arena)
-            check(boss.hurtServer(arena, boss.damageSources().arrow(arrow, null), 1000f))
+        val player = ServerPlayer(arena.server, arena, GameProfile(UUID.randomUUID(), "victor"), ClientInformation.createDefault())
+        val connection = Connection(PacketFlow.SERVERBOUND)
+        val channel = EmbeddedChannel(connection)
+        player.connection = ServerGamePacketListenerImpl(
+            arena.server,
+            connection,
+            player,
+            CommonListenerCookie.createInitial(player.gameProfile, false),
+        )
+        player.setGameMode(GameType.SURVIVAL)
+        arena.addNewPlayer(player)
+        player.connection.handleAcceptPlayerLoad(ServerboundPlayerLoadedPacket())
+        val clock = arena.server.overworld().levelData as ServerLevelData
+        val previousTime = clock.gameTime
+        var dropPosition = Vec3(3.0, boss.y, 8.0)
+        try {
+            repeat(16) { phase ->
+                state.summonAliveIds.forEach { arena.getEntity(it)?.discard() }
+                state.summonAliveIds = emptySet()
+                // This fixture skips defeated summons; skip all completed TNT waves too.
+                if (state.currentPhase == BossPhase.RED.number) state.tntWavesSpawned = BossTntWaves.WAVE_COUNT
+                if (phase == 15) {
+                    dropPosition = arena.allEntities.filterIsInstance<GontaroBrushEntity>().firstOrNull()?.position() ?: dropPosition
+                }
+                val arrow = Arrow(EntityTypes.ARROW, arena)
+                check(boss.hurtServer(arena, boss.damageSources().arrow(arrow, null), 1000f))
+                if (state.transitionStage > 0) {
+                    clock.setGameTime(state.transitionStartTick + BossFightController.TRANSITION_TICKS)
+                    BossFightController.tick(arena.server)
+                }
+            }
+            check(!state.fightActive && state.defeatedOnce && boss.isRemoved)
+            return dropPosition
+        } finally {
+            player.discard()
+            channel.finishAndReleaseAll()
+            clock.setGameTime(previousTime)
         }
-        check(!state.fightActive && state.defeatedOnce && boss.isRemoved)
-        return position
     }
 
     private fun brushes(arena: ServerLevel) = arena.allEntities.filterIsInstance<ItemEntity>().filter {
@@ -104,7 +144,7 @@ class ColorBrushGameTest {
         val position = win(arena, state)
         val drops = brushes(arena)
         check(drops.size == 1) { "First victory must drop exactly one brush entity; got ${drops.size}" }
-        check(drops.single().item.count == 1 && drops.single().position() == Vec3(3.0, position.y, 8.0))
+        check(drops.single().item.count == 1 && drops.single().position() == position)
         check(drops.single().deltaMovement == Vec3.ZERO)
         val anchor = ToriiStructure.RETURN_ANCHOR
         check(anchor == BlockPos(8, 1, 8) && state.exitPortalPos == anchor) { "Return gate must start directly above the arena floor" }
@@ -120,7 +160,7 @@ class ColorBrushGameTest {
         check(!drop.isRemoved && drop.level() === arena && arena.getEntity(drop.uuid) === drop) {
             "The reward must remain in the arena after it falls and settles"
         }
-        check(drop.x == 3.0 && drop.z == 8.0 && drop.y >= 1.0 && drop.y < 1.5) {
+        check(drop.x == position.x && drop.z == position.z && drop.y >= 1.0 && drop.y < 1.5) {
             "The reward must settle on the arena floor away from the exit: ${drop.position()}"
         }
     }

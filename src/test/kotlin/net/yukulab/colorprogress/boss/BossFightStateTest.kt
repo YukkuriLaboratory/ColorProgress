@@ -30,6 +30,8 @@ class BossFightStateTest {
             bossContentUnlocked = true
             fightActive = true
             currentPhase = 16
+            transitionStage = 2
+            transitionStartTick = 1234L
             tntWavesSpawned = 2
             phaseCumulativeDamage = 123.5f
             summonAliveIds = setOf(UUID(1, 2), UUID(3, 4))
@@ -42,6 +44,8 @@ class BossFightStateTest {
         assertEquals(state.bossContentUnlocked, decoded.bossContentUnlocked)
         assertEquals(state.fightActive, decoded.fightActive)
         assertEquals(state.currentPhase, decoded.currentPhase)
+        assertEquals(state.transitionStage, decoded.transitionStage)
+        assertEquals(state.transitionStartTick, decoded.transitionStartTick)
         assertEquals(state.tntWavesSpawned, decoded.tntWavesSpawned)
         assertEquals(state.phaseCumulativeDamage, decoded.phaseCumulativeDamage)
         assertEquals(state.summonAliveIds, decoded.summonAliveIds)
@@ -53,6 +57,8 @@ class BossFightStateTest {
                 "boss_content_unlocked",
                 "fight_active",
                 "current_phase",
+                "transition_stage",
+                "transition_start_tick",
                 "tnt_waves_spawned",
                 "phase_cumulative_damage",
                 "summon_alive_ids",
@@ -76,6 +82,8 @@ class BossFightStateTest {
             assertFalse(state.fightActive)
             assertFalse(state.defeatedOnce)
             assertEquals(1, state.currentPhase)
+            assertEquals(0, state.transitionStage)
+            assertEquals(0L, state.transitionStartTick)
             assertEquals(0, state.tntWavesSpawned)
             assertEquals(0f, state.phaseCumulativeDamage)
             assertEquals(emptySet<UUID>(), state.summonAliveIds)
@@ -89,6 +97,7 @@ class BossFightStateTest {
         val state = BossFightState()
         val mutations: List<() -> Unit> = listOf(
             { state.bossContentUnlocked = true }, { state.fightActive = true },
+            { state.transitionStage = 1 }, { state.transitionStartTick = 10L },
             { state.tntWavesSpawned = 1 }, { state.currentPhase = 2 }, { state.phaseCumulativeDamage = 20f },
             { state.summonAliveIds = setOf(UUID(1, 2)) }, { state.defeatedOnce = true },
             { state.entryPortalPos = BlockPos(1, 2, 3) }, { state.exitPortalPos = BlockPos(4, 5, 6) },

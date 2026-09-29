@@ -39,7 +39,7 @@ class GontaroColorsClientGameTest : FabricClientGameTest {
                     boss.setYBodyRot(180f)
                     val player = world.connection.serverPlayer
                     player.setGameMode(GameType.CREATIVE)
-                    player.teleportTo(arena, 8.0, 10.0, -20.0, emptySet(), 0f, 0f, false)
+                    player.teleportTo(arena, 0.0, 10.0, -20.0, emptySet(), 0f, 0f, false)
                     player.abilities.flying = true
                     player.onUpdateAbilities()
                 },
@@ -56,12 +56,12 @@ class GontaroColorsClientGameTest : FabricClientGameTest {
                     client.options.fov().set(70)
                 },
             )
-            context.input.lookAt(BlockPos(8, 12, 8))
+            context.input.lookAt(BlockPos(0, 12, 0))
             world.connection.waitForChunksRender()
             fun setSceneShaderState(mask: Int, enabled: Boolean = true) {
                 setShaderState(context, mask, enabled)
                 world.connection.waitForChunksRender(false)
-                waitForSceneCompiledAndVisible(context, BlockPos(8, 7, 8))
+                waitForSceneCompiledAndVisible(context, BlockPos(0, 7, 0))
             }
             setSceneShaderState(0, false)
             val idle = readScreenshot(takeScreenshot(context, "gontaro-colors-idle"))
@@ -76,6 +76,7 @@ class GontaroColorsClientGameTest : FabricClientGameTest {
             verify("idle") {
                 check(boss.getSyncedPhase() == BossPhase.BLACK.number) { "Pre-start boss is not BLACK" }
                 assertBar(idle, BossPhase.BLACK)
+                assertDecoration(idle)
             }
             for (phase in BossPhase.entries) {
                 world.server.runOnServer(
@@ -170,6 +171,7 @@ class GontaroColorsClientGameTest : FabricClientGameTest {
             context.waitTicks(10)
             world.connection.waitForClientboundPackets()
             val half = readScreenshot(takeScreenshot(context, "gontaro-colors-half-health"))
+            verify("decorated half-health bar") { assertDecoration(half) }
             verify("progress and other bosses") {
                 val fill = Rgb.fromArgb(half.getRGB(half.width / 2 - 40, 14))
                 val empty = Rgb.fromArgb(half.getRGB(half.width / 2 + 40, 14))
@@ -184,6 +186,11 @@ class GontaroColorsClientGameTest : FabricClientGameTest {
             world.connection.waitForClientboundPackets()
             context.runOnClient(FailableConsumer { check(ClientBossAppearanceState.phaseFor(boss.uuid) == null) })
             val removed = readScreenshot(takeScreenshot(context, "gontaro-colors-removed"))
+            verify("decoration removed with boss") {
+                val remainingRope = goldRopePixels(removed)
+                println("Gontaro removed: rope pixels=$remainingRope")
+                check(remainingRope <= 5) { "Gontaro decoration remained after the boss was removed" }
+            }
             verify("removed boss") {
                 val remaining = Rgb.fromArgb(removed.getRGB(removed.width / 2, 14))
                 println("Gontaro removed: unrelated same-name bar=$remaining")
@@ -192,6 +199,27 @@ class GontaroColorsClientGameTest : FabricClientGameTest {
             world.server.runOnServer(FailableConsumer { other.removeAllPlayers() })
             check(failures.isEmpty()) { "Gontaro color failures:\n${failures.joinToString("\n")}" }
         }
+    }
+
+    private fun goldRopePixels(image: BufferedImage): Int {
+        val cx = image.width / 2
+        return (cx - 76..cx + 76 step 4).count { x ->
+            val top = Rgb.fromArgb(image.getRGB(x, 10))
+            top.red >= 130 && top.green >= 80 && top.red > top.green + 20 && top.green > top.blue + 20
+        }
+    }
+
+    private fun assertDecoration(image: BufferedImage) {
+        val cx = image.width / 2
+        val top = goldRopePixels(image)
+        val lower = (cx - 76..cx + 76 step 4).count { x ->
+            val rgb = Rgb.fromArgb(image.getRGB(x, 19))
+            rgb.red >= 130 && rgb.green >= 80 && rgb.red > rgb.green + 20 && rgb.green > rgb.blue + 20
+        }
+        val tassels = listOf(cx - 120, cx + 119).map { x -> Rgb.fromArgb(image.getRGB(x, 15)) }
+        println("Gontaro decoration: upper=$top lower=$lower tasselRGB=$tassels")
+        check(top >= 20 && lower >= 30) { "The gold rope must surround the HP gauge" }
+        check(tassels.all { it.red >= 130 && it.red > it.blue + 40 }) { "The boss bar must have gold end tassels" }
     }
 
     private fun assertBar(image: BufferedImage, phase: BossPhase) {

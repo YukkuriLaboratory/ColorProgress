@@ -4,8 +4,13 @@ import me.shedaniel.autoconfig.AutoConfig
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents
+import net.minecraft.core.registries.BuiltInRegistries
+import net.minecraft.network.protocol.game.ClientboundSoundPacket
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
+import net.minecraft.sounds.SoundEvent
+import net.minecraft.sounds.SoundEvents
+import net.minecraft.sounds.SoundSource
 import net.minecraft.tags.DamageTypeTags
 import net.minecraft.world.damagesource.DamageSource
 import net.minecraft.world.entity.Entity
@@ -24,6 +29,10 @@ import java.util.UUID
 
 /** SavedData owns the gate and damage budget; entity health is only the total encounter HP. */
 object BossFightController {
+    const val SKY_REVEAL_TICKS = 16
+    const val THUNDER_TICKS = 18
+    const val TRANSITION_TICKS = 20
+
     // Visibility promotion takes seconds; this generous bound only guards against stale saved UUIDs.
     private const val GRACE_TICKS = 1200L
     private data class TrackedSpawn(val entity: Entity, val spawnTick: Long, val reward: Boolean = false)
@@ -52,6 +61,7 @@ object BossFightController {
         state.fightActive = true
         state.awaitingReentry = false
         state.currentPhase = 1
+        state.transitionStage = 0
         state.phaseCumulativeDamage = 0f
         val boss = boss(arena) ?: newBoss(arena)
         val config = AutoConfig.getConfigHolder(ModConfig::class.java).config
@@ -80,6 +90,7 @@ object BossFightController {
         if (players.isEmpty()) {
             if (state.awaitingReentry) return
             clearSummons(arena, state)
+            state.transitionStage = 0
             state.currentPhase = 1
             state.phaseCumulativeDamage = 0f
             state.phaseStartTick = now(server)
@@ -95,6 +106,10 @@ object BossFightController {
         if (state.awaitingReentry) {
             state.awaitingReentry = false
             enterPhase(arena, state, boss)
+        }
+        if (state.transitionStage > 0) {
+            tickTransition(arena, state, boss)
+            return
         }
         prune(arena, state)
         if (now(server) % BossSummonMaintainer.MAINTENANCE_INTERVAL == 0L) {
@@ -115,7 +130,7 @@ object BossFightController {
             }
             state.tntWavesSpawned++
         }
-        boss.setBarrierActive(gateClosed(state))
+        updateBarrier(arena, state, boss)
         boss.setPhase(state.currentPhase)
         if (elapsed > 0 && elapsed % config.gontaro.breathIntervalTicks.coerceAtLeast(1) == 0L &&
             brush(arena)?.isBreathPaused() != true
@@ -137,7 +152,7 @@ object BossFightController {
             return false
         }
         prune(arena, state)
-        boss.setBarrierActive(gateClosed(state))
+        updateBarrier(arena, state, boss)
         if (gateClosed(state) ||
             (!source.`is`(DamageTypeTags.IS_PROJECTILE) && source.isDirect)
         ) {
@@ -156,9 +171,10 @@ object BossFightController {
                 if (wasFirstDefeat) rewardFirstVictory(arena, state, boss)
                 boss.discard()
             } else {
-                state.currentPhase++
-                state.phaseCumulativeDamage = 0f
-                enterPhase(arena, state, boss)
+                state.transitionStartTick = now(arena.server)
+                state.transitionStage = 1
+                boss.setBarrierActive(true)
+                playCue(arena, SoundEvents.PORTAL_TRIGGER, 0.8f)
             }
         }
         return true
@@ -184,7 +200,48 @@ object BossFightController {
         }
     }
 
+    private fun tickTransition(arena: ServerLevel, state: BossFightState, boss: GontaroEntity) {
+        boss.setBarrierActive(true)
+        val elapsed = now(arena.server) - state.transitionStartTick
+        if (elapsed >= SKY_REVEAL_TICKS && state.transitionStage == 1) {
+            state.currentPhase++
+            state.phaseCumulativeDamage = 0f
+            boss.setPhase(state.currentPhase)
+            state.transitionStage = 2
+        }
+        if (elapsed >= THUNDER_TICKS && state.transitionStage == 2) {
+            playCue(arena, SoundEvents.LIGHTNING_BOLT_THUNDER, 1.0f)
+            state.transitionStage = 3
+        }
+        if (elapsed >= TRANSITION_TICKS) enterPhase(arena, state, boss)
+    }
+
+    private fun updateBarrier(arena: ServerLevel, state: BossFightState, boss: GontaroEntity) {
+        val closed = gateClosed(state)
+        if (boss.isBarrierActive() && !closed) playCue(arena, SoundEvents.GLASS_BREAK, 0.7f)
+        boss.setBarrierActive(closed)
+    }
+
+    /** Every arena listener receives the cue at their own position, even across the arena. */
+    private fun playCue(arena: ServerLevel, sound: SoundEvent, pitch: Float) {
+        arena.players().forEach { player ->
+            player.connection.send(
+                ClientboundSoundPacket(
+                    BuiltInRegistries.SOUND_EVENT.wrapAsHolder(sound),
+                    SoundSource.HOSTILE,
+                    player.x,
+                    player.y,
+                    player.z,
+                    1.0f,
+                    pitch,
+                    arena.random.nextLong(),
+                ),
+            )
+        }
+    }
+
     private fun enterPhase(arena: ServerLevel, state: BossFightState, boss: GontaroEntity) {
+        state.transitionStage = 0
         state.phaseStartTick = now(arena.server)
         state.tntWavesSpawned = if (state.currentPhase == BossPhase.RED.number) 1 else 0
         boss.setPhase(state.currentPhase)
@@ -192,14 +249,15 @@ object BossFightController {
             tracked[it.uuid] = TrackedSpawn(it, state.phaseStartTick)
             it.uuid
         }
-        boss.setBarrierActive(gateClosed(state))
+        updateBarrier(arena, state, boss)
     }
 
-    private fun gateClosed(state: BossFightState): Boolean = state.summonAliveIds.isNotEmpty() ||
+    private fun gateClosed(state: BossFightState): Boolean = state.transitionStage > 0 || state.awaitingReentry ||
+        state.summonAliveIds.isNotEmpty() ||
         (state.currentPhase == BossPhase.RED.number && state.tntWavesSpawned < BossTntWaves.WAVE_COUNT)
 
     private fun newBoss(arena: ServerLevel): GontaroEntity = GontaroEntity(ModEntities.GONTARO, arena).also {
-        it.setPos(8.0, 7.0, 8.0)
+        it.setPos(0.0, 7.0, 0.0)
         it.setPhase(BossPhase.BLACK.number)
         val config = AutoConfig.getConfigHolder(ModConfig::class.java).config
         val maxHealth = config.gontaro.maxHealth.coerceAtLeast(1)
@@ -208,7 +266,12 @@ object BossFightController {
         arena.addFreshEntity(it)
     }
 
-    private fun boss(arena: ServerLevel): GontaroEntity? = arena.allEntities.filterIsInstance<GontaroEntity>().firstOrNull { it.isAlive }
+    private fun boss(arena: ServerLevel): GontaroEntity? {
+        val boss = arena.allEntities.filterIsInstance<GontaroEntity>().firstOrNull { it.isAlive } ?: return null
+        // Recenter saved encounters too, while preserving the current hover height.
+        if (boss.x != 0.0 || boss.z != 0.0) boss.setPos(0.0, boss.y, 0.0)
+        return boss
+    }
 
     private fun ensureBrush(arena: ServerLevel) {
         if (brush(arena) != null) return

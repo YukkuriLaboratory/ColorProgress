@@ -1,9 +1,12 @@
 package net.yukulab.colorprogress.boss
 
 import me.shedaniel.autoconfig.AutoConfig
+import net.minecraft.core.particles.ParticleTypes
 import net.minecraft.network.syncher.EntityDataSerializers
 import net.minecraft.network.syncher.SynchedEntityData
 import net.minecraft.server.level.ServerLevel
+import net.minecraft.sounds.SoundEvents
+import net.minecraft.sounds.SoundSource
 import net.minecraft.tags.DamageTypeTags
 import net.minecraft.world.damagesource.DamageSource
 import net.minecraft.world.entity.Entity
@@ -31,10 +34,11 @@ class GontaroBrushEntity(type: EntityType<out GontaroBrushEntity>, level: Level)
 
     fun getColorState(): Int = entityData.get(COLOR_STATE)
 
-    /** True while projectile hits keep breaths suppressed. Reduced once per server brush tick. */
+    /** True during the fixed interruption window. Additional hits do not extend it. */
     fun isBreathPaused(): Boolean = breathPauseTicks > 0
 
     private var breathPauseTicks = 0
+    private var breathStopCooldownTicks = 0
 
     private fun setColorState(color: Int) {
         if (entityData.get(COLOR_STATE) != color) entityData.set(COLOR_STATE, color)
@@ -53,9 +57,18 @@ class GontaroBrushEntity(type: EntityType<out GontaroBrushEntity>, level: Level)
             return
         }
         setColorState(if (BossFightState.get(server.server).fightActive) boss.getSyncedPhase() else 0)
-        applyOrbitPosition(boss)
-        orbitTick++
-        if (breathPauseTicks > 0) breathPauseTicks--
+        if (isBreathPaused()) {
+            // Freeze both the orbit and bobbing as shared visual feedback without changing shader colors.
+            breathPauseTicks--
+            if (breathPauseTicks == 0) {
+                breathStopCooldownTicks = AutoConfig.getConfigHolder(ModConfig::class.java).config.gontaro
+                    .breathStopCooldownTicks.coerceAtLeast(0)
+            }
+        } else {
+            applyOrbitPosition(boss)
+            orbitTick++
+            if (breathStopCooldownTicks > 0) breathStopCooldownTicks--
+        }
         deltaMovement = Vec3.ZERO
     }
 
@@ -103,8 +116,13 @@ class GontaroBrushEntity(type: EntityType<out GontaroBrushEntity>, level: Level)
     override fun hurtServer(level: ServerLevel, source: DamageSource, damage: Float): Boolean {
         val server = level.server
         if (!source.`is`(DamageTypeTags.IS_PROJECTILE) || !BossFightState.get(server).fightActive) return false
-        // Every fresh hit reopens the full stop window; the in-memory pause dies with the brush respawn.
-        breathPauseTicks = AutoConfig.getConfigHolder(ModConfig::class.java).config.gontaro.breathStopTicks.coerceAtLeast(1)
+        val hitY = y + SPRITE_VERTICAL_OFFSET
+        // Even a hit during the pause/cooldown must be recognizable to the shooter and nearby players.
+        level.playSound(null, x, hitY, z, SoundEvents.AMETHYST_BLOCK_HIT, SoundSource.HOSTILE, 2.0f, 1.4f)
+        level.sendParticles(ParticleTypes.CRIT, true, true, x, hitY, z, 16, 0.35, 0.35, 0.35, 0.15)
+        if (!isBreathPaused() && breathStopCooldownTicks == 0) {
+            breathPauseTicks = AutoConfig.getConfigHolder(ModConfig::class.java).config.gontaro.breathStopTicks.coerceAtLeast(1)
+        }
         return true
     }
     override fun canBeCollidedWith(other: Entity?): Boolean = false
@@ -137,7 +155,7 @@ class GontaroBrushEntity(type: EntityType<out GontaroBrushEntity>, level: Level)
         const val ORBIT_RADIUS = 4.5
         const val HOVER_HEIGHT = 3.5
         const val BOB_AMPLITUDE = 0.7
-        const val ORBIT_PERIOD_TICKS = 400
+        const val ORBIT_PERIOD_TICKS = 200
         const val SPRITE_SIZE = 2.5
         const val SPRITE_VERTICAL_OFFSET = -HOVER_HEIGHT * 0.25
         private val HITBOX_HORIZONTAL_RADIUS = SPRITE_SIZE / 2.0 * sqrt(2.0)

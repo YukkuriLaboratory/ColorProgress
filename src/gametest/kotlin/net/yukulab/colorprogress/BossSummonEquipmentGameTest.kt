@@ -26,6 +26,8 @@ import net.yukulab.colorprogress.state.ColorProgressState
 class BossSummonEquipmentGameTest {
     @GameTest
     fun allPhaseWeaponsWithoutArmorAndLootAreCorrect(helper: GameTestHelper) = withArena(helper) { arena, boss ->
+        // BLUE halves this count, so use two to exercise illusioner equipment too.
+        AutoConfig.getConfigHolder(ModConfig::class.java).config.gontaro.summonCount = 2
         val expectedWeapons: Map<EntityType<*>, Item> = mapOf(
             EntityTypes.ZOMBIE to Items.DIAMOND_SWORD,
             EntityTypes.BOGGED to Items.BOW,
