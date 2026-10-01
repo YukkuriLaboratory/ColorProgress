@@ -7,6 +7,9 @@ import net.minecraft.world.phys.Vec3
 object BossArenaGeometry {
     const val PLAYABLE_MIN = -17
     const val PLAYABLE_MAX = 17
+
+    // The floor blocks -17..17 occupy [-17, 18] in entity coordinates.
+    val CENTER_XZ = (PLAYABLE_MIN + PLAYABLE_MAX + 1) / 2.0
     const val WALL_MIN = PLAYABLE_MIN - 1
     const val WALL_MAX = PLAYABLE_MAX + 1
     const val FLOOR_Y = 0

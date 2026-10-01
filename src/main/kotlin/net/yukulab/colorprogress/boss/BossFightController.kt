@@ -20,6 +20,7 @@ import net.minecraft.world.entity.monster.cubemob.Slime
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.GameType
 import net.yukulab.colorprogress.ModConfig
+import net.yukulab.colorprogress.bossdim.BossArenaGeometry
 import net.yukulab.colorprogress.bossdim.ModBossDimension
 import net.yukulab.colorprogress.portal.ToriiStructure
 import net.yukulab.colorprogress.registry.ModBlocks
@@ -257,7 +258,7 @@ object BossFightController {
         (state.currentPhase == BossPhase.RED.number && state.tntWavesSpawned < BossTntWaves.WAVE_COUNT)
 
     private fun newBoss(arena: ServerLevel): GontaroEntity = GontaroEntity(ModEntities.GONTARO, arena).also {
-        it.setPos(0.0, 7.0, 0.0)
+        it.setPos(BossArenaGeometry.CENTER_XZ, 7.0, BossArenaGeometry.CENTER_XZ)
         it.setPhase(BossPhase.BLACK.number)
         val config = AutoConfig.getConfigHolder(ModConfig::class.java).config
         val maxHealth = config.gontaro.maxHealth.coerceAtLeast(1)
@@ -269,7 +270,9 @@ object BossFightController {
     private fun boss(arena: ServerLevel): GontaroEntity? {
         val boss = arena.allEntities.filterIsInstance<GontaroEntity>().firstOrNull { it.isAlive } ?: return null
         // Recenter saved encounters too, while preserving the current hover height.
-        if (boss.x != 0.0 || boss.z != 0.0) boss.setPos(0.0, boss.y, 0.0)
+        if (boss.x != BossArenaGeometry.CENTER_XZ || boss.z != BossArenaGeometry.CENTER_XZ) {
+            boss.setPos(BossArenaGeometry.CENTER_XZ, boss.y, BossArenaGeometry.CENTER_XZ)
+        }
         return boss
     }
 

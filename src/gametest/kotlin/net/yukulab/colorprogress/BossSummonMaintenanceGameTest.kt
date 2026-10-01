@@ -64,7 +64,7 @@ class BossSummonMaintenanceGameTest {
             state.awaitingReentry = false
             state.phaseStartTick = gameTime
             val boss = GontaroEntity(ModEntities.GONTARO, arena)
-            boss.setPos(0.0, 7.0, 0.0)
+            boss.setPos(BossArenaGeometry.CENTER_XZ, 7.0, BossArenaGeometry.CENTER_XZ)
             check(arena.addFreshEntity(boss))
             action(arena, state, boss)
         } finally {
@@ -275,7 +275,9 @@ class BossSummonMaintenanceGameTest {
             vex.deltaMovement = Vec3(0.0, 0.5, 0.0)
             BossSummonMaintainer.maintain(arena, boss, setOf(vex.uuid), emptyList())
             check(vex.y < 3.0) { "T-C2: gross escape must teleport to ground ring, y=${vex.y}" }
-            check(abs(vex.x * vex.x + vex.z * vex.z - 100.0) < 0.001)
+            val dx = vex.x - BossArenaGeometry.CENTER_XZ
+            val dz = vex.z - BossArenaGeometry.CENTER_XZ
+            check(abs(dx * dx + dz * dz - 100.0) < 0.001)
             check(BossArenaGeometry.contains(vex.boundingBox))
             check(vex.deltaMovement == Vec3.ZERO) { "T-C2: teleport must clear velocity" }
             vex.discard()

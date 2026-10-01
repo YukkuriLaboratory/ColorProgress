@@ -107,6 +107,7 @@ class BossSummonCountGameTest {
     @GameTest
     fun eachSpeciesSpansFullRingWithoutBoundaryCollisions(helper: GameTestHelper) = helper.whenBossArenaReady {
         val phases = listOf(BossPhase.MAGENTA, BossPhase.LIGHT_GRAY, BossPhase.YELLOW, BossPhase.WHITE, BossPhase.LIME)
+        val center = BossArenaGeometry.CENTER_XZ
         for (count in listOf(3, 4, 7)) {
             for (phase in phases) {
                 var previousPositions: Map<EntityType<*>, List<Pair<Double, Double>>>? = null
@@ -115,10 +116,12 @@ class BossSummonCountGameTest {
                         val species = entities.groupBy { it.type }
                         for ((type, group) in species) {
                             // Independent geometric checks catch contiguous species arcs and wall clamping.
-                            check(abs(group.map { it.x }.average()) <= 0.75 && abs(group.map { it.z }.average()) <= 0.75) {
+                            val meanX = group.map { it.x }.average()
+                            val meanZ = group.map { it.z }.average()
+                            check(abs(meanX - center) <= 0.75 && abs(meanZ - center) <= 0.75) {
                                 "$phase/$type must surround the arena center"
                             }
-                            val angles = group.map { atan2(it.z, it.x) }.sorted()
+                            val angles = group.map { atan2(it.z - center, it.x - center) }.sorted()
                             for (index in angles.indices) {
                                 val next = if (index == angles.lastIndex) angles.first() + 2 * PI else angles[index + 1]
                                 check(abs(next - angles[index] - 2 * PI / group.size) <= 0.15) {
@@ -126,7 +129,9 @@ class BossSummonCountGameTest {
                                 }
                             }
                             for (entity in group) {
-                                check(abs(sqrt(entity.x * entity.x + entity.z * entity.z) - 10.0) <= 0.75)
+                                val dx = entity.x - center
+                                val dz = entity.z - center
+                                check(abs(sqrt(dx * dx + dz * dz) - 10.0) <= 0.75)
                                 check(BossArenaGeometry.contains(entity.boundingBox)) { "$type intersects an arena boundary" }
                                 check(entity.level().getBlockCollisions(entity, entity.boundingBox).none()) {
                                     "$type at ${entity.position()} intersects a floor or wall block"
@@ -149,7 +154,7 @@ class BossSummonCountGameTest {
         val previousCount = config.gontaro.summonCount
         val existingIds = arena.allEntities.map { it.uuid }.toSet()
         val boss = GontaroEntity(ModEntities.GONTARO, arena)
-        boss.setPos(0.0, 7.0, 0.0)
+        boss.setPos(BossArenaGeometry.CENTER_XZ, 7.0, BossArenaGeometry.CENTER_XZ)
         check(arena.addFreshEntity(boss))
         var ids = emptySet<UUID>()
         try {
