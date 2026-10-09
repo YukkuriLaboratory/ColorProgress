@@ -11,4 +11,6 @@
 - 7〜17 行目: ゲージの下に回るロープ本体。
 - 18〜38 行目: ロープから垂れる房。
 
-現行素材（2026-10-09 提供、`docs/media/2026-10-09-boss-bar-art/provided/gontaro_boss_bar.png` と同一）はこの形です。ゲージより下へ 26 ピクセル張り出すため、別のボスバーが縦に並ぶ位置では房がそのバーの下に隠れます（他のボスバーは装飾より後に描画されるので、他のボスの見た目自体は変わりません）。素材の高さを変える場合は `GontaroBossBar.kt` の `DECORATION_HEIGHT` を合わせてください。
+現行素材（2026-10-09 提供、`docs/media/2026-10-09-boss-bar-art/provided/gontaro_boss_bar.png` と同一）はこの形です。ゴンたろうは単体で出現するため、単一バーの表示を基準にします。素材の高さを変える場合は `GontaroBossBar.kt` の `DECORATION_HEIGHT` を合わせてください。
+
+`GontaroBossBarLayoutClientGameTest` は GUI スケール 1・2 で単一バーを撮影し、ロープ・左右の結び・垂れる房と、半分の HP（内側180ピクセルのうち色付き90・空き90）の連続した表示を画素で検証します。`GontaroColorsClientGameTest` は全16フェーズのゲージ色、半分の HP、ボス除去後の装飾消失を検証します。どちらも通常の `runClientGameTest` に登録されています。
