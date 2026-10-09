@@ -201,25 +201,32 @@ class GontaroColorsClientGameTest : FabricClientGameTest {
         }
     }
 
+    private fun isGold(rgb: Rgb): Boolean = rgb.red >= 130 && rgb.green >= 80 && rgb.red > rgb.green + 20 && rgb.green > rgb.blue + 20
+
     private fun goldRopePixels(image: BufferedImage): Int {
         val cx = image.width / 2
-        return (cx - 76..cx + 76 step 4).count { x ->
-            val top = Rgb.fromArgb(image.getRGB(x, 10))
-            top.red >= 130 && top.green >= 80 && top.red > top.green + 20 && top.green > top.blue + 20
-        }
+        // Texture row 13 (screen y 25) is the middle of the rope hanging under the gauge.
+        return (cx - 76..cx + 76 step 4).count { x -> isGold(Rgb.fromArgb(image.getRGB(x, 25))) }
     }
 
     private fun assertDecoration(image: BufferedImage) {
         val cx = image.width / 2
-        val top = goldRopePixels(image)
-        val lower = (cx - 76..cx + 76 step 4).count { x ->
-            val rgb = Rgb.fromArgb(image.getRGB(x, 19))
-            rgb.red >= 130 && rgb.green >= 80 && rgb.red > rgb.green + 20 && rgb.green > rgb.blue + 20
+        val rope = goldRopePixels(image)
+        // The left and right end knots are at texture columns 11..20 and 235..243, row 8.
+        val knots = listOf(cx - 112, cx + 111).map { x -> Rgb.fromArgb(image.getRGB(x, 20)) }
+        // The hanging tassels are thin strands; count the two outer strand windows.
+        val tassels = listOf(-105..-96, 91..100).map { window ->
+            window.sumOf { dx ->
+                (30..48 step 2).count { y ->
+                    val rgb = Rgb.fromArgb(image.getRGB(cx + dx, y))
+                    rgb.red >= 150 && rgb.green >= 100 && rgb.red > rgb.blue + 40
+                }
+            }
         }
-        val tassels = listOf(cx - 120, cx + 119).map { x -> Rgb.fromArgb(image.getRGB(x, 15)) }
-        println("Gontaro decoration: upper=$top lower=$lower tasselRGB=$tassels")
-        check(top >= 20 && lower >= 30) { "The gold rope must surround the HP gauge" }
-        check(tassels.all { it.red >= 130 && it.red > it.blue + 40 }) { "The boss bar must have gold end tassels" }
+        println("Gontaro decoration: rope=$rope knots=$knots tassels=$tassels")
+        check(rope >= 30) { "The gold rope must hang under the HP gauge" }
+        check(knots.all { isGold(it) }) { "The boss bar must have gold end knots" }
+        check(tassels.all { it >= 12 }) { "The boss bar must have hanging gold tassels" }
     }
 
     private fun assertBar(image: BufferedImage, phase: BossPhase) {

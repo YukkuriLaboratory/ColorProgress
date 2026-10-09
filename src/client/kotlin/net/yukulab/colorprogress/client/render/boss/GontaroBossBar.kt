@@ -9,15 +9,18 @@ import net.yukulab.colorprogress.boss.ClientBossAppearanceState
 object GontaroBossBar {
     private val decoration = Identifier.fromNamespaceAndPath("colorprogress", "textures/gui/gontaro_boss_bar.png")
     private const val DECORATION_WIDTH = 256
-    private const val DECORATION_HEIGHT = 13
+
+    // The provided ornament is 39 rows tall: the gauge covers rows 2..6 (DECORATION_Y_OFFSET = 2)
+    // and the rope with its hanging tassels fills rows 7..38. See docs/dev/gontaro-boss-bar-art.md.
+    private const val DECORATION_HEIGHT = 39
     private const val DECORATION_X_OFFSET = 37
     private const val DECORATION_Y_OFFSET = 2
 
     fun extract(graphics: GuiGraphicsExtractor, x: Int, y: Int, event: BossEvent): Boolean {
         val phase = ClientBossAppearanceState.phaseFor(event.id) ?: return false
         val color = phase.dye.textureDiffuseColor or -0x1000000
-        // The transparent centre leaves the existing phase-coloured gauge readable.
-        // It fits between the vanilla title and the next boss bar's title row.
+        // The centre of the ornament stays transparent so the existing phase-coloured gauge remains
+        // readable, and the rope hangs under the gauge instead of covering the vanilla title row.
         graphics.blit(
             RenderPipelines.GUI_TEXTURED,
             decoration,
