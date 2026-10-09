@@ -162,8 +162,8 @@ class GontaroColorsClientGameTest : FabricClientGameTest {
             val half = readScreenshot(takeScreenshot(context, "gontaro-colors-half-health"))
             verify("decorated half-health bar") { assertDecoration(half) }
             verify("half-health progress") {
-                val fill = Rgb.fromArgb(half.getRGB(half.width / 2 - 40, 14))
-                val empty = Rgb.fromArgb(half.getRGB(half.width / 2 + 40, 14))
+                val fill = Rgb.fromArgb(half.getRGB(half.width / 2 - 40, 22))
+                val empty = Rgb.fromArgb(half.getRGB(half.width / 2 + 40, 22))
                 println("Gontaro half HP: filled=$fill, empty=$empty")
                 check(fill.maxChannelDifference(Rgb.fromArgb(BossPhase.CYAN.dye.textureDiffuseColor)) <= 8)
                 check(empty.maxChannelDifference(Rgb(8, 8, 8)) <= 8)
@@ -221,7 +221,7 @@ class GontaroColorsClientGameTest : FabricClientGameTest {
 
     private fun assertBar(image: BufferedImage, phase: BossPhase) {
         val expected = Rgb.fromArgb(phase.dye.textureDiffuseColor)
-        val samples = (-80..80 step 8).map { x -> Rgb.fromArgb(image.getRGB(image.width / 2 + x, 14)) }
+        val samples = (-80..80 step 8).map { x -> Rgb.fromArgb(image.getRGB(image.width / 2 + x, 22)) }
         val matching = samples.count { it.maxChannelDifference(expected) <= 8 }
         println("Gontaro bar ${phase.name}: matching=$matching/${samples.size}, expected=$expected, RGB=${samples.take(4)}")
         check(matching == samples.size) { "HP bar does not match phase: $samples" }

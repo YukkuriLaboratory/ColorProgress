@@ -77,6 +77,7 @@ class GontaroBossBarLayoutClientGameTest : FabricClientGameTest {
                     }
                     verify("scale $scale complete ornament") { assertDecoration(alone) }
                     verify("scale $scale exact half-health gauge") { assertHalfHealth(alone) }
+                    verify("scale $scale old gauge removed") { assertOldGaugeRemoved(alone) }
                 }
             } finally {
                 world.server.runOnServer(
@@ -101,9 +102,10 @@ class GontaroBossBarLayoutClientGameTest : FabricClientGameTest {
         val expectedFill = Rgb.fromArgb(BossPhase.CYAN.dye.textureDiffuseColor)
         val expectedEmpty = Rgb(8, 8, 8)
         val failures = mutableListOf<String>()
-        // The 182x5 frame encloses three rows of 180 pixels. Half HP must fill exactly
+        // The frame occupies texture rows 10..14, between the rope's upper and lower edges.
+        // Its three interior rows of 180 pixels must fill exactly
         // the first 90 consecutive pixels in every row, leaving the following 90 empty.
-        for (y in 13..15) {
+        for (y in 21..23) {
             val pixels = (-90..89).map { dx -> frame.rgb(frame.cx + dx, y) }
             val kinds = pixels.map { rgb ->
                 when {
@@ -126,7 +128,23 @@ class GontaroBossBarLayoutClientGameTest : FabricClientGameTest {
         check(failures.isEmpty()) { failures.joinToString("; ") }
     }
 
+    private fun assertOldGaugeRemoved(frame: Frame) {
+        val gaugeColors = listOf(Rgb.fromArgb(BossPhase.CYAN.dye.textureDiffuseColor), Rgb(8, 8, 8), Rgb(144, 144, 144))
+        val remnants = (12..16).flatMap { y ->
+            val pixels = (-90..89).map { dx -> frame.rgb(frame.cx + dx, y) }
+            // A half-health segment is 90 pixels wide. Reject any continuous gauge-colored
+            // segment at the old position, while allowing isolated matching world pixels.
+            pixels.windowed(90).mapIndexedNotNull { index, window ->
+                if (window.all { rgb -> gaugeColors.any { rgb.maxChannelDifference(it) <= 8 } }) y to index else null
+            }
+        }
+        val samples = listOf(-40, 40).map { dx -> frame.rgb(frame.cx + dx, 14) }
+        println("Gontaro old gauge scale=${frame.gui.scale}: remaining segments=${remnants.size}, RGB=$samples")
+        check(remnants.isEmpty()) { "The old gauge remains at screen rows 12..16: ${remnants.take(5)}" }
+    }
+
     private fun assertDecoration(frame: Frame) {
+        val upperRope = (-76..76 step 4).count { dx -> isGold(frame.rgb(frame.cx + dx, 18)) }
         val rope = (-76..76 step 4).count { dx -> isGold(frame.rgb(frame.cx + dx, 25)) }
         val knots = listOf(-112, 111).map { dx -> frame.rgb(frame.cx + dx, 20) }
         val tassels = listOf(-105..-96, 91..100).map { window ->
@@ -137,13 +155,14 @@ class GontaroBossBarLayoutClientGameTest : FabricClientGameTest {
                 }
             }
         }
-        val fill = frame.rgb(frame.cx - 40, 14)
-        val empty = frame.rgb(frame.cx + 40, 14)
+        val fill = frame.rgb(frame.cx - 40, 22)
+        val empty = frame.rgb(frame.cx + 40, 22)
+        val ropeEdges = listOf(18, 25).map { y -> frame.rgb(frame.cx - 76, y) }
         println(
             "Gontaro layout ornament: framebuffer=${frame.image.width}x${frame.image.height}, GUI=${frame.gui}, " +
-                "rope=$rope, knots=$knots, tassels=$tassels, fill=$fill, empty=$empty",
+                "upperRope=$upperRope, lowerRope=$rope, edgeRGB=$ropeEdges, knots=$knots, tassels=$tassels, fill=$fill, empty=$empty",
         )
-        check(rope >= 30 && knots.all(::isGold) && tassels.all { it >= 12 }) {
+        check(upperRope >= 30 && rope >= 30 && knots.all(::isGold) && tassels.all { it >= 12 }) {
             "The complete 256x39 ornament is missing or scaled incorrectly"
         }
     }
