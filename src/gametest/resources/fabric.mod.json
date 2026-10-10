@@ -64,6 +64,7 @@
 			"net.yukulab.colorprogress.SkinToneOrangeClientGameTest",
 			"net.yukulab.colorprogress.AltarScreenClientGameTest",
 			"net.yukulab.colorprogress.GontaroColorsClientGameTest",
+			"net.yukulab.colorprogress.GontaroBossBarLayoutClientGameTest",
 			"net.yukulab.colorprogress.BossCombatVisualClientGameTest",
 			"net.yukulab.colorprogress.BossChargedCreeperClientGameTest",
 			"net.yukulab.colorprogress.ColorBrushEffectClientGameTest",
