@@ -19,6 +19,7 @@ import net.minecraft.world.entity.item.ItemEntity
 import net.minecraft.world.entity.monster.cubemob.Slime
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.GameType
+import net.minecraft.world.phys.Vec3
 import net.yukulab.colorprogress.ModConfig
 import net.yukulab.colorprogress.bossdim.BossArenaGeometry
 import net.yukulab.colorprogress.bossdim.ModBossDimension
@@ -182,13 +183,10 @@ object BossFightController {
     }
 
     private fun rewardFirstVictory(arena: ServerLevel, state: BossFightState, boss: GontaroEntity) {
-        // Drop exactly where the orbiting brush last hovered; its radius keeps clear of the portal.
-        val brush = brush(arena)
-        val fallX = brush?.x ?: 3.0
-        val fallY = brush?.y ?: boss.y
-        val fallZ = brush?.z ?: 8.0
-        brush?.discard()
-        val brushItem = ItemEntity(arena, fallX, fallY, fallZ, ItemStack(ModItems.COLOR_BRUSH), 0.0, 0.0, 0.0)
+        brush(arena)?.discard()
+        // Spec: the brush lands five blocks west of the central return gate, clear of its structure volume.
+        val drop = Vec3.atBottomCenterOf(ToriiStructure.RETURN_ANCHOR.west(5))
+        val brushItem = ItemEntity(arena, drop.x, drop.y, drop.z, ItemStack(ModItems.COLOR_BRUSH), 0.0, 0.0, 0.0)
         brushItem.setDefaultPickUpDelay()
         if (arena.addFreshEntity(brushItem)) tracked[brushItem.uuid] = TrackedSpawn(brushItem, now(arena.server), reward = true)
         val exit = ToriiStructure.RETURN_ANCHOR
@@ -258,7 +256,8 @@ object BossFightController {
         (state.currentPhase == BossPhase.RED.number && state.tntWavesSpawned < BossTntWaves.WAVE_COUNT)
 
     private fun newBoss(arena: ServerLevel): GontaroEntity = GontaroEntity(ModEntities.GONTARO, arena).also {
-        it.setPos(BossArenaGeometry.CENTER_XZ, 7.0, BossArenaGeometry.CENTER_XZ)
+        // Floats above the return torii's roof row (entity y up to 7.5 at the arena center).
+        it.setPos(BossArenaGeometry.CENTER_XZ, 8.0, BossArenaGeometry.CENTER_XZ)
         it.setPhase(BossPhase.BLACK.number)
         val config = AutoConfig.getConfigHolder(ModConfig::class.java).config
         val maxHealth = config.gontaro.maxHealth.coerceAtLeast(1)

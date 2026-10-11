@@ -105,16 +105,13 @@ class ColorBrushGameTest {
         player.connection.handleAcceptPlayerLoad(ServerboundPlayerLoadedPacket())
         val clock = arena.server.overworld().levelData as ServerLevelData
         val previousTime = clock.gameTime
-        var dropPosition = Vec3(3.0, boss.y, 8.0)
+        var dropPosition = Vec3.atBottomCenterOf(ToriiStructure.RETURN_ANCHOR.west(5))
         try {
             repeat(16) { phase ->
                 state.summonAliveIds.forEach { arena.getEntity(it)?.discard() }
                 state.summonAliveIds = emptySet()
                 // This fixture skips defeated summons; skip all completed TNT waves too.
                 if (state.currentPhase == BossPhase.RED.number) state.tntWavesSpawned = BossTntWaves.WAVE_COUNT
-                if (phase == 15) {
-                    dropPosition = arena.allEntities.filterIsInstance<GontaroBrushEntity>().firstOrNull()?.position() ?: dropPosition
-                }
                 val arrow = Arrow(EntityTypes.ARROW, arena)
                 check(boss.hurtServer(arena, boss.damageSources().arrow(arrow, null), 1000f))
                 if (state.transitionStage > 0) {
@@ -147,7 +144,9 @@ class ColorBrushGameTest {
         check(drops.single().item.count == 1 && drops.single().position() == position)
         check(drops.single().deltaMovement == Vec3.ZERO)
         val anchor = ToriiStructure.RETURN_ANCHOR
-        check(anchor == BlockPos(8, 1, 8) && state.exitPortalPos == anchor) { "Return gate must start directly above the arena floor" }
+        check(anchor == BlockPos(0, 1, 0) && state.exitPortalPos == anchor) {
+            "The return gate must start at the center of the arena floor"
+        }
         check(portals(arena) == ToriiStructure.portalPositions(anchor).toSet() && portals(arena).size == 6)
         check(ToriiStructure.hasPortal(arena, anchor))
         check(arena.getBlockState(anchor.below()).`is`(Blocks.POLISHED_ANDESITE))
@@ -193,8 +192,9 @@ class ColorBrushGameTest {
         val anchor = ToriiStructure.RETURN_ANCHOR
         var traveler: Entity? = null
         try {
-            border.setCenter(0.0, 0.0)
-            border.size = 20.0
+            // Centered on the reward drop so the border covers it while still rejecting the 8-wide torii.
+            border.setCenter(-1.0, 0.0)
+            border.size = 9.0
             state.entryPortalPos = null
             check(border.isWithinBounds(anchor) && ToriiStructure.prepare(arena, anchor) == null) {
                 "The single exit must fit while the full torii crosses the border"

@@ -106,14 +106,14 @@ class BossPrespawnGameTest {
         check(boss.getSyncedPhase() == BossPhase.BLACK.number) { "Conversation boss must use the original black skin" }
         check(
             boss.position().distanceToSqr(
-                net.minecraft.world.phys.Vec3(0.5, 7.0, 0.5),
+                net.minecraft.world.phys.Vec3(0.5, 8.0, 0.5),
             ) < 0.0001,
         ) { "Pre-spawned boss must be at the exact XZ midpoint of the playable floor" }
         val maxHealth = AutoConfig.getConfigHolder(ModConfig::class.java).config.gontaro.maxHealth.coerceAtLeast(1).toFloat()
         check(boss.maxHealth == maxHealth && boss.health == maxHealth)
         check(prespawn(arena) === boss) { "Repeated idle ticks must reuse the same boss" }
         repeat(10) { boss.tick() }
-        check(boss.isNoGravity && abs(boss.y - 7.0) <= 0.31) { "Idle boss must hover near its spawn height" }
+        check(boss.isNoGravity && abs(boss.y - 8.0) <= 0.31) { "Idle boss must hover near its spawn height" }
     }
 
     @GameTest
