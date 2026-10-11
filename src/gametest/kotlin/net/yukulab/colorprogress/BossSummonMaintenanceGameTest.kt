@@ -277,7 +277,9 @@ class BossSummonMaintenanceGameTest {
         repeat(2) { sting ->
             clearHurtCooldownForNextSting()
             check(stinger.doHurtTarget(arena, player)) { "Summoned bee must sting the player (sting ${sting + 1})" }
-            check(stinger.isAlive && !stinger.hasStung()) { "Summoned bee must keep its stinger and survive the sting (sting ${sting + 1})" }
+            check(stinger.isAlive && !stinger.hasStung()) {
+                "Summoned bee must keep its stinger and survive the sting (sting ${sting + 1})"
+            }
             check(stinger.target === player) { "Summoned bee must stay on the player after stinging (sting ${sting + 1})" }
         }
         val wild = checkNotNull(EntityTypes.BEE.create(arena, EntitySpawnReason.EVENT))
