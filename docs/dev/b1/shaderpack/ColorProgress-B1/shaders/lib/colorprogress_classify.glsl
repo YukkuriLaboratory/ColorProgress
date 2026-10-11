@@ -12,7 +12,9 @@ float colorprogressLuminance(vec3 rgb) {
     return dot(rgb, vec3(0.2126, 0.7152, 0.0722));
 }
 
-vec2 colorprogressApply(int id, inout vec4 color) {
+// `unlit` is the texture color before the lightmap; HSV fallbacks must judge it
+// so unlocked colors are not lost to dark lighting.
+vec2 colorprogressApply(int id, vec4 unlit, inout vec4 color) {
 #if defined(COLORPROGRESS_GRAYSCALE_DISABLED) && COLORPROGRESS_GRAYSCALE_DISABLED
     return vec2(0.0, 1.0);
 #endif
@@ -20,7 +22,7 @@ vec2 colorprogressApply(int id, inout vec4 color) {
 
     int dye = id - COLORPROGRESS_COLOR_ID_BASE;
     if (dye < 0 || dye >= COLORPROGRESS_COLOR_COUNT) {
-        color = colorprogressApplyHsv(color);
+        color = colorprogressApplyHsv(unlit, color);
         return vec2(0.0, 1.0);
     }
 

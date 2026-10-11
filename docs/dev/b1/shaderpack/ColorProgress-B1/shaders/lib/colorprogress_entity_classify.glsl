@@ -4,10 +4,12 @@ const int COLORPROGRESS_COW_ID = 30001;
 const int COLORPROGRESS_PIG_ID = 30002;
 const int COLORPROGRESS_CHICKEN_ID = 30003;
 
-bool colorprogressApplyFarmAnimal(int entity, inout vec4 color) {
+// Judge the coat hue on the pre-lightmap color (`unlit`) so dark lighting keeps
+// unlocked colors; the grayscale replacement still blends into the lit color.
+bool colorprogressApplyFarmAnimal(int entity, vec4 unlit, inout vec4 color) {
     if (entity != COLORPROGRESS_COW_ID && entity != COLORPROGRESS_PIG_ID &&
         entity != COLORPROGRESS_CHICKEN_ID) return false;
-    vec3 hsv = rgbToHsv(color.rgb);
+    vec3 hsv = rgbToHsv(unlit.rgb);
     float hue = hsv.x * 360.0;
     int dye = -1;
     // Vanilla cow coats span h11-28, S.29-.75; pink muzzles/udders are h0.
