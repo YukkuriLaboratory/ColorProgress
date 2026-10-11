@@ -56,16 +56,25 @@ class GontaroBreathClientGameTest : FabricClientGameTest {
                 world.connection.waitForClientboundPackets()
                 val image = readScreenshot(takeScreenshot(context, "gontaro-breath-${phase.name.lowercase()}"))
                 val pixels = (image.width / 3..image.width * 2 / 3).flatMap { x ->
-                    (image.height / 3..image.height * 2 / 3).map { y -> Rgb.fromArgb(image.getRGB(x, y)) }
+                    (image.height / 3..image.height * 2 / 3).map { y -> Triple(x, y, Rgb.fromArgb(image.getRGB(x, y))) }
                 }.filter {
                     if (phase == BossPhase.GREEN) {
-                        it.green > it.red + 8 && it.green > it.blue + 15
+                        it.third.green > it.third.red + 8 && it.third.green > it.third.blue + 15
                     } else {
-                        it.red > it.green + 25 && it.blue > it.green + 15
+                        it.third.red > it.third.green + 25 && it.third.blue > it.third.green + 15
                     }
                 }
-                println("Breath ${phase.name}: coloredPixels=${pixels.size}, RGB=${pixels.take(5)}")
+                val extentX = (pixels.maxOfOrNull { it.first } ?: 0) - (pixels.minOfOrNull { it.first } ?: 0)
+                val extentY = (pixels.maxOfOrNull { it.second } ?: 0) - (pixels.minOfOrNull { it.second } ?: 0)
+                println(
+                    "Breath ${phase.name}: coloredPixels=${pixels.size}, extentX=$extentX, extentY=$extentY, " +
+                        "RGB=${pixels.take(5).map { it.third }}",
+                )
                 check(pixels.size >= 20) { "Phase-colored breath missing from screenshot" }
+                // GH#48: the breath sprite must be visible from afar (min 1/8 of screen height).
+                check(maxOf(extentX, extentY) >= image.height / 8) {
+                    "Breath sprite too small: extentX=$extentX, extentY=$extentY, image=${image.width}x${image.height}"
+                }
             }
         }
     }

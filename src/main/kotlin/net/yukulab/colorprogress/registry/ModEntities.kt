@@ -34,7 +34,7 @@ object ModEntities {
         BuiltInRegistries.ENTITY_TYPE,
         breathKey,
         EntityType.Builder.of(::GontaroBreathEntity, MobCategory.MISC).sized(0.25f, 0.25f)
-            .clientTrackingRange(10).updateInterval(1).build(breathKey),
+            .clientTrackingRange(32).updateInterval(1).build(breathKey),
     )
     val GONTARO_BREATH_CLOUD: EntityType<GontaroBreathCloud> = Registry.register(
         BuiltInRegistries.ENTITY_TYPE,
