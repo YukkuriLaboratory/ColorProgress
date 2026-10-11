@@ -26,6 +26,8 @@
   "commands.colorprogress.grayscale.on.success": "Forced world grayscale enabled.",
   "container.colorprogress.altar": "Color Shrine",
   "entity.colorprogress.gontaro": "Gontaro",
+  "entity.colorprogress.gontaro_breath": "Gontaro's Breath",
+  "entity.colorprogress.gontaro_breath_cloud": "Gontaro's Breath",
   "item.colorprogress.color_brush": "Color Brush",
   "message.colorprogress.accepted_progress": "%s offering accepted: %s/%s",
   "message.colorprogress.already_offered": "This item type has already been offered for %s.",

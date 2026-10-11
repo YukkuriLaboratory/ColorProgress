@@ -219,6 +219,35 @@ class GontaroBreathGameTest {
         helper.succeed()
     }
 
+    @GameTest
+    fun breathDeathShowsConfiguredName(helper: GameTestHelper) {
+        val position = helper.absolutePos(BlockPos(1, 3, 1))
+        val cloud = GontaroBreathCloud(ModEntities.GONTARO_BREATH_CLOUD, helper.level)
+        cloud.configure(BossPhase.GREEN)
+        cloud.setPos(position.x.toDouble(), position.y.toDouble(), position.z.toDouble())
+        helper.level.addFreshEntity(cloud)
+        val player = helper.makeMockPlayer(GameType.SURVIVAL)
+        player.setPos(cloud.position())
+        helper.level.addFreshEntity(player)
+        player.setHealth(1f)
+        try {
+            cloud.tickCount = 5
+            cloud.tick()
+            check(!player.isAlive) { "player must die from a full breath hit at one point of health" }
+            val deathMessage = player.combatTracker.getDeathMessage().string
+            check(!deathMessage.contains("colorprogress")) {
+                "raw translation key leaked into death message: $deathMessage"
+            }
+            check(deathMessage.contains("Gontaro's Breath")) {
+                "death message must name the breath: $deathMessage"
+            }
+        } finally {
+            player.discard()
+            cloud.discard()
+        }
+        helper.succeed()
+    }
+
     private fun impact(
         helper: GameTestHelper,
         phase: BossPhase,
