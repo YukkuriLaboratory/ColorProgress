@@ -138,7 +138,10 @@ class GontaroBreathCloud(type: EntityType<out GontaroBreathCloud>, level: Level)
 
                 BreathEffect.Ignite -> player.remainingFireTicks = EFFECT_TICKS
 
-                BreathEffect.Freeze -> player.ticksFrozen = player.ticksRequiredToFreeze
+                BreathEffect.Freeze ->
+                    // Overfill the frozen meter (thaws at 2 ticks/s, damage only needs
+                    // full freeze) so the frozen state lingers about twice as long.
+                    player.ticksFrozen = player.ticksRequiredToFreeze * 2
 
                 is BreathEffect.Status -> {
                     checkNotNull(get(DataComponents.POTION_CONTENTS)).allEffects.forEach { effect ->
