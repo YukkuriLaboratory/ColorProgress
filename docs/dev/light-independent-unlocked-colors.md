@@ -31,7 +31,16 @@ HSV フォールバック（`lib/colorprogress_hsv_classify.glsl` の `colorprog
   `gbuffers_basic` / `gbuffers_lightning` / `gbuffers_entities` / `gbuffers_terrain_solid` /
   `gbuffers_water` のフラグメントシェーダーがエラーなしでパースされること（include を
   インライン展開した上で検証）。
-- 画素検証（夜間・洞窟で解放済みヒツジ等の色が残ること）のワールド内確認は今回の受け入れ
-  条項に応じて別途実施する。既存の昼光条件下のクライアントゲームテスト
-  （`GrayscaleShaderClientGameTest` 等）は、昼のライトマップが近似の定数倍で色相を
-  ほとんど動かさないため判定結果が変わらない前提で regression を共有する。
+- 回帰は `GrayscaleDarknessClientGameTest` で固定する。密閉した光源ゼロの石室に赤ヒツジ
+  （HSV フォールバック経路。ウール系ブロックやアイテムは明示色 ID を持つため本件の対象外）
+  を置き、シェーダーOFF 基準画像でコート座標を選んだうえで mask=RED と mask=0 で撮影する。
+  - 修正前の再現（旧シェーダー）: 解放状態でも全コート画素が `(5,5,5)` に白黒化
+    （retained=0/1035）
+  - 修正後: 解放状態は `(12,3,3)` と赤優位を保持（retained=1035/1036）、ロック状態は
+    `(5,5,5)` のまま（grayscale=1036/1036）
+  - スクリーンショット: `build/dark-off.png` / `build/dark-red-unlocked.png` /
+    `build/dark-all-locked.png`
+  - 昼光条件下の既存クライアントゲームテスト（`GrayscaleShaderClientGameTest` 等）は、昼の
+    ライトマップが近似の定数倍で色相をほとんど動かさないため判定は変わらない（本修正込みで
+    全クライアント・サーバーゲームテスト通過を確認）。ヘッドレス実行インフラは Linux 用
+    （Weston + Xwayland）のため macOS では要 `runClientGameTest`（可視ウィンドウ）実行。

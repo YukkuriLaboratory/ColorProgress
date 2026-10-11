@@ -36,6 +36,7 @@
 			"net.yukulab.colorprogress.GontaroBrushGameTest"
 		],
 		"fabric-client-gametest": [
+			"net.yukulab.colorprogress.GrayscaleDarknessClientGameTest",
 			"net.yukulab.colorprogress.TallSeagrassClientGameTest",
 			"net.yukulab.colorprogress.PluralCropBlockColorClientGameTest",
 			"net.yukulab.colorprogress.WheatStageConsistencyClientGameTest",
