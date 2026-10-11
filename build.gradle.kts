@@ -139,6 +139,15 @@ tasks.named("runClientGameTest") {
     dependsOn(prepareGrayscaleShaderClientGameTest)
 }
 
+// Automated client game tests must run silently: route OpenAL Soft to its null
+// backend via ALSOFT_CONF so no sound reaches the machine's audio device.
+loom.runs.named("clientGameTest") {
+    environmentVars.put(
+        "ALSOFT_CONF",
+        layout.projectDirectory.file("scripts/openal-muted.conf").asFile.absolutePath,
+    )
+}
+
 tasks.named("runClient") {
     dependsOn(prepareGrayscaleShaderRunClient)
 }

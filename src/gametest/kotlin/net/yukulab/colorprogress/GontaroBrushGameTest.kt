@@ -337,15 +337,12 @@ class GontaroBrushGameTest {
     }
 
     @GameTest
-    fun defeatDropsBrushAtBrushPosition(helper: GameTestHelper) {
+    fun defeatDropsBrushWestOfReturnGate(helper: GameTestHelper) {
         encounter(helper) { arena, state ->
             BossFightController.start(arena.server)
             val boss = requireNotNull(bosses(arena).single())
             val brush = requireNotNull(brushes(arena).singleOrNull()) { "Brush must exist during the fight" }
             brush.tick()
-            val dropX = brush.x
-            val dropY = brush.y
-            val dropZ = brush.z
             state.summonAliveIds = emptySet()
             state.currentPhase = 16
             state.phaseCumulativeDamage = 39f
@@ -359,11 +356,8 @@ class GontaroBrushGameTest {
             }
             check(drops.size == 1) { "Exactly one brush drop expected, got ${drops.size}" }
             val drop = drops.single()
-            check(kotlin.math.abs(drop.x - dropX) < 0.5 && kotlin.math.abs(drop.y - dropY) < 0.5 && kotlin.math.abs(drop.z - dropZ) < 0.5) {
-                "Brush drop must fall where the brush hovered: (${drop.x}, ${drop.y}, ${drop.z}) vs ($dropX, $dropY, $dropZ)"
-            }
-            check(ToriiStructure.RETURN_ANCHOR.distToCenterSqr(drop.position()) >= 9.0) {
-                "Brush drop must stay away from the return portal: ${drop.position()}"
+            check(drop.position() == Vec3.atBottomCenterOf(ToriiStructure.RETURN_ANCHOR.west(5))) {
+                "Brush drop must land five blocks west of the central return gate: ${drop.position()}"
             }
             check(!state.fightActive) { "The fight must end after the final blow" }
         }

@@ -14,7 +14,9 @@ import net.yukulab.colorprogress.MOD_ID
 import net.yukulab.colorprogress.registry.ModBlocks
 
 object ToriiStructure {
-    val RETURN_ANCHOR: BlockPos = BlockPos(8, 1, 8)
+    // Spec (boss-spec-final.md): the return torii appears at the center of the arena floor
+    // (blocks -17..17), the same midpoint reference as the boss and the summon ring.
+    val RETURN_ANCHOR: BlockPos = BlockPos(0, 1, 0)
     private val TEMPLATE_ID = Identifier.fromNamespaceAndPath(MOD_ID, "torii")
 
     fun portalPositions(anchor: BlockPos): List<BlockPos> = (0..1).flatMap { x -> (0..2).map { y -> anchor.offset(x, y, 0) } }
