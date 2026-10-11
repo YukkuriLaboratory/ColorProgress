@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking
 import net.minecraft.server.MinecraftServer
+import net.yukulab.colorprogress.boss.BossFightController
 import net.yukulab.colorprogress.boss.BossFightState
 import net.yukulab.colorprogress.boss.BossPhase
 import net.yukulab.colorprogress.boss.GontaroEntity
@@ -32,7 +33,10 @@ object BossPhaseSync {
         }
         val remainingHp = if (state.fightActive) (40f - state.phaseCumulativeDamage).coerceAtLeast(0f) else 0f
         val transition = if (state.fightActive && state.transitionStage > 0) {
-            (server.overworld().gameTime - state.transitionStartTick).coerceIn(0L, 20L).toInt()
+            (server.overworld().gameTime - state.transitionStartTick).coerceIn(
+                0L,
+                BossFightController.TRANSITION_TICKS.toLong(),
+            ).toInt()
         } else {
             -1
         }

@@ -82,7 +82,7 @@ class BossTransitionSoundGameTest {
             val start = state.transitionStartTick
             expect("block.portal.trigger", 0.8f)
             check(boss.isBarrierActive() && state.currentPhase == 1 && state.summonAliveIds.isEmpty())
-            clock.setGameTime(start + 16)
+            clock.setGameTime(start + BossFightController.SKY_REVEAL_TICKS)
             BossFightController.tick(server)
             check(state.currentPhase == 2 && boss.getSyncedPhase() == 2 && state.summonAliveIds.isEmpty())
             expect(null)
@@ -92,15 +92,18 @@ class BossTransitionSoundGameTest {
                 BossFightState.CODEC.encodeStart(JsonOps.INSTANCE, state).getOrThrow(),
             ).getOrThrow()
             storage.set(BossFightState.TYPE, state)
-            clock.setGameTime(start + 18)
+            clock.setGameTime(start + BossFightController.THUNDER_TICKS)
             BossFightController.tick(server)
             check(state.currentPhase == 2 && state.summonAliveIds.isEmpty() && boss.isBarrierActive())
             expect("entity.lightning_bolt.thunder")
             BossFightController.tick(server)
             expect(null)
-            clock.setGameTime(start + 20)
+            clock.setGameTime(start + BossFightController.TRANSITION_TICKS)
             BossFightController.tick(server)
-            check(state.transitionStage == 0 && state.summonAliveIds.size == 8 && state.phaseStartTick == start + 20)
+            check(
+                state.transitionStage == 0 && state.summonAliveIds.size == 8 &&
+                    state.phaseStartTick == start + BossFightController.TRANSITION_TICKS,
+            )
             expect(null)
         } finally {
             arena.allEntities.toList().filter { it.uuid !in previousEntities }.forEach { it.discard() }

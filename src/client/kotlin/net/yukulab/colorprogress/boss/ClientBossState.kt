@@ -16,10 +16,16 @@ object ClientBossState {
     val inversionStrength: Float
         get() = if (!inBossDim || transitionTicks < 1) {
             0f
-        } else if (transitionTicks <= 8) {
-            1f
         } else {
-            ((16 - transitionTicks) / 8f).coerceIn(0f, 1f)
+            // Mirror the server pacing: full inversion until halfway to the color change,
+            // dissolving exactly when the new sky takes over at SKY_REVEAL_TICKS.
+            val reveal = BossFightController.SKY_REVEAL_TICKS
+            val fade = reveal / 2
+            if (transitionTicks <= fade) {
+                1f
+            } else {
+                ((reveal - transitionTicks) / fade.toFloat()).coerceIn(0f, 1f)
+            }
         }
 
     val inBossDim: Boolean

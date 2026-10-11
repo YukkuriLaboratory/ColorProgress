@@ -109,14 +109,14 @@ class BossFightGameTest {
         check(state.transitionStage == 1 && state.summonAliveIds.isEmpty() && boss.isBarrierActive())
         val clock = arena.server.overworld().levelData as ServerLevelData
         val start = state.transitionStartTick
-        for (tick in 0L..19L) {
+        for (tick in 0L..(BossFightController.TRANSITION_TICKS - 1L)) {
             clock.setGameTime(start + tick)
             BossFightController.tick(arena.server)
             check(!shoot(boss, 500f) && boss.health == 600f && boss.isBarrierActive())
-            check(state.summonAliveIds.isEmpty()) { "Summons appeared before tick 20" }
-            check(state.currentPhase == if (tick < 16) 1 else 2) { "Sky changed outside tick 16" }
+            check(state.summonAliveIds.isEmpty()) { "Summons appeared before the transition tick count" }
+            check(state.currentPhase == if (tick < BossFightController.SKY_REVEAL_TICKS) 1 else 2) { "Sky changed outside the reveal tick" }
         }
-        clock.setGameTime(start + 20)
+        clock.setGameTime(start + BossFightController.TRANSITION_TICKS)
         BossFightController.tick(arena.server)
         check(state.transitionStage == 0 && state.phaseCumulativeDamage == 0f && state.currentPhase == 2)
         check(boss.getSyncedPhase() == 2 && state.summonAliveIds.size == 8)
@@ -154,7 +154,7 @@ class BossFightGameTest {
         state.currentPhase = BossPhase.PINK.number
         check(shoot(boss, 40f))
         val transitionClock = arena.server.overworld().levelData as ServerLevelData
-        transitionClock.setGameTime(state.transitionStartTick + 20)
+        transitionClock.setGameTime(state.transitionStartTick + BossFightController.TRANSITION_TICKS)
         BossFightController.tick(arena.server)
         check(state.currentPhase == BossPhase.RED.number)
         val clock = arena.server.overworld().levelData as ServerLevelData

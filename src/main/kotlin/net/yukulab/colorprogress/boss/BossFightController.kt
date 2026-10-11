@@ -31,9 +31,10 @@ import java.util.UUID
 
 /** SavedData owns the gate and damage budget; entity health is only the total encounter HP. */
 object BossFightController {
-    const val SKY_REVEAL_TICKS = 16
-    const val THUNDER_TICKS = 18
-    const val TRANSITION_TICKS = 20
+    // GH#45: show the inversion cue for a full 2s, then let the recolored world settle before thunder.
+    const val SKY_REVEAL_TICKS = 40
+    const val THUNDER_TICKS = 118
+    const val TRANSITION_TICKS = 120
 
     // Visibility promotion takes seconds; this generous bound only guards against stale saved UUIDs.
     private const val GRACE_TICKS = 1200L

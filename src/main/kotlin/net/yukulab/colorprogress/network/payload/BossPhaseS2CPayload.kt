@@ -4,13 +4,14 @@ import net.minecraft.network.RegistryFriendlyByteBuf
 import net.minecraft.network.codec.ByteBufCodecs
 import net.minecraft.network.codec.StreamCodec
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload
+import net.yukulab.colorprogress.boss.BossFightController
 import net.yukulab.colorprogress.id
 
 /** hp is remaining phase health; transitionTicks is -1 outside the phase transition. */
 data class BossPhaseS2CPayload(val phase: Int, val hp: Float, val transitionTicks: Int = -1) : CustomPacketPayload {
     init {
         require(phase in 1..16)
-        require(transitionTicks in -1..20)
+        require(transitionTicks in -1..BossFightController.TRANSITION_TICKS)
         require(hp.isFinite() && hp >= 0f)
     }
 

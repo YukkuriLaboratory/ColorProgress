@@ -7,6 +7,7 @@ import net.minecraft.core.BlockPos
 import net.minecraft.core.registries.Registries
 import net.minecraft.world.level.GameType
 import net.minecraft.world.level.levelgen.presets.WorldPresets
+import net.yukulab.colorprogress.boss.BossFightController
 import net.yukulab.colorprogress.boss.BossFightState
 import net.yukulab.colorprogress.boss.BossPhase
 import net.yukulab.colorprogress.boss.ClientBossState
@@ -56,7 +57,7 @@ class BossTransitionClientGameTest : FabricClientGameTest {
                             state.currentPhase = phase
                             state.transitionStage = if (elapsed < 0) {
                                 0
-                            } else if (elapsed < 16) {
+                            } else if (elapsed < BossFightController.SKY_REVEAL_TICKS) {
                                 1
                             } else {
                                 2
@@ -71,11 +72,11 @@ class BossTransitionClientGameTest : FabricClientGameTest {
                 }
                 stage(1, -1)
                 val before = readScreenshot(takeScreenshot(context, "boss-transition-$shaders-before"))
-                stage(1, 4)
+                stage(1, BossFightController.SKY_REVEAL_TICKS / 4)
                 val inverted = readScreenshot(takeScreenshot(context, "boss-transition-$shaders-inverted"))
-                stage(1, 12)
+                stage(1, BossFightController.SKY_REVEAL_TICKS * 3 / 4)
                 val fading = readScreenshot(takeScreenshot(context, "boss-transition-$shaders-fading"))
-                stage(2, 16)
+                stage(2, BossFightController.SKY_REVEAL_TICKS)
                 val revealed = readScreenshot(takeScreenshot(context, "boss-transition-$shaders-revealed"))
                 val samples = (1..9).map { before.width * it / 10 to before.height / 5 }
                 val inversionCount = samples.count { (x, y) ->
