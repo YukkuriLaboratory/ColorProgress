@@ -26,6 +26,8 @@
   "commands.colorprogress.grayscale.on.success": "世界のグレースケール強制表示をONにしました。",
   "container.colorprogress.altar": "色彩の社",
   "entity.colorprogress.gontaro": "ゴンたろう",
+  "entity.colorprogress.gontaro_breath": "ゴンたろうのブレス",
+  "entity.colorprogress.gontaro_breath_cloud": "ゴンたろうのブレス",
   "item.colorprogress.color_brush": "色彩の筆",
   "message.colorprogress.accepted_progress": "%sへの供物を受け取りました: %s/%s",
   "message.colorprogress.already_offered": "この種類は%sへの供物としてすでに捧げられています。",

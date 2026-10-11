@@ -5,6 +5,8 @@ internal data class LangEntry(val key: String, val english: String, val japanese
 internal val langEntries = listOf(
     LangEntry("item.colorprogress.color_brush", "Color Brush", "色彩の筆"),
     LangEntry("entity.colorprogress.gontaro", "Gontaro", "ゴンたろう"),
+    LangEntry("entity.colorprogress.gontaro_breath", "Gontaro's Breath", "ゴンたろうのブレス"),
+    LangEntry("entity.colorprogress.gontaro_breath_cloud", "Gontaro's Breath", "ゴンたろうのブレス"),
     LangEntry("boss.colorprogress.gontaro", "Gontaro", "ゴンたろう"),
     LangEntry("commands.colorprogress.color.override.success", "Color override set: %s = %s", "色の上書きを設定しました: %s = %s"),
     LangEntry("commands.colorprogress.color.remove.success", "Color override removed: %s", "色の上書きを削除しました: %s"),
