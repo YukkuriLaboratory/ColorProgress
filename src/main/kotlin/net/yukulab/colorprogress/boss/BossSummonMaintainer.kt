@@ -25,9 +25,15 @@ object BossSummonMaintainer {
                 val grossEscape = entity.x < BossArenaGeometry.PLAYABLE_MIN - 10 || entity.x > BossArenaGeometry.PLAYABLE_MAX + 11 ||
                     entity.z < BossArenaGeometry.PLAYABLE_MIN - 10 || entity.z > BossArenaGeometry.PLAYABLE_MAX + 11 ||
                     entity.y < BossArenaGeometry.FLOOR_Y - 10 || entity.y > 40.0
-                // Vexes phase through the arena shell while charging. Rescue only large escapes,
-                // so routine maintenance does not erase their movement every ten ticks.
-                if (entity is Vex && !grossEscape) continue
+                // Vexes phase through the arena shell while charging. Rescue only being fully
+                // below bedrock or fully beyond the wall shell, so routine maintenance does not
+                // erase their movement every ten ticks.
+                val belowBedrock = entity.boundingBox.minY < BossArenaGeometry.FLOOR_Y
+                val outsideShell = entity.boundingBox.maxX < BossArenaGeometry.WALL_MIN ||
+                    entity.boundingBox.minX > BossArenaGeometry.WALL_MAX + 1 ||
+                    entity.boundingBox.maxZ < BossArenaGeometry.WALL_MIN ||
+                    entity.boundingBox.minZ > BossArenaGeometry.WALL_MAX + 1
+                if (entity is Vex && !grossEscape && !belowBedrock && !outsideShell) continue
                 if (grossEscape) {
                     val position = BossSummonSpawner.ringPosition(boss, index, group.size, groupIndex, groups.size)
                     entity.teleportTo(position.x, position.y, position.z)

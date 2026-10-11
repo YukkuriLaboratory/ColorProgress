@@ -16,6 +16,7 @@ import net.minecraft.world.entity.EntityReference
 import net.minecraft.world.entity.EntitySpawnReason
 import net.minecraft.world.entity.EntityTypes
 import net.minecraft.world.entity.Mob
+import net.minecraft.world.entity.animal.bee.Bee
 import net.minecraft.world.entity.animal.camel.CamelHusk
 import net.minecraft.world.entity.animal.golem.IronGolem
 import net.minecraft.world.entity.monster.Silverfish
@@ -32,6 +33,7 @@ import net.yukulab.colorprogress.boss.BossFightState
 import net.yukulab.colorprogress.boss.BossPhase
 import net.yukulab.colorprogress.boss.BossSummonMaintainer
 import net.yukulab.colorprogress.boss.BossSummonSpawner
+import net.yukulab.colorprogress.boss.BossSummonTargeting
 import net.yukulab.colorprogress.boss.GontaroEntity
 import net.yukulab.colorprogress.bossdim.BossArenaGeometry
 import net.yukulab.colorprogress.bossdim.ModBossDimension
@@ -219,9 +221,7 @@ class BossSummonMaintenanceGameTest {
             Vec3(17.9, 2.0, 8.5),
             Vec3(8.5, 2.0, -17.1),
             Vec3(8.5, 2.0, 17.9),
-            Vec3(20.5, 10.0, 8.5),
             Vec3(3.5, 0.8, 3.5),
-            Vec3(3.5, -2.0, 3.5),
             Vec3(3.5, 25.0, 3.5),
         )) {
             val vex = vex(arena, position)
@@ -236,6 +236,56 @@ class BossSummonMaintenanceGameTest {
             }
             vex.discard()
         }
+    }
+
+    @GameTest
+    fun vexOutsidePlayAreaIsRescued(helper: GameTestHelper) = encounter(helper) { arena, _, boss ->
+        for (position in listOf(
+            Vec3(3.5, -2.0, 3.5),
+            Vec3(3.5, -3.0, 8.5),
+            Vec3(20.5, 10.0, 8.5),
+            Vec3(-20.5, 5.0, -20.5),
+        )) {
+            val vex = vex(arena, position)
+            vex.noPhysics = true
+            vex.setIsCharging(true)
+            vex.deltaMovement = Vec3(0.15, 0.3, -0.1)
+            check(!BossArenaGeometry.contains(vex.boundingBox))
+            BossSummonMaintainer.maintain(arena, boss, setOf(vex.uuid), emptyList())
+            check(BossArenaGeometry.contains(vex.boundingBox)) {
+                "Vex trapped at $position must be returned to an attackable spot inside the arena"
+            }
+            check(vex.y >= BossArenaGeometry.MIN_ENTITY_Y) { "Vex must be back above the floor, y=${vex.y}" }
+            check(vex.deltaMovement == Vec3.ZERO) { "Rescue must clear escaping momentum" }
+            vex.discard()
+        }
+    }
+
+    @GameTest
+    fun summonedBeeKeepsStingerAndTarget(helper: GameTestHelper) = encounter(helper) { arena, _, boss ->
+        val player = player(arena)
+        // Fake players are invulnerable until their client-load timeout drains (ServerPlayer#tick).
+        repeat(60) { player.connection.tickClientLoadTimeout() }
+        val stinger = checkNotNull(BossSummonSpawner.spawn(arena, boss, BossPhase.YELLOW).filterIsInstance<Bee>().firstOrNull()) {
+            "Yellow phase must summon hostile bees"
+        }
+        BossSummonTargeting.maintainTarget(stinger, listOf(player))
+        fun clearHurtCooldownForNextSting() {
+            player.damageCooldownTime = 0
+            player.setInvulnerableTime(0)
+        }
+        repeat(2) { sting ->
+            clearHurtCooldownForNextSting()
+            check(stinger.doHurtTarget(arena, player)) { "Summoned bee must sting the player (sting ${sting + 1})" }
+            check(stinger.isAlive && !stinger.hasStung()) { "Summoned bee must keep its stinger and survive the sting (sting ${sting + 1})" }
+            check(stinger.target === player) { "Summoned bee must stay on the player after stinging (sting ${sting + 1})" }
+        }
+        val wild = checkNotNull(EntityTypes.BEE.create(arena, EntitySpawnReason.EVENT))
+        wild.setPos(BossArenaGeometry.CENTER_XZ, 5.0, BossArenaGeometry.CENTER_XZ)
+        check(arena.addFreshEntity(wild))
+        clearHurtCooldownForNextSting()
+        check(wild.doHurtTarget(arena, player)) { "Vanilla sting behavior must be unchanged" }
+        check(wild.hasStung()) { "Untagged bee must still lose its stinger" }
     }
 
     @GameTest
