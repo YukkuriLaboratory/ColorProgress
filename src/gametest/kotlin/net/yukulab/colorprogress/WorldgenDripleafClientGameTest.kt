@@ -33,7 +33,7 @@ class WorldgenDripleafClientGameTest : FabricClientGameTest {
                     client.options.renderDistance().set(4)
                 },
             )
-            var target = BlockPos.ZERO
+            var targets = listOf<Scene>()
             world.server.runOnServer(
                 FailableConsumer { server ->
                     val level = server.overworld()
@@ -55,44 +55,78 @@ class WorldgenDripleafClientGameTest : FabricClientGameTest {
                         }
                     val states = generated.map { "$it=${level.getBlockState(it)}" }
                     println("ColorProgress issue43 worldgen seed=$FEATURE_SEED blocks=$states")
-                    target = generated.lastOrNull {
+                    val surfaceLeaf = generated.lastOrNull {
                         level.getBlockState(it).block == Blocks.BIG_DRIPLEAF &&
                             level.getBlockState(it).getValue(BlockStateProperties.WATERLOGGED)
                     } ?: error("Fixed worldgen seed must produce a waterlogged big dripleaf leaf at pool height")
-                    check(target.y == 64)
-                    check(level.getFluidState(target).isSourceOfType(Fluids.WATER))
+                    check(surfaceLeaf.y == 64)
+                    check(level.getFluidState(surfaceLeaf).isSourceOfType(Fluids.WATER))
+                    val tallLeaf = generated.lastOrNull {
+                        level.getBlockState(it).block == Blocks.BIG_DRIPLEAF &&
+                            !level.getBlockState(it).getValue(BlockStateProperties.WATERLOGGED) &&
+                            level.getBlockState(it.below()).block == Blocks.BIG_DRIPLEAF_STEM
+                    } ?: error("Fixed worldgen seed must produce a tall big dripleaf leaf above waterlogged stems")
+                    val smallLower = generated.lastOrNull {
+                        level.getBlockState(it).block == Blocks.SMALL_DRIPLEAF &&
+                            level.getFluidState(it).isSourceOfType(Fluids.WATER)
+                    } ?: error("Fixed worldgen seed must produce a waterlogged small dripleaf")
+                    targets = listOf(
+                        Scene("leaf", surfaceLeaf, 3.0, -2.5),
+                        Scene("tall", tallLeaf.offset(0, -3, 0), 5.0, -9.5),
+                        Scene("small", smallLower, 3.0, -2.5),
+                    )
                     println(
-                        "ColorProgress issue43 worldgen target=$target below=${level.getBlockState(target.below())} " +
-                            "north=${level.getBlockState(target.north())} south=${level.getBlockState(target.south())} " +
-                            "east=${level.getBlockState(target.east())} west=${level.getBlockState(target.west())}",
+                        "ColorProgress issue43 worldgen targets=$targets surfaceLeaf=" +
+                            "$surfaceLeaf below=${level.getBlockState(surfaceLeaf.below())} " +
+                            "tallLeaf=$tallLeaf below=${level.getBlockState(tallLeaf.below())} " +
+                            "smallLower=$smallLower below=${level.getBlockState(smallLower.below())}",
                     )
                     val player = world.connection.serverPlayer
                     player.setGameMode(GameType.SPECTATOR)
-                    player.teleportTo(level, target.x + 3.5, target.y + 3.0, target.z - 2.5, emptySet(), 0f, 0f, false)
+                    player.teleportTo(level, surfaceLeaf.x + 3.5, surfaceLeaf.y + 3.0, surfaceLeaf.z - 2.5, emptySet(), 0f, 0f, false)
                 },
             )
-            context.waitTick()
-            world.connection.waitForClientboundPackets()
-            context.input.lookAt(target)
-            world.connection.waitForChunksRender()
-            context.waitTicks(20)
-            fun capture(label: String): BufferedImage {
-                world.connection.waitForChunksRender(false)
-                waitForSceneCompiledAndVisible(context, target)
-                return readScreenshot(takeScreenshot(context, "issue43-worldgen-dripleaf-$label"))
+            fun goTo(target: Scene) {
+                world.server.runOnServer(
+                    FailableConsumer { server ->
+                        val player = world.connection.serverPlayer
+                        player.setGameMode(GameType.SPECTATOR)
+                        player.teleportTo(
+                            server.overworld(),
+                            target.pos.x + 3.5,
+                            target.pos.y + target.cameraY,
+                            target.pos.z + target.cameraZ,
+                            emptySet(),
+                            0f,
+                            0f,
+                            false,
+                        )
+                    },
+                )
+                context.waitTick()
+                world.connection.waitForClientboundPackets()
+                context.input.lookAt(target.pos)
+                world.connection.waitForChunksRender()
+                context.waitTicks(20)
             }
-            fun evaluateScene(name: String) {
+            fun evaluateTarget(target: Scene, light: String) {
+                goTo(target)
+                fun capture(label: String): BufferedImage {
+                    world.connection.waitForChunksRender(false)
+                    waitForSceneCompiledAndVisible(context, target.pos)
+                    return readScreenshot(takeScreenshot(context, "issue43-worldgen-${target.name}-$light-$label"))
+                }
                 setShaderState(context, 0, enableShaders = false)
-                val baseline = capture("$name-baseline")
+                val baseline = capture("baseline")
                 setShaderState(context, 0)
-                val locked = capture("$name-locked")
+                val locked = capture("locked")
                 applyMask(context, 1 shl DyeColor.BLUE.ordinal)
-                val blue = capture("$name-blue-unlocked")
+                val blue = capture("blue-unlocked")
                 applyMask(context, (1 shl DyeColor.BLUE.ordinal) or (1 shl DyeColor.GREEN.ordinal))
-                val both = capture("$name-blue-green-unlocked")
-                evaluate(name, baseline, locked, blue, both)
+                val both = capture("blue-green-unlocked")
+                evaluate("${target.name}-$light", baseline, locked, blue, both)
             }
-            evaluateScene("daylight")
+            for (target in targets) evaluateTarget(target, "daylight")
             world.server.runOnServer(
                 FailableConsumer { server ->
                     val level = server.overworld()
@@ -106,17 +140,22 @@ class WorldgenDripleafClientGameTest : FabricClientGameTest {
                             level.setBlockAndUpdate(BlockPos(16, y, x), Blocks.STONE.defaultBlockState())
                         }
                     }
-                    level.setBlockAndUpdate(target.offset(2, 0, 1), Blocks.SEA_LANTERN.defaultBlockState())
-                    level.setBlockAndUpdate(target.offset(-2, 0, -1), Blocks.SEA_LANTERN.defaultBlockState())
-                    check(level.getBlockState(target).block == Blocks.BIG_DRIPLEAF)
-                    check(level.getFluidState(target).isSourceOfType(Fluids.WATER))
+                    level.setBlockAndUpdate(BlockPos(5, 64, 6), Blocks.SEA_LANTERN.defaultBlockState())
+                    level.setBlockAndUpdate(BlockPos(1, 64, 4), Blocks.SEA_LANTERN.defaultBlockState())
+                    for (target in targets) {
+                        level.setBlockAndUpdate(target.pos.offset(2, -1, 0), Blocks.SEA_LANTERN.defaultBlockState())
+                        level.setBlockAndUpdate(target.pos.offset(-2, -1, 0), Blocks.SEA_LANTERN.defaultBlockState())
+                    }
+                    val leaf = targets.first { it.name == "leaf" }
+                    check(level.getBlockState(leaf.pos).block == Blocks.BIG_DRIPLEAF)
+                    check(level.getFluidState(leaf.pos).isSourceOfType(Fluids.WATER))
                 },
             )
             context.waitTick()
             world.connection.waitForClientboundPackets()
             world.connection.waitForChunksRender()
             context.waitTicks(20)
-            evaluateScene("cave")
+            for (target in targets) evaluateTarget(target, "cave")
             applyMask(context, 0)
         }
         context.waitForScreen(TitleScreen::class.java)
@@ -133,9 +172,11 @@ class WorldgenDripleafClientGameTest : FabricClientGameTest {
                 val colors = listOf(baseline, locked, blue, both).map { Rgb.fromArgb(it.getRGB(x, y)) }
                 val pixel = Pixel(x, y, colors[0], colors[1], colors[2], colors[3])
                 if (pixel.baseline.blue - maxOf(pixel.baseline.red, pixel.baseline.green) >= 20) water += pixel
+                // Sea-lantern glow is teal (green close to blue) and never unlocks because no dye owns it,
+                // so keep it out of the foliage samples.
                 if (
-                    x in cx - 80..cx + 80 && y in cy - 90..cy + 20 &&
-                    pixel.baseline.green - maxOf(pixel.baseline.red, pixel.baseline.blue) >= 10
+                    pixel.baseline.green - maxOf(pixel.baseline.red, pixel.baseline.blue) >= 10 &&
+                    pixel.baseline.green - pixel.baseline.blue >= 30
                 ) {
                     leaf += pixel
                 }
@@ -167,6 +208,8 @@ class WorldgenDripleafClientGameTest : FabricClientGameTest {
     }
 
     private fun luminance(rgb: Rgb): Double = 0.2126 * rgb.red + 0.7152 * rgb.green + 0.0722 * rgb.blue
+
+    private data class Scene(val name: String, val pos: BlockPos, val cameraY: Double, val cameraZ: Double)
 
     private data class Pixel(val x: Int, val y: Int, val baseline: Rgb, val locked: Rgb, val blue: Rgb, val both: Rgb)
 
