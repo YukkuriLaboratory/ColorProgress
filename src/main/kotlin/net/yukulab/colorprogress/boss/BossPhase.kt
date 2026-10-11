@@ -30,7 +30,11 @@ sealed interface BreathEffect {
 
     data object Ignite : BreathEffect
 
-    /** Freeze immediately and add one point of frost damage to the base breath hit. */
+    /**
+     * Freeze immediately and add one point of frost damage to the base breath hit.
+     * The frozen meter starts at twice the vanilla maximum, so full freeze lingers
+     * about twice as long after the player leaves the cloud (vanilla thaws at 2 ticks/s).
+     */
     data object Freeze : BreathEffect
 }
 
@@ -46,7 +50,7 @@ private fun status(id: String, amplifier: Int = 0, durationTicks: Int = 100): Br
     BreathEffect.Status(Identifier.withDefaultNamespace(id), amplifier, durationTicks)
 
 enum class BossPhase(val dye: DyeColor, val summons: List<BossSummon>, val breathEffect: BreathEffect?, val tntFlood: Boolean = false) {
-    GREEN(DyeColor.GREEN, listOf(summon("zombie"), summon("bogged")), status("hunger")),
+    GREEN(DyeColor.GREEN, listOf(summon("zombie"), summon("bogged")), status("poison", amplifier = 1)),
     WHITE(DyeColor.WHITE, listOf(summon("skeleton"), summon("ghast")), status("levitation", durationTicks = 80)),
     MAGENTA(
         DyeColor.MAGENTA,
@@ -69,27 +73,27 @@ enum class BossPhase(val dye: DyeColor, val summons: List<BossSummon>, val breat
     LIGHT_GRAY(
         DyeColor.LIGHT_GRAY,
         listOf(summon("iron_golem", SummonFlags(hostile = true)), summon("silverfish", countMultiplier = 5)),
-        status("slowness"),
+        status("slowness", amplifier = 1),
     ),
     YELLOW(
         DyeColor.YELLOW,
         listOf(summon("blaze"), summon("bee", SummonFlags(hostile = true), countMultiplier = 5)),
-        status("mining_fatigue"),
+        status("mining_fatigue", amplifier = 1),
     ),
     BROWN(DyeColor.BROWN, listOf(summon("ravager"), summon("pillager")), status("weakness")),
-    CYAN(DyeColor.CYAN, listOf(summon("cave_spider"), summon("drowned", SummonFlags(trident = true))), status("poison")),
+    CYAN(DyeColor.CYAN, listOf(summon("cave_spider"), summon("drowned", SummonFlags(trident = true))), status("hunger", amplifier = 1)),
     LIGHT_BLUE(DyeColor.LIGHT_BLUE, listOf(summon("vex", countMultiplier = 3), summon("stray")), BreathEffect.Freeze),
     LIME(
         DyeColor.LIME,
         listOf(summon("creeper", SummonFlags(charged = true)), summon("slime", SummonFlags(slimeSize = 6))),
-        status("nausea"),
+        status("nausea", durationTicks = 120),
     ),
     BLUE(
         DyeColor.BLUE,
         listOf(summon("illusioner", countDivisor = 2), summon("phantom", countMultiplier = 2)),
-        status("blindness"),
+        status("darkness"),
     ),
-    PURPLE(DyeColor.PURPLE, listOf(summon("enderman", SummonFlags(hostile = true)), summon("witch")), status("darkness")),
+    PURPLE(DyeColor.PURPLE, listOf(summon("enderman", SummonFlags(hostile = true)), summon("witch")), status("blindness")),
     BLACK(DyeColor.BLACK, listOf(summon("wither_skeleton"), summon("piglin_brute"), summon("vindicator")), status("wither", amplifier = 1)),
     ;
 

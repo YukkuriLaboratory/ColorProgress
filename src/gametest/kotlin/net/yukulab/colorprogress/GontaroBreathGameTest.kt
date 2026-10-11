@@ -22,9 +22,9 @@ class GontaroBreathGameTest {
         impact(helper, BossPhase.GREEN) { cloud, player ->
             val contents = checkNotNull(cloud.get(DataComponents.POTION_CONTENTS))
             val effect = contents.allEffects.single()
-            check(effect.effect == MobEffects.HUNGER && effect.amplifier == 0)
+            check(effect.effect == MobEffects.POISON && effect.amplifier == 1)
             check(contents.color == BossPhase.GREEN.dye.textureDiffuseColor and 0xFFFFFF)
-            check(player.getEffect(MobEffects.HUNGER)?.duration == 100)
+            check(player.getEffect(MobEffects.POISON)?.duration == 100)
             check(player.health == 14f)
         }
     }
@@ -59,17 +59,17 @@ class GontaroBreathGameTest {
     }
 
     @GameTest
-    fun blueBreathKeepsBlindness(helper: GameTestHelper) {
+    fun blueBreathAppliesDarkness(helper: GameTestHelper) {
         impact(helper, BossPhase.BLUE) { _, player ->
-            check(player.hasEffect(MobEffects.BLINDNESS) && !player.hasEffect(MobEffects.DARKNESS))
+            check(player.hasEffect(MobEffects.DARKNESS) && !player.hasEffect(MobEffects.BLINDNESS))
             check(player.health == 14f)
         }
     }
 
     @GameTest
-    fun purpleBreathKeepsDarkness(helper: GameTestHelper) {
+    fun purpleBreathAppliesBlindness(helper: GameTestHelper) {
         impact(helper, BossPhase.PURPLE) { _, player ->
-            check(player.hasEffect(MobEffects.DARKNESS) && !player.hasEffect(MobEffects.BLINDNESS))
+            check(player.hasEffect(MobEffects.BLINDNESS) && !player.hasEffect(MobEffects.DARKNESS))
             check(player.health == 14f)
         }
     }
@@ -84,7 +84,9 @@ class GontaroBreathGameTest {
     @GameTest
     fun lightBlueBreathFreezes(helper: GameTestHelper) {
         impact(helper, BossPhase.LIGHT_BLUE) { _, player ->
-            check(player.ticksFrozen == player.ticksRequiredToFreeze)
+            check(player.ticksFrozen == player.ticksRequiredToFreeze * 2) {
+                "Freeze must overfill the frozen meter so it lingers longer after leaving the cloud"
+            }
             check(player.health == 13f) { "Freeze must immediately add one damage to six base damage" }
         }
     }
@@ -119,8 +121,8 @@ class GontaroBreathGameTest {
             cloud.tickCount++
             cloud.tick()
         }
-        check(latePlayer.hasEffect(MobEffects.HUNGER))
-        check(!mob.hasEffect(MobEffects.HUNGER))
+        check(latePlayer.hasEffect(MobEffects.POISON))
+        check(!mob.hasEffect(MobEffects.POISON))
         repeat(180) {
             cloud.tickCount++
             cloud.tick()
@@ -212,7 +214,7 @@ class GontaroBreathGameTest {
             cloud.tick()
             check(late.health == 8f)
             check(outside.health == 20f && creative.health == 20f && mob.health == mobHealth)
-            check(!mob.hasEffect(MobEffects.HUNGER))
+            check(!mob.hasEffect(MobEffects.POISON))
         } finally {
             listOf(inside, outside, creative, late, mob, cloud).forEach { it.discard() }
         }

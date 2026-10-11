@@ -36,8 +36,8 @@ class BossPhaseTest {
             listOf("wither_skeleton", "piglin_brute", "vindicator"),
         )
         val effects = listOf(
-            "hunger", "levitation", "instant_damage", null, null, "infested", null, "slowness",
-            "mining_fatigue", "weakness", "poison", null, "nausea", "blindness", "darkness", "wither",
+            "poison", "levitation", "instant_damage", null, null, "infested", null, "slowness",
+            "mining_fatigue", "weakness", "hunger", null, "nausea", "darkness", "blindness", "wither",
         )
         assertEquals(colors, BossPhase.entries.map { it.dye.name })
         assertEquals((1..16).toList(), BossPhase.entries.map { it.number })
@@ -66,6 +66,11 @@ class BossPhaseTest {
         assertEquals(BreathEffect.Freeze, BossPhase.LIGHT_BLUE.breathEffect)
         assertEquals(1, (BossPhase.MAGENTA.breathEffect as BreathEffect.Status).amplifier)
         assertEquals(1, (BossPhase.BLACK.breathEffect as BreathEffect.Status).amplifier)
+        assertEquals(1, (BossPhase.GREEN.breathEffect as BreathEffect.Status).amplifier)
+        assertEquals(1, (BossPhase.CYAN.breathEffect as BreathEffect.Status).amplifier)
+        assertEquals(1, (BossPhase.LIGHT_GRAY.breathEffect as BreathEffect.Status).amplifier)
+        assertEquals(1, (BossPhase.YELLOW.breathEffect as BreathEffect.Status).amplifier)
+        assertEquals(120, (BossPhase.LIME.breathEffect as BreathEffect.Status).durationTicks)
         assertEquals(DyeColor.MAGENTA, BossPhase.MAGENTA.summons.first().flags.shulkerColor)
         assertTrue(BossPhase.LIME.summons.first().flags.charged)
         assertEquals(6, BossPhase.LIME.summons.last().flags.slimeSize)
