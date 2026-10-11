@@ -30,7 +30,10 @@ layout(location = 0) out vec4 color;
 layout(location = 1) out vec4 colorprogressData;
 
 void main() {
-    color = texture(gtexture, texcoord) * glcolor;
+    // Keep the pre-lightmap color for HSV classification: dark lightmaps must
+    // not strip unlocked colors (GH#44).
+    vec4 unlit = texture(gtexture, texcoord) * glcolor;
+    color = unlit;
 #ifdef COLORPROGRESS_ENTITY_ADDITIVE_EMISSION
     // Iris routes ENERGY_SWIRL through gbuffers_entities although vanilla's
     // additive (GL_ONE, GL_ONE) layer is emissive and has no lightmap sampler.
@@ -51,11 +54,11 @@ void main() {
     // applies only to unclassified entity model fragments.
     bool classifiedItem = id == COLORPROGRESS_ALTAR_ID ||
         (id >= COLORPROGRESS_COLOR_ID_BASE && id < COLORPROGRESS_COLOR_ID_BASE + COLORPROGRESS_COLOR_COUNT);
-    if (!classifiedItem && colorprogressApplyFarmAnimal(entityId, color)) {
+    if (!classifiedItem && colorprogressApplyFarmAnimal(entityId, unlit, color)) {
         colorprogressData = vec4(0.0, 1.0, 0.0, 1.0);
         return;
     }
 #endif
-    vec2 flags = colorprogressApply(id, color);
+    vec2 flags = colorprogressApply(id, unlit, color);
     colorprogressData = vec4(flags.x, flags.y, 0.0, 1.0);
 }

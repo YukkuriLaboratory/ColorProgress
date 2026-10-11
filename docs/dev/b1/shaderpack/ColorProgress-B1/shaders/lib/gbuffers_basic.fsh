@@ -10,6 +10,6 @@ layout(location = 1) out vec4 colorprogressData;
 void main() {
     color = glcolor;
     if (color.a < 0.1) discard;
-    color = colorprogressApplyHsv(color);
+    color = colorprogressApplyHsv(color, color);
     colorprogressData = vec4(0.0, 1.0, 0.0, 1.0);
 }

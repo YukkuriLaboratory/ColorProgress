@@ -129,16 +129,18 @@ float unlockedHueWeight(vec3 hsv) {
     return weight;
 }
 
-vec4 colorprogressApplyHsv(vec4 scene) {
+// Hue/saturation/value are judged on the pre-lightmap texture color so unlocked
+// colors survive dark scenes; the grayscale blend itself uses the lit color.
+vec4 colorprogressApplyHsv(vec4 unlit, vec4 lit) {
 #if defined(COLORPROGRESS_GRAYSCALE_DISABLED) && COLORPROGRESS_GRAYSCALE_DISABLED
-    return scene;
+    return lit;
 #endif
-    if (UNLOCKED_MASK == 65535) return scene;
-    vec3 hsv = rgbToHsv(scene.rgb);
+    if (UNLOCKED_MASK == 65535) return lit;
+    vec3 hsv = rgbToHsv(unlit.rgb);
     float chromaWeight = smoothstep(MIN_SATURATION, MIN_SATURATION + 0.08, hsv.y)
         * smoothstep(MIN_VALUE, MIN_VALUE + 0.08, hsv.z);
     float keepWeight = unlockedHueWeight(hsv) * chromaWeight;
-    float luminance = dot(scene.rgb, vec3(0.2126, 0.7152, 0.0722));
+    float luminance = dot(lit.rgb, vec3(0.2126, 0.7152, 0.0722));
 
-    return vec4(mix(vec3(luminance), scene.rgb, keepWeight), scene.a);
+    return vec4(mix(vec3(luminance), lit.rgb, keepWeight), lit.a);
 }
