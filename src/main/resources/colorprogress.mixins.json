@@ -8,6 +8,7 @@
 		"BossIllusionerBlindnessMixin",
 		"BossPufferfishResistanceMixin",
 		"BossBeeFireResistanceMixin",
+		"BossBeeStingMixin",
 		"BossSummonExplosionMixin",
 		"BossChargedCreeperMixin",
 		"BossTntTrajectoryMixin",
