@@ -14,6 +14,10 @@ private val logger = LoggerFactory.getLogger(MOD_ID)
 // top-level colorprogress.toml.
 @Config(name = "$MOD_ID/general")
 class ModConfig : ConfigData {
+    override fun validatePostLoad() {
+        gontaro.guardianSummonMultiplier = gontaro.effectiveGuardianSummonMultiplier()
+    }
+
     /** ボス「ゴンたろう」関連の設定。汎用ボスの対応色(bossColors)とは別物。 */
     @ConfigEntry.Gui.CollapsibleObject
     var gontaro: GontaroBoss = GontaroBoss()
@@ -134,6 +138,11 @@ class ModConfig : ConfigData {
 
         /** 各種の基本召喚数。小型4種は5倍、飛行2種は3倍、灰色は騎乗組数。固定3ウェーブのTNTには影響しない。 */
         var summonCount: Int = 4
+
+        /** ガーディアンだけに適用する基本召喚数の倍率。0.5〜1.5で調整し、召喚数の端数は切り捨てる。 */
+        var guardianSummonMultiplier: Double = 1.0
+
+        fun effectiveGuardianSummonMultiplier(): Double = guardianSummonMultiplier.takeIf { it.isFinite() }?.coerceIn(0.5, 1.5) ?: 1.0
     }
 
     @ConfigEntry.Gui.CollapsibleObject

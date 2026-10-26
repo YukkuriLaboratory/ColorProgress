@@ -90,6 +90,17 @@ class ConfigLangClientGameTest : FabricClientGameTest {
                 "Gray uses this many camel-husk groups. TNT uses 3 fixed waves.",
                 "灰色はラクダハスクの騎乗組数です。TNTはこの値に関係なく固定3ウェーブです。",
             ),
+            Translation("option.gontaro.guardianSummonMultiplier", "Guardian summon multiplier", "ガーディアン召喚数の倍率"),
+            Translation(
+                "option.gontaro.guardianSummonMultiplier.@Tooltip",
+                "Scale guardian summons only (default: 1.0; range: 0.5-1.5).",
+                "ガーディアンだけの召喚数倍率です(既定: 1.0、範囲: 0.5〜1.5)。",
+            ),
+            Translation(
+                "option.gontaro.guardianSummonMultiplier.@Tooltip",
+                "Multiply the base count, then round down; pufferfish and other mobs are unchanged.",
+                "基本召喚数に掛けて端数を切り捨てます。フグや他のモブには影響しません。",
+            ),
             Translation("option.requiredTypesPerColor.white", "White", "白色"),
             Translation("option.requiredTypesPerColor.orange", "Orange", "橙色"),
             Translation("option.requiredTypesPerColor.magenta", "Magenta", "赤紫色"),

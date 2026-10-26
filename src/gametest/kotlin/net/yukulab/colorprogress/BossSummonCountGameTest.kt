@@ -26,6 +26,37 @@ import kotlin.math.sqrt
 
 class BossSummonCountGameTest {
     @GameTest
+    fun guardianMultiplierOnlyScalesGuardiansAndRoundsDown(helper: GameTestHelper) = helper.whenBossArenaReady {
+        val cases = listOf(
+            Triple(4, 0.5, 2),
+            Triple(4, 1.0, 4),
+            Triple(4, 1.5, 6),
+            Triple(3, 0.5, 1),
+            Triple(3, 1.5, 4),
+            Triple(1, 0.5, 0),
+            Triple(4, 0.75, 3),
+            Triple(4, -1.0, 2),
+            Triple(4, 2.0, 6),
+            Triple(4, Double.NaN, 4),
+        )
+        for ((count, multiplier, guardians) in cases) {
+            verifySummons(helper, BossPhase.ORANGE, count, guardians + count * 5, multiplier) { entities ->
+                check(entities.count { it.type == EntityTypes.GUARDIAN } == guardians) {
+                    "Guardian multiplier $multiplier at base count $count must summon $guardians guardians"
+                }
+                check(entities.count { it.type == EntityTypes.PUFFERFISH } == count * 5) {
+                    "Guardian multiplier must not change pufferfish count"
+                }
+            }
+        }
+        verifySummons(helper, BossPhase.GREEN, count = 4, expected = 8, guardianMultiplier = 1.5) { entities ->
+            check(entities.count { it.type == EntityTypes.ZOMBIE } == 4)
+            check(entities.count { it.type == EntityTypes.BOGGED } == 4)
+        }
+        helper.succeed()
+    }
+
+    @GameTest
     fun configuredMultipliersCoverSmallAndFlyingSummons(helper: GameTestHelper) = helper.whenBossArenaReady {
         val cases: List<Triple<BossPhase, EntityType<*>, Int>> = listOf(
             Triple(BossPhase.MAGENTA, EntityTypes.ENDERMITE, 5),
@@ -148,10 +179,18 @@ class BossSummonCountGameTest {
         helper.succeed()
     }
 
-    private fun verifySummons(helper: GameTestHelper, phase: BossPhase, count: Int, expected: Int, verify: (List<Entity>) -> Unit) {
+    private fun verifySummons(
+        helper: GameTestHelper,
+        phase: BossPhase,
+        count: Int,
+        expected: Int,
+        guardianMultiplier: Double = 1.0,
+        verify: (List<Entity>) -> Unit,
+    ) {
         val arena = requireNotNull(helper.level.server.getLevel(ModBossDimension.KEY))
         val config = AutoConfig.getConfigHolder(ModConfig::class.java).config
         val previousCount = config.gontaro.summonCount
+        val previousGuardianMultiplier = config.gontaro.guardianSummonMultiplier
         val existingIds = arena.allEntities.map { it.uuid }.toSet()
         val boss = GontaroEntity(ModEntities.GONTARO, arena)
         boss.setPos(BossArenaGeometry.CENTER_XZ, 7.0, BossArenaGeometry.CENTER_XZ)
@@ -159,6 +198,7 @@ class BossSummonCountGameTest {
         var ids = emptySet<UUID>()
         try {
             config.gontaro.summonCount = count
+            config.gontaro.guardianSummonMultiplier = guardianMultiplier
             ids = BossSummonSpawner.spawn(arena, boss, phase).map { it.uuid }.toSet()
             check(ids.size == expected) { "$phase returned ${ids.size} summon UUIDs, expected $expected" }
             val entities = arena.allEntities.filter { it.uuid in ids }.toList()
@@ -172,6 +212,7 @@ class BossSummonCountGameTest {
             verify(entities)
         } finally {
             config.gontaro.summonCount = previousCount
+            config.gontaro.guardianSummonMultiplier = previousGuardianMultiplier
             ids.forEach { arena.getEntity(it)?.discard() }
             arena.allEntities.filter {
                 it.uuid !in existingIds && BossSummonSpawner.SUMMON_TAG in it.entityTags()

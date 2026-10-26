@@ -24,10 +24,10 @@ object DevelopmentBattleKit {
         equipment.forEach { item ->
             giveStack(player, EnchantmentHelper.enchantItem(player.random, ItemStack(item), 30, enchantments.stream()))
         }
-        repeat(2) { giveStack(player, ItemStack(Items.ARROW, 64)) }
+        repeat(4) { giveStack(player, ItemStack(Items.ARROW, 64)) }
         giveStack(player, ItemStack(Items.COOKED_BEEF, 64))
         giveStack(player, ItemStack(Items.GOLDEN_APPLE, 10))
-        repeat(10) { giveStack(player, PotionContents.createItemStack(Items.POTION, Potions.HEALING)) }
+        repeat(10) { giveStack(player, PotionContents.createItemStack(Items.SPLASH_POTION, Potions.HEALING)) }
         player.containerMenu.broadcastChanges()
     }
 

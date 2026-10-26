@@ -2,6 +2,7 @@ package net.yukulab.colorprogress
 
 import me.shedaniel.autoconfig.AutoConfigClient
 import me.shedaniel.clothconfig2.gui.ClothConfigScreen
+import me.shedaniel.clothconfig2.gui.entries.DoubleListEntry
 import me.shedaniel.clothconfig2.gui.entries.IntegerListEntry
 import me.shedaniel.clothconfig2.gui.entries.SubCategoryListEntry
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest
@@ -60,6 +61,7 @@ class ConfigScreenClientGameTest : FabricClientGameTest {
                     check(labels.all { it.isNotBlank() && !it.startsWith("text.autoconfig.colorprogress/") }) {
                         "Untranslated dye-color labels: $labels"
                     }
+                    assertGuardianMultiplierRange(screen)
                 },
             )
         } finally {
@@ -75,5 +77,31 @@ class ConfigScreenClientGameTest : FabricClientGameTest {
             .flatMap { it.children() }
             .filterIsInstance<SubCategoryListEntry>()
             .filter { it.fieldName.string == header }
+    }
+
+    private fun assertGuardianMultiplierRange(screen: Screen) {
+        val header = Component.translatable("text.autoconfig.colorprogress/general.option.gontaro").string
+        val label = Component.translatable("text.autoconfig.colorprogress/general.option.gontaro.guardianSummonMultiplier").string
+        val entry = screen.children().filterIsInstance<ClothConfigScreen.ListWidget<*>>()
+            .flatMap { it.children() }
+            .filterIsInstance<SubCategoryListEntry>()
+            .filter { it.fieldName.string == header }
+            .flatMap { it.value }
+            .filterIsInstance<DoubleListEntry>()
+            .single { it.fieldName.string == label }
+        val original = entry.value.toString()
+        try {
+            for (value in listOf("0.5", "0.75", "1.0", "1.5")) {
+                entry.setValue(value)
+                check(entry.error.isEmpty) { "Guardian multiplier $value must be accepted by the config screen" }
+            }
+            for (value in listOf("0.49", "1.51")) {
+                entry.setValue(value)
+                check(entry.error.isPresent) { "Guardian multiplier $value must be rejected by the config screen" }
+            }
+            println("ColorProgress guardian multiplier GUI evidence: accepted 0.5..1.5, rejected 0.49 and 1.51; label=$label")
+        } finally {
+            entry.setValue(original)
+        }
     }
 }

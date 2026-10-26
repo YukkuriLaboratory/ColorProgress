@@ -57,8 +57,8 @@ class DevelopmentBattleKitGameTest {
         player.inventory.setItem(0, ItemStack(Items.ARROW, 60))
         execute(player)
         check(player.inventory.getItem(0).count == 64)
-        check(drops().filter { it.item.`is`(Items.ARROW) }.sumOf { it.item.count } == 124) {
-            "Only four of the 128 granted arrows fit; the remaining 124 must drop"
+        check(drops().filter { it.item.`is`(Items.ARROW) }.sumOf { it.item.count } == 252) {
+            "Only four of the 256 granted arrows fit; the remaining 252 must drop"
         }
         assertKit(
             inventoryStacks(player).filterNot { it.`is`(Items.STONE) }.map { stack ->
@@ -97,10 +97,10 @@ class DevelopmentBattleKitGameTest {
             Items.BOW,
         )
         val expectedCounts = equipment.associateWith { 1 } + mapOf(
-            Items.ARROW to 128,
+            Items.ARROW to 256,
             Items.COOKED_BEEF to 64,
             Items.GOLDEN_APPLE to 10,
-            Items.POTION to 10,
+            Items.SPLASH_POTION to 10,
         )
         val actualCounts = stacks.groupBy { it.item }.mapValues { (_, items) -> items.sumOf { it.count } }
         check(actualCounts == expectedCounts) { "Incorrect battle kit counts: $actualCounts" }
@@ -115,9 +115,9 @@ class DevelopmentBattleKitGameTest {
                 check(enchantment.intValue in 1..enchantment.key.value().maxLevel)
             }
         }
-        stacks.filter { it.`is`(Items.POTION) }.forEach { stack ->
+        stacks.filter { it.`is`(Items.SPLASH_POTION) }.forEach { stack ->
             check(stack.count == 1 && stack.get(DataComponents.POTION_CONTENTS)?.`is`(Potions.HEALING) == true) {
-                "Kit must contain ten individual drinking potions of Healing I"
+                "Kit must contain ten individual splash potions of Healing I"
             }
         }
     }

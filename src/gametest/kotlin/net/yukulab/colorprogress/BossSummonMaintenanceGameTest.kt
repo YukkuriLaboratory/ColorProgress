@@ -240,6 +240,7 @@ class BossSummonMaintenanceGameTest {
 
     @GameTest
     fun vexOutsidePlayAreaIsRescued(helper: GameTestHelper) = encounter(helper) { arena, _, boss ->
+        boss.setPos(3.25, 9.0, -4.75)
         for (position in listOf(
             Vec3(3.5, -2.0, 3.5),
             Vec3(3.5, -3.0, 8.5),
@@ -249,15 +250,35 @@ class BossSummonMaintenanceGameTest {
             val vex = vex(arena, position)
             vex.noPhysics = true
             vex.setIsCharging(true)
+            vex.moveControl.setWantedPosition(position.x * 2, position.y, position.z * 2, 1.0)
             vex.deltaMovement = Vec3(0.15, 0.3, -0.1)
             check(!BossArenaGeometry.contains(vex.boundingBox))
             BossSummonMaintainer.maintain(arena, boss, setOf(vex.uuid), emptyList())
-            check(BossArenaGeometry.contains(vex.boundingBox)) {
-                "Vex trapped at $position must be returned to an attackable spot inside the arena"
+            check(vex.position() == boss.position()) {
+                "Vex trapped at $position must return to Gontaro's current position, got ${vex.position()}"
             }
-            check(vex.y >= BossArenaGeometry.MIN_ENTITY_Y) { "Vex must be back above the floor, y=${vex.y}" }
+            check(BossArenaGeometry.contains(vex.boundingBox))
+            check(!vex.moveControl.hasWanted() && !vex.isCharging) { "Rescue must cancel the old escape destination and charge" }
             check(vex.deltaMovement == Vec3.ZERO) { "Rescue must clear escaping momentum" }
             vex.discard()
+        }
+    }
+
+    @GameTest
+    fun rescuedVexDoesNotResumeEscapingMoveTarget(helper: GameTestHelper) = encounter(helper) { arena, _, boss ->
+        val vex = vex(arena, Vec3(20.5, 10.0, 8.5))
+        vex.random.setSeed(40L)
+        vex.moveControl.setWantedPosition(40.5, 10.0, 8.5, 1.0)
+        vex.setIsCharging(true)
+        vex.deltaMovement = Vec3(0.5, 0.0, 0.0)
+        BossSummonMaintainer.maintain(arena, boss, setOf(vex.uuid), emptyList())
+        check(vex.position() == boss.position() && !vex.moveControl.hasWanted() && !vex.isCharging)
+        repeat(20) {
+            arena.tickNonPassenger(vex)
+            check(BossArenaGeometry.contains(vex.boundingBox)) { "A rescued Vex must not immediately escape again" }
+            check(vex.position().distanceToSqr(boss.position()) < 25.0) {
+                "The stale outside movement goal must not pull the rescued Vex away from Gontaro"
+            }
         }
     }
 
@@ -314,7 +335,8 @@ class BossSummonMaintenanceGameTest {
     }
 
     @GameTest
-    fun grossEscapeTeleportsToRing(helper: GameTestHelper) = encounter(helper) { arena, _, boss ->
+    fun grossVexEscapeTeleportsToBoss(helper: GameTestHelper) = encounter(helper) { arena, _, boss ->
+        boss.setPos(-3.5, 9.0, 4.25)
         for (position in listOf(
             Vec3(-28.0, 5.0, 0.0),
             Vec3(29.0, 5.0, 0.0),
@@ -326,10 +348,7 @@ class BossSummonMaintenanceGameTest {
             val vex = vex(arena, position)
             vex.deltaMovement = Vec3(0.0, 0.5, 0.0)
             BossSummonMaintainer.maintain(arena, boss, setOf(vex.uuid), emptyList())
-            check(vex.y < 3.0) { "T-C2: gross escape must teleport to ground ring, y=${vex.y}" }
-            val dx = vex.x - BossArenaGeometry.CENTER_XZ
-            val dz = vex.z - BossArenaGeometry.CENTER_XZ
-            check(abs(dx * dx + dz * dz - 100.0) < 0.001)
+            check(vex.position() == boss.position()) { "Gross Vex escapes must return to Gontaro's current position" }
             check(BossArenaGeometry.contains(vex.boundingBox))
             check(vex.deltaMovement == Vec3.ZERO) { "T-C2: teleport must clear velocity" }
             vex.discard()
@@ -341,7 +360,12 @@ class BossSummonMaintenanceGameTest {
         val sharedBits = UUID.randomUUID().mostSignificantBits
         val escaped = (1..4).map { index ->
             val bits = index.toLong()
-            vex(arena, Vec3(0.0, 45.0, 0.0), UUID(sharedBits, (bits shl 32) or bits))
+            requireNotNull(EntityTypes.GHAST.create(arena, EntitySpawnReason.EVENT)).also {
+                it.uuid = UUID(sharedBits, (bits shl 32) or bits)
+                it.setPos(0.0, 45.0, 0.0)
+                it.addTag(BossSummonSpawner.SUMMON_TAG)
+                check(arena.addFreshEntity(it))
+            }
         }
         check(escaped.map { it.uuid.hashCode() }.distinct().size == 1) { "Fixture must reproduce UUID hash collisions" }
         val ids = escaped.mapTo(linkedSetOf()) { it.uuid }
@@ -349,6 +373,11 @@ class BossSummonMaintenanceGameTest {
         val positions = escaped.associate { it.uuid to it.position() }
         for ((index, entity) in escaped.withIndex()) {
             check(BossArenaGeometry.contains(entity.boundingBox) && arena.noCollision(entity))
+            val dx = entity.x - BossArenaGeometry.CENTER_XZ
+            val dz = entity.z - BossArenaGeometry.CENTER_XZ
+            check(abs(dx * dx + dz * dz - 100.0) < 0.001 && entity.y < 3.0) {
+                "Non-Vex gross escapes must still return to the ground ring"
+            }
             for (other in escaped.drop(index + 1)) {
                 check(entity.distanceToSqr(other) >= 190.0) { "Escaped summons must occupy separate quadrants" }
             }
@@ -390,7 +419,7 @@ class BossSummonMaintenanceGameTest {
     }
 
     @GameTest
-    fun tickDrivesMaintain(helper: GameTestHelper) = encounter(helper) { arena, state, _ ->
+    fun tickDrivesMaintain(helper: GameTestHelper) = encounter(helper) { arena, state, boss ->
         player(arena)
         val vex = vex(arena, Vec3(8.5, 45.5, 8.5))
         state.fightActive = true
@@ -402,6 +431,6 @@ class BossSummonMaintenanceGameTest {
             clock.setGameTime(start + offset)
             BossFightController.tick(arena.server)
         }
-        check(vex.y < 3.0) { "T-E: controller tick must invoke summon maintenance, y=${vex.y}" }
+        check(vex.position() == boss.position()) { "Controller maintenance must return escaped Vexes to Gontaro" }
     }
 }

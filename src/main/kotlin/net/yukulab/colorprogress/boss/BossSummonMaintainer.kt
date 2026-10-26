@@ -33,7 +33,14 @@ object BossSummonMaintainer {
                     entity.boundingBox.minX > BossArenaGeometry.WALL_MAX + 1 ||
                     entity.boundingBox.maxZ < BossArenaGeometry.WALL_MIN ||
                     entity.boundingBox.minZ > BossArenaGeometry.WALL_MAX + 1
-                if (entity is Vex && !grossEscape && !belowBedrock && !outsideShell) continue
+                if (entity is Vex) {
+                    if (!grossEscape && !belowBedrock && !outsideShell) continue
+                    entity.teleportTo(boss.x, boss.y, boss.z)
+                    entity.moveControl.setWait()
+                    entity.setIsCharging(false)
+                    entity.deltaMovement = Vec3.ZERO
+                    continue
+                }
                 if (grossEscape) {
                     val position = BossSummonSpawner.ringPosition(boss, index, group.size, groupIndex, groups.size)
                     entity.teleportTo(position.x, position.y, position.z)

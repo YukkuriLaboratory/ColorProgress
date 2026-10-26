@@ -40,8 +40,8 @@ internal val langEntries = listOf(
     ),
     LangEntry(
         "commands.colorprogress.dev.kit.success",
-        "Received level-30 enchanted netherite armor, sword and bow, 128 arrows, 64 steak, 10 golden apples and 10 healing potions.",
-        "30レベル相当のエンチャント付きネザライト防具・剣と弓、矢128本、ステーキ64個、金リンゴ10個、治癒のポーション10本を付与しました。",
+        "Received level-30 enchanted netherite armor, sword and bow, 256 arrows, 64 steak, 10 golden apples and 10 splash healing potions.",
+        "30レベル相当のエンチャント付きネザライト防具・剣と弓、矢256本、ステーキ64個、金リンゴ10個、治癒のスプラッシュポーション10本を付与しました。",
     ),
     LangEntry("commands.colorprogress.grayscale.on.success", "Forced world grayscale enabled.", "世界のグレースケール強制表示をONにしました。"),
     LangEntry("commands.colorprogress.grayscale.off.success", "Forced world grayscale disabled.", "世界のグレースケール強制表示をOFFにしました。"),
@@ -153,6 +153,18 @@ internal val langEntries = listOf(
         "各種の基本召喚数を設定します(既定: 4、最小: 1)。" +
             "エンダーマイト・シルバーフィッシュ・フグ・ハチは5倍、ヴェックスは3倍、ファントムは2倍、イリュージョナーは半分(端数切り捨て)。" +
             "灰色はラクダハスクの騎乗組数です。TNTはこの値に関係なく固定3ウェーブです。",
+    ),
+    LangEntry(
+        "text.autoconfig.colorprogress/general.option.gontaro.guardianSummonMultiplier",
+        "Guardian summon multiplier",
+        "ガーディアン召喚数の倍率",
+    ),
+    LangEntry(
+        "text.autoconfig.colorprogress/general.option.gontaro.guardianSummonMultiplier.@Tooltip",
+        "Scale guardian summons only (default: 1.0; range: 0.5-1.5). " +
+            "Multiply the base count, then round down; pufferfish and other mobs are unchanged.",
+        "ガーディアンだけの召喚数倍率です(既定: 1.0、範囲: 0.5〜1.5)。" +
+            "基本召喚数に掛けて端数を切り捨てます。フグや他のモブには影響しません。",
     ),
     LangEntry("text.autoconfig.colorprogress/general.option.requiredTypesPerColor.white", "White", "白色"),
     LangEntry("text.autoconfig.colorprogress/general.option.requiredTypesPerColor.orange", "Orange", "橙色"),

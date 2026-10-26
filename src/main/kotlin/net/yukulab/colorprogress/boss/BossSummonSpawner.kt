@@ -6,6 +6,7 @@ import net.minecraft.server.level.ServerLevel
 import net.minecraft.util.ProblemReporter
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.EntitySpawnReason
+import net.minecraft.world.entity.EntityTypes
 import net.minecraft.world.entity.Mob
 import net.minecraft.world.entity.animal.camel.Camel
 import net.minecraft.world.entity.monster.cubemob.Slime
@@ -28,7 +29,8 @@ object BossSummonSpawner {
     fun spawn(arena: ServerLevel, boss: GontaroEntity, phase: BossPhase): List<Entity> {
         if (phase.tntFlood) return BossTntWaves.spawn(arena, 0)
         val entities = mutableListOf<Entity>()
-        val count = AutoConfig.getConfigHolder(ModConfig::class.java).config.gontaro.summonCount.coerceAtLeast(1)
+        val config = AutoConfig.getConfigHolder(ModConfig::class.java).config.gontaro
+        val count = config.summonCount.coerceAtLeast(1)
         fun createGroup(spec: BossSummon, position: Vec3): Entity {
             val entity = BuiltInRegistries.ENTITY_TYPE.getValue(spec.entityTypeId).create(arena, EntitySpawnReason.EVENT)
                 ?: error("Cannot create summon ${spec.entityTypeId}")
@@ -52,7 +54,12 @@ object BossSummonSpawner {
         }
         try {
             for ((groupIndex, spec) in phase.summons.withIndex()) {
-                val groupSize = count * spec.countMultiplier / spec.countDivisor
+                val baseCount = count * spec.countMultiplier / spec.countDivisor
+                val groupSize = if (spec.entityTypeId == BuiltInRegistries.ENTITY_TYPE.getKey(EntityTypes.GUARDIAN)) {
+                    (baseCount * config.effectiveGuardianSummonMultiplier()).toInt()
+                } else {
+                    baseCount
+                }
                 repeat(groupSize) { index ->
                     createGroup(spec, ringPosition(boss, index, groupSize, groupIndex, phase.summons.size))
                 }

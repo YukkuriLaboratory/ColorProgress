@@ -22,6 +22,7 @@ import net.yukulab.colorprogress.registry.ModMenus
 
 object ColorProgressClient : ClientModInitializer {
     override fun onInitializeClient() {
+        ModConfigGui.register()
         // Deploys the bundled shader pack before Iris reads iris.properties at RenderSystem init.
         ShaderpackDeployer.deployIfEnabled()
         IrisReloader.register()
