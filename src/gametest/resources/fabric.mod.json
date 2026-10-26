@@ -23,6 +23,8 @@
 			"net.yukulab.colorprogress.WorldGuardGameTest",
 			"net.yukulab.colorprogress.ProgressSyncGameTest",
 			"net.yukulab.colorprogress.BossCommandsGameTest",
+			"net.yukulab.colorprogress.DevelopmentBossCommandsGameTest",
+			"net.yukulab.colorprogress.DevelopmentBattleKitGameTest",
 			"net.yukulab.colorprogress.ColorBrushGameTest",
 			"net.yukulab.colorprogress.ColorBrushEffectGameTest",
 			"net.yukulab.colorprogress.BossConfigGameTest",

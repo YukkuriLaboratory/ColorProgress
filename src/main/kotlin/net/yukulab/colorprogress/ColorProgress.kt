@@ -6,6 +6,7 @@ import net.fabricmc.api.ModInitializer
 import net.yukulab.colorprogress.bossdim.ModBossDimension
 import net.yukulab.colorprogress.color.ColorOverrides
 import net.yukulab.colorprogress.command.AltarCommands
+import net.yukulab.colorprogress.command.DevelopmentCommands
 import net.yukulab.colorprogress.network.PayloadRegistry
 import net.yukulab.colorprogress.registry.ModBlockEntities
 import net.yukulab.colorprogress.registry.ModBlocks
@@ -28,5 +29,6 @@ object ColorProgress : ModInitializer {
         PayloadRegistry.registerAll()
         EventHooks.register()
         AltarCommands.register()
+        DevelopmentCommands.register()
     }
 }

@@ -56,15 +56,16 @@ object BossFightController {
         ServerLifecycleEvents.SERVER_STOPPED.register { tracked.clear() }
     }
 
-    fun start(server: MinecraftServer) {
+    fun start(server: MinecraftServer, phase: BossPhase = BossPhase.GREEN) {
         val state = BossFightState.get(server)
         if (!state.bossContentUnlocked || state.fightActive) return
         val arena = server.getLevel(ModBossDimension.KEY) ?: return
         clearSummons(arena, state)
         state.fightActive = true
         state.awaitingReentry = false
-        state.currentPhase = 1
+        state.currentPhase = phase.number
         state.transitionStage = 0
+        state.transitionStartTick = 0L
         state.phaseCumulativeDamage = 0f
         val boss = boss(arena) ?: newBoss(arena)
         val config = AutoConfig.getConfigHolder(ModConfig::class.java).config

@@ -22,6 +22,8 @@
   "commands.colorprogress.color.remove.missing": "No color override exists for %s.",
   "commands.colorprogress.color.remove.success": "Color override removed: %s",
   "commands.colorprogress.color.save_failed": "Unable to save color assignments. See the server log.",
+  "commands.colorprogress.dev.boss.start.success": "All colors and boss content unlocked. Switched to Survival and entered the arena. Gontaro fight started at phase %s (%s).",
+  "commands.colorprogress.dev.kit.success": "Received level-30 enchanted netherite armor, sword and bow, 128 arrows, 64 steak, 10 golden apples and 10 healing potions.",
   "commands.colorprogress.grayscale.off.success": "Forced world grayscale disabled.",
   "commands.colorprogress.grayscale.on.success": "Forced world grayscale enabled.",
   "container.colorprogress.altar": "Color Shrine",

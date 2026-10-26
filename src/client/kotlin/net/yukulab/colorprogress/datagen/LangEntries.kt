@@ -33,6 +33,16 @@ internal val langEntries = listOf(
     LangEntry("commands.colorprogress.boss.start.already_active", "The boss fight is already active.", "ボス戦はすでに開始されています。"),
     LangEntry("commands.colorprogress.boss.start.unavailable", "The boss arena is unavailable.", "ボスアリーナを利用できません。"),
     LangEntry("commands.colorprogress.boss.start.success", "Boss fight started.", "ボス戦を開始しました。"),
+    LangEntry(
+        "commands.colorprogress.dev.boss.start.success",
+        "All colors and boss content unlocked. Switched to Survival and entered the arena. Gontaro fight started at phase %s (%s).",
+        "全色とボスコンテンツを解放し、サバイバルに切り替えてアリーナへ移動しました。ゴンたろう戦をフェーズ%s（%s）から開始しました。",
+    ),
+    LangEntry(
+        "commands.colorprogress.dev.kit.success",
+        "Received level-30 enchanted netherite armor, sword and bow, 128 arrows, 64 steak, 10 golden apples and 10 healing potions.",
+        "30レベル相当のエンチャント付きネザライト防具・剣と弓、矢128本、ステーキ64個、金リンゴ10個、治癒のポーション10本を付与しました。",
+    ),
     LangEntry("commands.colorprogress.grayscale.on.success", "Forced world grayscale enabled.", "世界のグレースケール強制表示をONにしました。"),
     LangEntry("commands.colorprogress.grayscale.off.success", "Forced world grayscale disabled.", "世界のグレースケール強制表示をOFFにしました。"),
     LangEntry("message.colorprogress.chase.locked", "Boss content is still locked.", "ボスコンテンツはまだ解放されていません。"),
