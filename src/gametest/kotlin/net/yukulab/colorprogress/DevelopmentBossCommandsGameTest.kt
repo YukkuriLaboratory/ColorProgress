@@ -12,11 +12,13 @@ import net.minecraft.server.level.ClientInformation
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.server.network.CommonListenerCookie
+import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.EntityTypes
 import net.minecraft.world.entity.item.PrimedTnt
 import net.minecraft.world.entity.projectile.arrow.Arrow
 import net.minecraft.world.item.DyeColor
 import net.minecraft.world.level.GameType
+import net.minecraft.world.level.Level
 import net.minecraft.world.phys.Vec3
 import net.yukulab.colorprogress.boss.BossFightController
 import net.yukulab.colorprogress.boss.BossFightState
@@ -29,6 +31,9 @@ import net.yukulab.colorprogress.state.ColorProgressState
 import java.util.UUID
 
 class DevelopmentBossCommandsGameTest {
+    private val createdPlayers = mutableListOf<ServerPlayer>()
+    private val channels = mutableListOf<EmbeddedChannel>()
+
     @GameTest
     fun middlePhaseUnlocksColorsAndKeepsFightingAfterTick(helper: GameTestHelper) =
         encounter(helper, BossPhase.LIGHT_BLUE) { arena, state, player ->
@@ -91,6 +96,65 @@ class DevelopmentBossCommandsGameTest {
         check(arena.allEntities.filterIsInstance<GontaroEntity>().single().health == 640f)
     }
 
+    @GameTest
+    fun deathAndRespawnAllowRepeatedPhaseSelection(helper: GameTestHelper) = isolated(helper) { arena, state, player ->
+        check(command(player, "dev boss start 12") == 1)
+        var fighter = player
+        for (phase in listOf(BossPhase.RED, BossPhase.BLACK)) {
+            val oldSummons = state.summonAliveIds.mapNotNull(arena::getEntity)
+            check(oldSummons.isNotEmpty())
+            fighter.health = 0f
+            fighter.die(fighter.damageSources().genericKill())
+            check(!fighter.isAlive)
+            BossFightController.tick(arena.server)
+            check(state.fightActive && state.awaitingReentry && state.currentPhase == 1)
+            check(state.summonAliveIds.isEmpty() && oldSummons.all { it.isRemoved })
+            fighter = respawn(fighter)
+            check(fighter.isAlive && fighter.level().dimension() == Level.OVERWORLD)
+            check(command(fighter, "boss start") == 0)
+            BossFightController.start(arena.server, phase)
+            check(state.awaitingReentry && state.currentPhase == 1) { "Normal starts must still reject an active encounter" }
+            check(command(fighter, "dev boss start ${phase.number}") == 1)
+            check(fighter.level() === arena && fighter.gameMode() == GameType.SURVIVAL)
+            check(fighter.position() == Vec3.atBottomCenterOf(ToriiStructure.RETURN_ANCHOR.north()))
+            check(state.fightActive && !state.awaitingReentry && state.currentPhase == phase.number)
+            check(state.phaseCumulativeDamage == 0f && state.transitionStage == 0 && state.transitionStartTick == 0L)
+            val boss = arena.allEntities.filterIsInstance<GontaroEntity>().single()
+            check(boss.health == 640f && boss.getSyncedPhase() == phase.number && boss.isBarrierActive())
+            if (phase == BossPhase.RED) {
+                check(state.tntWavesSpawned == 1 && state.summonAliveIds.size == BossTntWaves.positions(0).size)
+                check(state.summonAliveIds.all { arena.getEntity(it) is PrimedTnt })
+            } else {
+                check(state.tntWavesSpawned == 0)
+                for (type in listOf(EntityTypes.WITHER_SKELETON, EntityTypes.PIGLIN_BRUTE, EntityTypes.VINDICATOR)) {
+                    check(state.summonAliveIds.count { arena.getEntity(it)?.type == type } == 4)
+                }
+            }
+            BossFightController.tick(arena.server)
+            check(state.currentPhase == phase.number && !state.awaitingReentry)
+        }
+    }
+
+    @GameTest
+    fun respawnCannotRestartWhileAnotherPlayerIsFighting(helper: GameTestHelper) = isolated(helper) { arena, state, player ->
+        check(command(player, "dev boss start 12") == 1)
+        val survivor = this.player(arena)
+        survivor.setGameMode(GameType.SURVIVAL)
+        player.health = 0f
+        player.die(player.damageSources().genericKill())
+        check(!player.isAlive)
+        BossFightController.tick(arena.server)
+        check(state.fightActive && !state.awaitingReentry && state.currentPhase == BossPhase.LIGHT_BLUE.number)
+        val summons = state.summonAliveIds
+        val respawned = respawn(player)
+        val position = respawned.position()
+        val mode = respawned.gameMode()
+        check(respawned.isAlive && respawned.level().dimension() == Level.OVERWORLD)
+        check(command(respawned, "dev boss start 5") == 0)
+        check(respawned.level().dimension() == Level.OVERWORLD && respawned.position() == position && respawned.gameMode() == mode)
+        check(state.currentPhase == BossPhase.LIGHT_BLUE.number && state.summonAliveIds == summons && !state.awaitingReentry)
+    }
+
     private fun encounter(helper: GameTestHelper, phase: BossPhase, action: (ServerLevel, BossFightState, ServerPlayer) -> Unit) =
         isolated(helper) { arena, state, player ->
             state.awaitingReentry = true
@@ -124,7 +188,7 @@ class DevelopmentBossCommandsGameTest {
     private fun player(level: ServerLevel): ServerPlayer {
         val player = ServerPlayer(level.server, level, GameProfile(UUID.randomUUID(), "dev-fighter"), ClientInformation.createDefault())
         val connection = Connection(PacketFlow.SERVERBOUND)
-        EmbeddedChannel(connection)
+        channels += EmbeddedChannel(connection)
         player.connection = net.minecraft.server.network.ServerGamePacketListenerImpl(
             level.server,
             connection,
@@ -136,7 +200,16 @@ class DevelopmentBossCommandsGameTest {
         player.deltaMovement = Vec3(0.2, -0.4, 0.1)
         level.addNewPlayer(player)
         player.connection.handleAcceptPlayerLoad(ServerboundPlayerLoadedPacket())
+        createdPlayers += player
         return player
+    }
+
+    private fun respawn(player: ServerPlayer): ServerPlayer {
+        val respawned = player.level().server.playerList.respawn(player, false, Entity.RemovalReason.KILLED)
+        respawned.connection.player = respawned
+        respawned.connection.handleAcceptPlayerLoad(ServerboundPlayerLoadedPacket())
+        createdPlayers += respawned
+        return respawned
     }
 
     private fun isolated(helper: GameTestHelper, action: (ServerLevel, BossFightState, ServerPlayer) -> Unit) = helper.whenBossArenaReady {
@@ -165,7 +238,12 @@ class DevelopmentBossCommandsGameTest {
             action(arena, state, player)
             helper.succeed()
         } finally {
-            player.discard()
+            createdPlayers.forEach {
+                if (arena.server.playerList.getPlayer(it.uuid) === it) arena.server.playerList.remove(it) else it.discard()
+            }
+            createdPlayers.clear()
+            channels.forEach { it.finishAndReleaseAll() }
+            channels.clear()
             arena.allEntities.toList().filter { it.uuid !in entities }.forEach { it.discard() }
             DyeColor.entries.forEach(progress::removeUnlocked)
             colors.forEach(progress::unlock)

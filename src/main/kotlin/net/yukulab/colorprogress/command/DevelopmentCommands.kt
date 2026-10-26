@@ -56,7 +56,7 @@ object DevelopmentCommands {
     private fun startBoss(source: CommandSourceStack, phase: BossPhase): Int {
         val player = source.playerOrException
         val state = BossFightState.get(source.server)
-        if (state.fightActive) {
+        if (state.fightActive && !state.awaitingReentry) {
             source.sendFailure(Component.translatable("commands.colorprogress.boss.start.already_active"))
             return 0
         }
@@ -77,7 +77,7 @@ object DevelopmentCommands {
         DyeColor.entries.forEach(progress::unlock)
         state.bossContentUnlocked = true
         UnlockSync.broadcast(source.server, progress.unlockedMask(), progress.counts())
-        BossFightController.start(source.server, phase)
+        BossFightController.start(source.server, phase, allowReentry = true)
         source.sendSuccess(
             {
                 Component.translatable(
