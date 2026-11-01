@@ -75,6 +75,7 @@ class ProgressSyncGameTest {
         val state = ColorProgressState.get(helper.level.server)
         val unlocked = state.unlocked.toSet()
         val offered = state.offered
+        val offeredNames = state.offeredNames.mapValues { (_, names) -> names.toMap() }
         val forced = state.grayscaleForced
         val altarPos = state.altarPos
         try {
@@ -111,7 +112,7 @@ class ProgressSyncGameTest {
                 state.removeOffered(color)
             }
             unlocked.forEach(state::unlock)
-            offered.forEach { (color, items) -> items.forEach { state.addOffered(color, it) } }
+            offered.forEach { (color, items) -> items.forEach { state.addOffered(color, it, offeredNames[color]?.get(it)) } }
             state.setGrayscaleForced(forced)
             state.setAltarPos(altarPos)
             config.requiredTypesPerColor = requirements

@@ -3,6 +3,7 @@ package net.yukulab.colorprogress.network
 import me.shedaniel.autoconfig.AutoConfig
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking
+import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
@@ -25,6 +26,7 @@ object UnlockSync {
                 offered(state),
                 BossFightState.get(server).bossContentUnlocked,
                 state.grayscaleForced,
+                offeredNames(state),
             ),
         )
     }
@@ -38,6 +40,7 @@ object UnlockSync {
             offered(state),
             BossFightState.get(server).bossContentUnlocked,
             state.grayscaleForced,
+            offeredNames(state),
         )
         for (player in server.playerList.players) {
             ServerPlayNetworking.send(player, payload)
@@ -60,5 +63,12 @@ object UnlockSync {
     private fun offered(state: ColorProgressState): List<List<Identifier>> {
         val offered = state.offered
         return DyeColor.entries.map { offered[it]?.toList() ?: emptyList() }
+    }
+
+    private fun offeredNames(state: ColorProgressState): List<Map<String, Component>> {
+        val names = state.offeredNames
+        return DyeColor.entries.map { color ->
+            names[color].orEmpty().entries.associate { (id, name) -> id.toString() to name }
+        }
     }
 }

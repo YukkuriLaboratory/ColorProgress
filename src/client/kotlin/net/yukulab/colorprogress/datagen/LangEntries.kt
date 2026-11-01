@@ -59,6 +59,16 @@ internal val langEntries = listOf(
         "この種類は%sへの供物としてすでに捧げられています。",
     ),
     LangEntry("message.colorprogress.accepted_progress", "%s offering accepted: %s/%s", "%sへの供物を受け取りました: %s/%s"),
+    LangEntry(
+        "message.colorprogress.accepted_potion",
+        "%s offering accepted: %s/%s (%s)",
+        "%sへの供物を受け取りました: %s/%s（%s）",
+    ),
+    LangEntry(
+        "message.colorprogress.unlocked_potion",
+        "%s unlocked: %s/%s (%s)",
+        "%sを解放しました: %s/%s（%s）",
+    ),
     LangEntry("message.colorprogress.locked_item", "%s is still locked.", "%sはまだ解放されていません。"),
     LangEntry("commands.colorprogress.altar.place.success", "Color Shrine placed at %s, %s, %s", "色彩の社を%s, %s, %sに設置しました"),
     LangEntry(

@@ -1,5 +1,6 @@
 package net.yukulab.colorprogress
 
+import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
 import net.minecraft.world.item.DyeColor
 import kotlin.concurrent.Volatile
@@ -34,6 +35,10 @@ object ClientUnlockState {
     var offered: List<List<Identifier>> = List(16) { emptyList() }
         private set
 
+    @Volatile
+    var offeredNames: List<Map<String, Component>> = List(16) { emptyMap() }
+        private set
+
     fun addListener(listener: (Int) -> Unit) {
         listeners += listener
     }
@@ -47,12 +52,15 @@ object ClientUnlockState {
         offered: List<List<Identifier>> = List(16) { emptyList() },
         bossUnlocked: Boolean = false,
         grayscaleForced: Boolean = false,
+        offeredNames: List<Map<String, Component>> = List(16) { emptyMap() },
     ) {
         require(offered.size == 16) { "Unlock state must contain exactly 16 offered lists" }
+        require(offeredNames.size == 16) { "Unlock state must contain exactly 16 offered name maps" }
         unlockedMask = mask
         this.counts = counts.toIntArray()
         this.required = required.toIntArray()
         this.offered = offered.map { it.toList() }
+        this.offeredNames = offeredNames.map { it.toMap() }
         this.bossUnlocked = bossUnlocked
         this.grayscaleForced = grayscaleForced
     }

@@ -151,7 +151,8 @@ class AltarScreen(menu: AltarMenu, inventory: Inventory, title: Component) :
             val stack = ItemStack(BuiltInRegistries.ITEM.getValue(id))
             val y = topPos + content.y + row * AltarLayout.SLOT_PITCH
             graphics.item(stack, leftPos + content.x, y)
-            graphics.text(font, stack.hoverName, leftPos + content.x + AltarLayout.SLOT_PITCH, y, LABEL_COLOR, false)
+            val name = ClientUnlockState.offeredNames[index][id.toString()] ?: stack.hoverName
+            graphics.text(font, name, leftPos + content.x + AltarLayout.SLOT_PITCH, y, LABEL_COLOR, false)
         }
         graphics.disableScissor()
         if (maximum > 0) {

@@ -49,6 +49,7 @@ class AltarScreenClientGameTest : FabricClientGameTest {
                     scenario5(context)
                     scenario6(context)
                     scenario7(context)
+                    scenarioPotionOfferedName(context)
                     scenario8(context)
                 } finally {
                     state(context)
@@ -265,6 +266,21 @@ class AltarScreenClientGameTest : FabricClientGameTest {
         diff("S7 covered pedestal closes and restores", baseline, screenshot(context, "S7-covered-close"), AltarLayout.OVERLAY, 0, 0)
     }
 
+    private fun scenarioPotionOfferedName(context: ClientGameTestContext) {
+        open(context)
+        val potionName = mapOf("minecraft:potion" to Component.translatable("item.minecraft.potion.effect.healing"))
+        state(context, offeredNames = potionName, potionOnly = true)
+        clickPedestal(context)
+        val named = screenshot(context, "S9-potion-name-overlay")
+        state(context, potionOnly = true)
+        val generic = screenshot(context, "S9-generic-potion-overlay")
+        val text = Rect(AltarLayout.OVERLAY_CONTENT.x + AltarLayout.SLOT_PITCH, AltarLayout.OVERLAY_CONTENT.y, 120, 10)
+        expect("S9 potion display name drawn >=24", named, text, 24) { _, rgb -> rgb.value == 0x404040 }
+        diff("S9 potion name differs from generic name >=24", generic, named, text, 24)
+        clickPedestal(context)
+        state(context)
+    }
+
     private fun scenario8(context: ClientGameTestContext) {
         try {
             context.input.resizeWindow(854, 480)
@@ -330,25 +346,32 @@ class AltarScreenClientGameTest : FabricClientGameTest {
         state(context)
     }
 
-    private fun state(context: ClientGameTestContext, mask: Int = 0, offeredCount: Int = 0) {
+    private fun state(
+        context: ClientGameTestContext,
+        mask: Int = 0,
+        offeredCount: Int = 0,
+        offeredNames: Map<String, Component> = emptyMap(),
+        potionOnly: Boolean = false,
+    ) {
         context.runOnClient(
             FailableConsumer {
-                val offered = List(16) { index ->
-                    if (index == DyeColor.PINK.ordinal) {
-                        if (offeredCount > 2) {
-                            (listOf("emerald") + List(8) { "pink_concrete" }).map { Identifier.parse("minecraft:$it") }
-                        } else {
-                            listOf(Identifier.parse("minecraft:pink_wool"), Identifier.parse("minecraft:pink_concrete")).take(offeredCount)
-                        }
-                    } else {
-                        emptyList()
-                    }
-                }
+                val offered = List(16) { index -> offeredFor(index, offeredCount, potionOnly) }
                 val counts = List(16) { if (mask and (1 shl it) != 0) 30 else offered[it].size }
-                ClientUnlockState.update(mask, counts, List(16) { 30 }, offered)
+                val names = List(16) { index -> if (index == DyeColor.PINK.ordinal) offeredNames else emptyMap() }
+                ClientUnlockState.update(mask, counts, List(16) { 30 }, offered, offeredNames = names)
             },
         )
         context.waitTicks(3)
+    }
+
+    private fun offeredFor(index: Int, offeredCount: Int, potionOnly: Boolean): List<Identifier> {
+        if (index != DyeColor.PINK.ordinal) return emptyList()
+        if (potionOnly) return listOf(Identifier.parse("minecraft:potion"))
+        return if (offeredCount > 2) {
+            (listOf("emerald") + List(8) { "pink_concrete" }).map { Identifier.parse("minecraft:$it") }
+        } else {
+            listOf(Identifier.parse("minecraft:pink_wool"), Identifier.parse("minecraft:pink_concrete")).take(offeredCount)
+        }
     }
 
     private fun setInput(context: ClientGameTestContext, filled: Boolean, color: DyeColor = DyeColor.RED) {

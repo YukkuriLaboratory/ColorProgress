@@ -2,6 +2,8 @@ package net.yukulab.colorprogress.network.payload
 
 import io.netty.buffer.ByteBuf
 import net.minecraft.network.RegistryFriendlyByteBuf
+import net.minecraft.network.chat.Component
+import net.minecraft.network.chat.ComponentSerialization
 import net.minecraft.network.codec.ByteBufCodecs
 import net.minecraft.network.codec.StreamCodec
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload
@@ -21,7 +23,10 @@ import net.yukulab.colorprogress.id
  * - [requiredCounts] has exactly 16 entries; `requiredCounts[i]` is the server-configured
  *   number of distinct item types required to unlock the color at ordinal i.
  * - [grayscaleForced] forces grayscale rendering without changing [unlockedMask].
- *   It is encoded last, after [bossUnlocked].
+ *   It is encoded last but one, after [bossUnlocked] and before [offeredNames].
+ * - [offeredNames] has exactly 16 entries aligned with the nesting of [offered]; each map keys
+ *   an offered item id by string and carries the display name captured at offering time
+ *   (e.g. the concrete potion behind a `minecraft:potion` entry). Encoded last.
  */
 data class UnlockStateS2CPayload(
     val unlockedMask: Int,
@@ -30,6 +35,7 @@ data class UnlockStateS2CPayload(
     val offered: List<List<Identifier>> = List(16) { emptyList() },
     val bossUnlocked: Boolean = false,
     val grayscaleForced: Boolean = false,
+    val offeredNames: List<Map<String, Component>> = List(16) { emptyMap() },
 ) : CustomPacketPayload {
     override fun type(): CustomPacketPayload.Type<out CustomPacketPayload> = TYPE
 
@@ -42,6 +48,11 @@ data class UnlockStateS2CPayload(
         private val OFFERED: StreamCodec<ByteBuf, List<List<Identifier>>> =
             ByteBufCodecs.list<ByteBuf, List<Identifier>>().apply(
                 ByteBufCodecs.list<ByteBuf, Identifier>().apply(Identifier.STREAM_CODEC),
+            )
+
+        private val OFFERED_NAMES: StreamCodec<RegistryFriendlyByteBuf, List<Map<String, Component>>> =
+            ByteBufCodecs.list<RegistryFriendlyByteBuf, Map<String, Component>>().apply(
+                ByteBufCodecs.map({ HashMap<String, Component>() }, ByteBufCodecs.STRING_UTF8, ComponentSerialization.TRUSTED_STREAM_CODEC),
             )
 
         val CODEC: StreamCodec<RegistryFriendlyByteBuf, UnlockStateS2CPayload> =
@@ -58,11 +69,14 @@ data class UnlockStateS2CPayload(
                 UnlockStateS2CPayload::bossUnlocked,
                 ByteBufCodecs.BOOL,
                 UnlockStateS2CPayload::grayscaleForced,
-                { unlockedMask, counts, requiredCounts, offered, bossUnlocked, grayscaleForced ->
+                OFFERED_NAMES,
+                UnlockStateS2CPayload::offeredNames,
+                { unlockedMask, counts, requiredCounts, offered, bossUnlocked, grayscaleForced, offeredNames ->
                     require(counts.size == 16) { "Unlock state payload must contain exactly 16 counts" }
                     require(requiredCounts.size == 16) { "Unlock state payload must contain exactly 16 required counts" }
                     require(offered.size == 16) { "Unlock state payload must contain exactly 16 offered lists" }
-                    UnlockStateS2CPayload(unlockedMask, counts, requiredCounts, offered, bossUnlocked, grayscaleForced)
+                    require(offeredNames.size == 16) { "Unlock state payload must contain exactly 16 offered name maps" }
+                    UnlockStateS2CPayload(unlockedMask, counts, requiredCounts, offered, bossUnlocked, grayscaleForced, offeredNames)
                 },
             )
     }

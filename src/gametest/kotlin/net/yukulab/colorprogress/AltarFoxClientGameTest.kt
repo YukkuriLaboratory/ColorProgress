@@ -40,6 +40,7 @@ class AltarFoxClientGameTest : FabricClientGameTest {
                         val state = ColorProgressState.get(server)
                         val previousUnlocked = state.unlocked.toSet()
                         val previousOffered = state.offered.mapValues { it.value.toSet() }
+                        val previousOfferedNames = state.offeredNames.mapValues { (_, names) -> names.toMap() }
                         val previousPos = state.altarPos
                         val config = AutoConfig.getConfigHolder(ModConfig::class.java).config
                         val saved = config.requiredTypesPerColor.copy()
@@ -49,7 +50,9 @@ class AltarFoxClientGameTest : FabricClientGameTest {
                                 state.removeOffered(it)
                             }
                             previousUnlocked.forEach(state::unlock)
-                            previousOffered.forEach { (color, ids) -> ids.forEach { state.addOffered(color, it) } }
+                            previousOffered.forEach { (color, ids) ->
+                                ids.forEach { state.addOffered(color, it, previousOfferedNames[color]?.get(it)) }
+                            }
                             state.setAltarPos(previousPos)
                             config.requiredTypesPerColor = saved
                         }
