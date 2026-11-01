@@ -74,6 +74,32 @@ class AltarGameTest {
     }
 
     @GameTest(maxTicks = 100)
+    fun altarPlaceCommandAppliesFacing(helper: GameTestHelper) {
+        val server = helper.level.server
+        val state = ColorProgressState.get(server)
+        val previousPos = state.altarPos
+        try {
+            val source = server.createCommandSourceStack().withLevel(helper.level)
+            fun place(relative: BlockPos, facing: String?) {
+                val absolute = helper.absolutePos(relative)
+                val args = (listOf(absolute.x, absolute.y, absolute.z) + listOfNotNull(facing)).joinToString(" ")
+                server.commands.performPrefixedCommand(source, "colorprogress altar place $args")
+            }
+            place(BlockPos(1, 1, 1), null)
+            check(helper.getBlockState(BlockPos(1, 1, 1)).getValue(AltarBlock.FACING) == Direction.NORTH) {
+                "Omitting the facing argument must keep the north default"
+            }
+            place(BlockPos(2, 1, 1), "east")
+            check(helper.getBlockState(BlockPos(2, 1, 1)).getValue(AltarBlock.FACING) == Direction.EAST)
+            place(BlockPos(3, 1, 1), "up")
+            check(!helper.getBlockState(BlockPos(3, 1, 1)).`is`(ModBlocks.ALTAR)) { "A non-horizontal facing must be rejected" }
+            helper.succeed()
+        } finally {
+            state.setAltarPos(previousPos)
+        }
+    }
+
+    @GameTest(maxTicks = 100)
     fun finalColorOfferingRemovesFoxAndCompletedPlacementIsFoxless(helper: GameTestHelper) {
         val server = helper.level.server
         val state = ColorProgressState.get(server)

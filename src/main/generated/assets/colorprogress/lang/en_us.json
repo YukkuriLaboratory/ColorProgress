@@ -3,6 +3,7 @@
   "block.colorprogress.torii_portal": "Torii Portal",
   "boss.colorprogress.gontaro": "Gontaro",
   "commands.colorprogress.altar.place.blocked": "Cannot place a color shrine at %s, %s, %s: the position is not replaceable.",
+  "commands.colorprogress.altar.place.invalid_facing": "%s is not a horizontal direction. Use north, south, east or west.",
   "commands.colorprogress.altar.place.success": "Color Shrine placed at %s, %s, %s",
   "commands.colorprogress.altar.remove.need_pos": "A position is required when the command is not executed by a player.",
   "commands.colorprogress.altar.remove.not_altar": "There is no color shrine at %s, %s, %s.",

@@ -62,6 +62,11 @@ internal val langEntries = listOf(
     LangEntry("message.colorprogress.locked_item", "%s is still locked.", "%sはまだ解放されていません。"),
     LangEntry("commands.colorprogress.altar.place.success", "Color Shrine placed at %s, %s, %s", "色彩の社を%s, %s, %sに設置しました"),
     LangEntry(
+        "commands.colorprogress.altar.place.invalid_facing",
+        "%s is not a horizontal direction. Use north, south, east or west.",
+        "%sは方角ではありません。north/south/east/west を指定してください。",
+    ),
+    LangEntry(
         "commands.colorprogress.altar.place.blocked",
         "Cannot place a color shrine at %s, %s, %s: the position is not replaceable.",
         "%s, %s, %sには色彩の社を設置できません: 対象の位置が置き換え可能ではありません。",

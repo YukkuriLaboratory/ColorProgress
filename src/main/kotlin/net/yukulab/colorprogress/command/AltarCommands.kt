@@ -10,6 +10,7 @@ import net.minecraft.commands.SharedSuggestionProvider
 import net.minecraft.commands.arguments.ResourceArgument
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument
 import net.minecraft.core.BlockPos
+import net.minecraft.core.Direction
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.core.registries.Registries
 import net.minecraft.network.chat.Component
@@ -33,6 +34,7 @@ object AltarCommands {
     private const val REMOVE_PICK_RANGE = 8.0
     private val logger = LoggerFactory.getLogger(AltarCommands::class.java)
     private val colors = DyeColor.VALUES.associateBy(DyeColor::getName)
+    private val facings = Direction.Plane.HORIZONTAL.associateBy(Direction::getSerializedName)
 
     fun register() {
         CommandRegistrationCallback.EVENT.register { dispatcher, buildContext, _ ->
@@ -54,10 +56,17 @@ object AltarCommands {
                         Commands.literal("altar")
                             .then(
                                 Commands.literal("place")
-                                    .executes { context -> place(context, null) }
+                                    .executes { context -> place(context, null, Direction.NORTH) }
                                     .then(
                                         Commands.argument("pos", BlockPosArgument.blockPos())
-                                            .executes { context -> place(context, BlockPosArgument.getLoadedBlockPos(context, "pos")) },
+                                            .executes { context ->
+                                                place(context, BlockPosArgument.getLoadedBlockPos(context, "pos"), Direction.NORTH)
+                                            }
+                                            .then(
+                                                Commands.argument("facing", StringArgumentType.word())
+                                                    .suggests { _, builder -> SharedSuggestionProvider.suggest(facings.keys, builder) }
+                                                    .executes { context -> placeWithFacing(context) },
+                                            ),
                                     ),
                             )
                             .then(
@@ -73,7 +82,17 @@ object AltarCommands {
         }
     }
 
-    private fun place(context: CommandContext<CommandSourceStack>, pos: BlockPos?): Int {
+    private fun placeWithFacing(context: CommandContext<CommandSourceStack>): Int {
+        val name = StringArgumentType.getString(context, "facing")
+        val facing = facings[name]
+        if (facing == null) {
+            context.source.sendFailure(Component.translatable("commands.colorprogress.altar.place.invalid_facing", name))
+            return 0
+        }
+        return place(context, BlockPosArgument.getLoadedBlockPos(context, "pos"), facing)
+    }
+
+    private fun place(context: CommandContext<CommandSourceStack>, pos: BlockPos?, facing: Direction): Int {
         val source = context.source
         val target = pos ?: BlockPos.containing(source.position)
         val level = source.level
@@ -84,7 +103,9 @@ object AltarCommands {
             return 0
         }
         val state = ColorProgressState.get(source.server)
-        val altarState = ModBlocks.ALTAR.defaultBlockState().setValue(AltarBlock.FOX, !state.allColorsUnlocked())
+        val altarState = ModBlocks.ALTAR.defaultBlockState()
+            .setValue(AltarBlock.FOX, !state.allColorsUnlocked())
+            .setValue(AltarBlock.FACING, facing)
         level.setBlock(target, altarState, Block.UPDATE_ALL)
         state.setAltarPos(target)
         source.sendSuccess(
