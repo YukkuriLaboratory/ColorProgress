@@ -15,6 +15,7 @@ enum class RestrictionCategory(private val enabled: (ModConfig.Restrictions) -> 
     PIGLIN(ModConfig.Restrictions::piglin),
     BOSS_DAMAGE(ModConfig.Restrictions::bossDamage),
     END_PORTAL(ModConfig.Restrictions::endPortal),
+    NETHER_PORTAL(ModConfig.Restrictions::netherPortal),
     ;
 
     fun isEnabled(config: ModConfig): Boolean = enabled(config.restrictions)

@@ -163,5 +163,8 @@ class ModConfig : ConfigData {
 
         /** 黄緑が未解放の間は、エンドポータルフレームにエンダーアイをはめられなくする。 */
         var endPortal: Boolean = true
+
+        /** 黒が未解放の間は、ネザーポータルを開通できなくする。 */
+        var netherPortal: Boolean = true
     }
 }

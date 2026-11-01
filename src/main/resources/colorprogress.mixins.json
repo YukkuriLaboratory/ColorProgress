@@ -38,7 +38,8 @@
 		"CartographyTableMenuMixin",
 		"LoomMenuMixin",
 		"MerchantResultSlotMixin",
-		"ArmorSlotMixin"
+		"ArmorSlotMixin",
+		"PortalShapeMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

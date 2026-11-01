@@ -299,4 +299,14 @@ internal val langEntries = listOf(
         "Prevent placing eyes of ender in end portal frames until lime is unlocked.",
         "黄緑を解放するまで、エンドポータルフレームにエンダーアイをはめられなくします。",
     ),
+    LangEntry(
+        "text.autoconfig.colorprogress/general.option.restrictions.netherPortal",
+        "Restrict nether portal activation",
+        "ネザーポータルの開通を制限",
+    ),
+    LangEntry(
+        "text.autoconfig.colorprogress/general.option.restrictions.netherPortal.@Tooltip",
+        "Prevent nether portals from opening until black is unlocked.",
+        "黒を解放するまで、ネザーポータルが開通しなくします。",
+    ),
 )

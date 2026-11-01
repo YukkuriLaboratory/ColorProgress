@@ -43,6 +43,7 @@ class ModConfigDefaultsTest {
             assertTrue(piglin)
             assertTrue(bossDamage)
             assertTrue(endPortal)
+            assertTrue(netherPortal)
         }
     }
 }
