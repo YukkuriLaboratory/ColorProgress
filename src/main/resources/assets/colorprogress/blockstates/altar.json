@@ -1,10 +1,34 @@
 {
   "variants": {
-    "fox=true": {
+    "facing=north,fox=true": {
       "model": "colorprogress:block/altar"
     },
-    "fox=false": {
+    "facing=east,fox=true": {
+      "model": "colorprogress:block/altar",
+      "y": 90
+    },
+    "facing=south,fox=true": {
+      "model": "colorprogress:block/altar",
+      "y": 180
+    },
+    "facing=west,fox=true": {
+      "model": "colorprogress:block/altar",
+      "y": 270
+    },
+    "facing=north,fox=false": {
       "model": "colorprogress:block/altar_foxless"
+    },
+    "facing=east,fox=false": {
+      "model": "colorprogress:block/altar_foxless",
+      "y": 90
+    },
+    "facing=south,fox=false": {
+      "model": "colorprogress:block/altar_foxless",
+      "y": 180
+    },
+    "facing=west,fox=false": {
+      "model": "colorprogress:block/altar_foxless",
+      "y": 270
     }
   }
 }

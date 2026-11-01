@@ -30,7 +30,7 @@
 ### 遊び方
 
 1. 世界は全16色がロックされた状態で始まります。セットアップは不要で、新規ワールドでも既存ワールドへの導入でも同じです
-2. 管理者が `/colorprogress altar place` を実行して色彩の社を設置します（OP 権限レベル 2 が必要。座標省略時は実行者の位置、`/colorprogress altar place <x> <y> <z>` のように座標指定も可能）
+2. 管理者が `/colorprogress altar place` を実行して色彩の社を設置します（OP 権限レベル 2 が必要。座標省略時は実行者の位置、`/colorprogress altar place <x> <y> <z>` のように座標指定も可能。`/colorprogress altar place <x> <y> <z> <facing>` で正面の方角を指定できます）
 3. 色彩の社を右クリックして画面を開き、ブロック/アイテムを入れて「奉納」ボタンを押します
 4. 同色の異なる種類を規定数（既定 16 種類）集めると、その色が解放されて世界が少しずつ色づきます
 5. 色彩の社の画面では鳥居を囲む16色の台座で進捗を確認できます。解放済みの色には狐火が灯り、台座ホバーで進捗、クリックで納品一覧を確認できます。ポーションを奉納した場合は「治癒のポーション」のように何のポーションかが奉納時と納品一覧に表示されます
@@ -97,7 +97,7 @@ ModMenu の設定ボタン（Cloth Config）または `config/colorprogress/gene
 
 ### 色彩の社コマンド
 
-- 設置: `/colorprogress altar place [pos]`（座標省略時は実行者の現在位置）
+- 設置: `/colorprogress altar place [pos] [facing]`（座標省略時は実行者の現在位置、`facing` は正面の方角 `north`/`south`/`east`/`west`。省略時は `north`）
 - 撤去: `/colorprogress altar remove [pos]`（座標省略時は実行者の視線先。コンソールから実行する場合は座標の指定が必要）
 - グレースケール: `/colorprogress grayscale on|off`（世界のグレースケールを強制ON/OFF。通常は全色解放時に自動でONになり、`off` で色を取り戻します）
 - いずれのコマンドも権限レベル 2 が必要です

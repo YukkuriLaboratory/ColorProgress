@@ -16,7 +16,10 @@ object RestrictionHooks {
     @Volatile
     private var currentServer: MinecraftServer? = null
 
-    init {
+    // Called from the mod initializer. Kotlin object init is lazy; if this class is first touched
+    // after SERVER_STARTED fires the handler never runs and currentServer stays null forever.
+    @JvmStatic
+    fun registerLifecycle() {
         ServerLifecycleEvents.SERVER_STARTED.register { currentServer = it }
         ServerLifecycleEvents.SERVER_STOPPED.register { currentServer = null }
     }

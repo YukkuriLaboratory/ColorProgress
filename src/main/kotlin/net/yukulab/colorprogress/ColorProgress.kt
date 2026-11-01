@@ -32,6 +32,7 @@ object ColorProgress : ModInitializer {
         net.yukulab.colorprogress.boss.BossFightController.init()
         PayloadRegistry.registerAll()
         EventHooks.register()
+        RestrictionHooks.registerLifecycle()
         AltarCommands.register()
         DevelopmentCommands.register()
     }

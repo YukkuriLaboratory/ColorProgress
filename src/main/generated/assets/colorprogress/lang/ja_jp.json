@@ -3,6 +3,7 @@
   "block.colorprogress.torii_portal": "鳥居ポータル",
   "boss.colorprogress.gontaro": "ゴンたろう",
   "commands.colorprogress.altar.place.blocked": "%s, %s, %sには色彩の社を設置できません: 対象の位置が置き換え可能ではありません。",
+  "commands.colorprogress.altar.place.invalid_facing": "%sは方角ではありません。north/south/east/west を指定してください。",
   "commands.colorprogress.altar.place.success": "色彩の社を%s, %s, %sに設置しました",
   "commands.colorprogress.altar.remove.need_pos": "プレイヤー以外が実行する場合は位置の指定が必要です。",
   "commands.colorprogress.altar.remove.not_altar": "%s, %s, %sに色彩の社はありません。",
