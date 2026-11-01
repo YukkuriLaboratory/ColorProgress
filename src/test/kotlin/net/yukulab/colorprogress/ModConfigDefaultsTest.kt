@@ -42,6 +42,7 @@ class ModConfigDefaultsTest {
             assertTrue(trade)
             assertTrue(piglin)
             assertTrue(bossDamage)
+            assertTrue(endPortal)
         }
     }
 }

@@ -101,6 +101,8 @@
   "text.autoconfig.colorprogress/general.option.restrictions.crafting.@Tooltip": "Prevent crafting with ingredients of locked colors, except for recipes in the exempt list.",
   "text.autoconfig.colorprogress/general.option.restrictions.enchant": "Restrict enchanting and anvil use",
   "text.autoconfig.colorprogress/general.option.restrictions.enchant.@Tooltip": "Prevent enchanting items of locked colors at an enchanting table and using them in either input slot of an anvil.",
+  "text.autoconfig.colorprogress/general.option.restrictions.endPortal": "Restrict end portal activation",
+  "text.autoconfig.colorprogress/general.option.restrictions.endPortal.@Tooltip": "Prevent placing eyes of ender in end portal frames until lime is unlocked.",
   "text.autoconfig.colorprogress/general.option.restrictions.equip": "Restrict equipping",
   "text.autoconfig.colorprogress/general.option.restrictions.equip.@Tooltip": "Prevent placing locked-color items in armor slots. Also blocks using held items of locked colors, including right-click equipping.",
   "text.autoconfig.colorprogress/general.option.restrictions.fuel": "Restrict fuel",
