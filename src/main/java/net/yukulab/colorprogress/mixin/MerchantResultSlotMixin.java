@@ -32,6 +32,7 @@ public abstract class MerchantResultSlotMixin {
 		if (!RestrictionHooks.isUsable(this.slots.getItem(0), "TRADE")
 			|| !RestrictionHooks.isUsable(this.slots.getItem(1), "TRADE")
 			|| !RestrictionHooks.isUsable(carried, "TRADE")) {
+			System.out.println("[trade-debug] onTake CANCELLED");
 			ci.cancel();
 		}
 	}

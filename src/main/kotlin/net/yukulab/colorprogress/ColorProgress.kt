@@ -14,12 +14,16 @@ import net.yukulab.colorprogress.registry.ModEntities
 import net.yukulab.colorprogress.registry.ModItems
 import net.yukulab.colorprogress.registry.ModMenus
 import net.yukulab.colorprogress.restriction.EventHooks
+import net.yukulab.colorprogress.restriction.RestrictionHooks
 
 object ColorProgress : ModInitializer {
     override fun onInitialize() {
         AutoConfig.register(ModConfig::class.java, ::Toml4jConfigSerializer)
         ColorOverrides.load()
         ModBossDimension.init()
+        // Touch RestrictionHooks so its SERVER_STARTED listener registers before any server starts;
+        // lazy first use (from mixins) happens after server startup and misses the event.
+        RestrictionHooks.touch()
         ModBlocks.init()
         ModItems.init()
         ModBlockEntities.init()
