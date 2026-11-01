@@ -289,4 +289,14 @@ internal val langEntries = listOf(
         "Make entities listed in boss color requirements immune to all damage until their assigned color is unlocked, including the Ender Dragon.",
         "ボスの対応色に登録したエンティティは、その色を解放するまであらゆるダメージを受けなくなります。エンダードラゴンにも適用されます。",
     ),
+    LangEntry(
+        "text.autoconfig.colorprogress/general.option.restrictions.endPortal",
+        "Restrict end portal activation",
+        "エンドポータルの開通を制限",
+    ),
+    LangEntry(
+        "text.autoconfig.colorprogress/general.option.restrictions.endPortal.@Tooltip",
+        "Prevent placing eyes of ender in end portal frames until lime is unlocked.",
+        "黄緑を解放するまで、エンドポータルフレームにエンダーアイをはめられなくします。",
+    ),
 )

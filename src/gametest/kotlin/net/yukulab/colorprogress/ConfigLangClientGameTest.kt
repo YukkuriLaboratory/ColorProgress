@@ -52,6 +52,8 @@ class ConfigLangClientGameTest : FabricClientGameTest {
             Translation("option.bossColors", "Boss color requirements", "ボスの対応色"),
             Translation("option.restrictions.trade", "Restrict trading", "取引を制限"),
             Translation("option.restrictions.trade.@Tooltip", "Prevent trades with villagers", "村人や行商人との取引"),
+            Translation("option.restrictions.endPortal", "Restrict end portal activation", "エンドポータルの開通を制限"),
+            Translation("option.restrictions.endPortal.@Tooltip", "Prevent placing eyes of ender", "エンダーアイをはめられなくします"),
             Translation("option.gontaro", "Gontaro boss", "ボス「ゴンたろう」"),
             Translation("option.gontaro.forcedPhaseTicks", "Summon timeout per boss phase (ticks)", "ボス各フェーズの召喚体クリアまでの時間"),
             Translation("option.gontaro.forcedPhaseTicks.@Tooltip", "Clear all summoned mobs", "召喚体を全て消去します"),

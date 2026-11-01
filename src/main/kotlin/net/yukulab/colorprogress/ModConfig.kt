@@ -160,5 +160,8 @@ class ModConfig : ConfigData {
         var trade: Boolean = true
         var piglin: Boolean = true
         var bossDamage: Boolean = true
+
+        /** 黄緑が未解放の間は、エンドポータルフレームにエンダーアイをはめられなくする。 */
+        var endPortal: Boolean = true
     }
 }

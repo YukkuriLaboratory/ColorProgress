@@ -11,6 +11,9 @@ import net.minecraft.world.InteractionResult
 import net.minecraft.world.item.BlockItem
 import net.minecraft.world.item.BucketItem
 import net.minecraft.world.item.DyeColor
+import net.minecraft.world.item.Items
+import net.minecraft.world.level.block.Blocks
+import net.minecraft.world.level.block.EndPortalFrameBlock
 import net.yukulab.colorprogress.ModConfig
 import net.yukulab.colorprogress.bossdim.ModBossDimension
 import net.yukulab.colorprogress.registry.ModBlocks
@@ -39,7 +42,17 @@ object EventHooks {
         UseBlockCallback.EVENT.register { player, level, hand, hitResult ->
             if (ModBossDimension.isArena(level)) return@register InteractionResult.FAIL
             val stack = player.getItemInHand(hand)
-            val targetingAltar = level.getBlockState(hitResult.blockPos).`is`(ModBlocks.ALTAR)
+            val targetState = level.getBlockState(hitResult.blockPos)
+            if (stack.item === Items.ENDER_EYE &&
+                targetState.`is`(Blocks.END_PORTAL_FRAME) &&
+                !targetState.getValue(EndPortalFrameBlock.HAS_EYE) &&
+                RestrictionCategory.END_PORTAL.isEnabled(config()) &&
+                !RestrictionManager.isUnlocked(level, DyeColor.LIME)
+            ) {
+                RestrictionManager.denyFeedback(player, DyeColor.LIME)
+                return@register InteractionResult.FAIL
+            }
+            val targetingAltar = targetState.`is`(ModBlocks.ALTAR)
             if (targetingAltar || stack.item is BlockItem ||
                 RestrictionManager.isUsable(level, stack, RestrictionCategory.BLOCK_INTERACTION)
             ) {

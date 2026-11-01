@@ -101,6 +101,8 @@
   "text.autoconfig.colorprogress/general.option.restrictions.crafting.@Tooltip": "未解放色のアイテムを材料にしたクラフトを禁止します。対象外レシピに指定したものは除きます。",
   "text.autoconfig.colorprogress/general.option.restrictions.enchant": "エンチャント・金床の使用を制限",
   "text.autoconfig.colorprogress/general.option.restrictions.enchant.@Tooltip": "未解放色のアイテムへのエンチャントテーブルでの付与と、金床の素材としての使用を禁止します。金床では両方の入力欄が対象です。",
+  "text.autoconfig.colorprogress/general.option.restrictions.endPortal": "エンドポータルの開通を制限",
+  "text.autoconfig.colorprogress/general.option.restrictions.endPortal.@Tooltip": "黄緑を解放するまで、エンドポータルフレームにエンダーアイをはめられなくします。",
   "text.autoconfig.colorprogress/general.option.restrictions.equip": "装備を制限",
   "text.autoconfig.colorprogress/general.option.restrictions.equip.@Tooltip": "未解放色のアイテムを防具スロットに入れることを禁止します。右クリックでの装備を含め、未解放色の手持ちアイテムの使用も制限します。",
   "text.autoconfig.colorprogress/general.option.restrictions.fuel": "燃料の使用を制限",
