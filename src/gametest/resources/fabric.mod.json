@@ -18,6 +18,7 @@
 			"net.yukulab.colorprogress.GontaroGameTest",
 			"net.yukulab.colorprogress.BossArenaGameTest",
 			"net.yukulab.colorprogress.RestrictionEventGameTest",
+			"net.yukulab.colorprogress.TradeRestrictionGameTest",
 			"net.yukulab.colorprogress.AltarGameTest",
 			"net.yukulab.colorprogress.CraftingGuardGameTest",
 			"net.yukulab.colorprogress.WorldGuardGameTest",
