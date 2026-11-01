@@ -14,6 +14,7 @@ import net.yukulab.colorprogress.registry.ModEntities
 import net.yukulab.colorprogress.registry.ModItems
 import net.yukulab.colorprogress.registry.ModMenus
 import net.yukulab.colorprogress.restriction.EventHooks
+import net.yukulab.colorprogress.restriction.RestrictionHooks
 
 object ColorProgress : ModInitializer {
     override fun onInitialize() {
@@ -28,6 +29,7 @@ object ColorProgress : ModInitializer {
         net.yukulab.colorprogress.boss.BossFightController.init()
         PayloadRegistry.registerAll()
         EventHooks.register()
+        RestrictionHooks.registerLifecycle()
         AltarCommands.register()
         DevelopmentCommands.register()
     }
