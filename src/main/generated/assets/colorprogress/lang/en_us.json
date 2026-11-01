@@ -107,6 +107,8 @@
   "text.autoconfig.colorprogress/general.option.restrictions.equip.@Tooltip": "Prevent placing locked-color items in armor slots. Also blocks using held items of locked colors, including right-click equipping.",
   "text.autoconfig.colorprogress/general.option.restrictions.fuel": "Restrict fuel",
   "text.autoconfig.colorprogress/general.option.restrictions.fuel.@Tooltip": "Prevent furnaces, blast furnaces, and smokers from burning items of locked colors as fuel.",
+  "text.autoconfig.colorprogress/general.option.restrictions.netherPortal": "Restrict nether portal activation",
+  "text.autoconfig.colorprogress/general.option.restrictions.netherPortal.@Tooltip": "Prevent nether portals from opening until black is unlocked.",
   "text.autoconfig.colorprogress/general.option.restrictions.piglin": "Restrict piglin pickup and bartering",
   "text.autoconfig.colorprogress/general.option.restrictions.piglin.@Tooltip": "Prevent piglins from picking up items of locked colors or accepting them from players for bartering.",
   "text.autoconfig.colorprogress/general.option.restrictions.tool": "Restrict tool effectiveness",

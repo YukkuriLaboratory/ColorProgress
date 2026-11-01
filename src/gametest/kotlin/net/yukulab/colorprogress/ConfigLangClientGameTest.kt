@@ -54,6 +54,8 @@ class ConfigLangClientGameTest : FabricClientGameTest {
             Translation("option.restrictions.trade.@Tooltip", "Prevent trades with villagers", "村人や行商人との取引"),
             Translation("option.restrictions.endPortal", "Restrict end portal activation", "エンドポータルの開通を制限"),
             Translation("option.restrictions.endPortal.@Tooltip", "Prevent placing eyes of ender", "エンダーアイをはめられなくします"),
+            Translation("option.restrictions.netherPortal", "Restrict nether portal activation", "ネザーポータルの開通を制限"),
+            Translation("option.restrictions.netherPortal.@Tooltip", "Prevent nether portals from opening", "ネザーポータルが開通しなくします"),
             Translation("option.gontaro", "Gontaro boss", "ボス「ゴンたろう」"),
             Translation("option.gontaro.forcedPhaseTicks", "Summon timeout per boss phase (ticks)", "ボス各フェーズの召喚体クリアまでの時間"),
             Translation("option.gontaro.forcedPhaseTicks.@Tooltip", "Clear all summoned mobs", "召喚体を全て消去します"),

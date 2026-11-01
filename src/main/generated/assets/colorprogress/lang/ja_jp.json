@@ -107,6 +107,8 @@
   "text.autoconfig.colorprogress/general.option.restrictions.equip.@Tooltip": "未解放色のアイテムを防具スロットに入れることを禁止します。右クリックでの装備を含め、未解放色の手持ちアイテムの使用も制限します。",
   "text.autoconfig.colorprogress/general.option.restrictions.fuel": "燃料の使用を制限",
   "text.autoconfig.colorprogress/general.option.restrictions.fuel.@Tooltip": "未解放色のアイテムを、かまど・溶鉱炉・燻製器の燃料として使えなくします。",
+  "text.autoconfig.colorprogress/general.option.restrictions.netherPortal": "ネザーポータルの開通を制限",
+  "text.autoconfig.colorprogress/general.option.restrictions.netherPortal.@Tooltip": "黒を解放するまで、ネザーポータルが開通しなくします。",
   "text.autoconfig.colorprogress/general.option.restrictions.piglin": "ピグリンの拾得・物々交換を制限",
   "text.autoconfig.colorprogress/general.option.restrictions.piglin.@Tooltip": "ピグリンが未解放色のアイテムを拾うことや、プレイヤーから受け取って物々交換することを禁止します。",
   "text.autoconfig.colorprogress/general.option.restrictions.tool": "ツールの採掘性能を制限",

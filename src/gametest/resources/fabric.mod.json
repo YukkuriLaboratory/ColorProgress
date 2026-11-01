@@ -27,6 +27,7 @@
 			"net.yukulab.colorprogress.ProcessingTakeGuardGameTest",
 			"net.yukulab.colorprogress.WorldGuardGameTest",
 			"net.yukulab.colorprogress.EndPortalGateGameTest",
+			"net.yukulab.colorprogress.NetherPortalGateGameTest",
 			"net.yukulab.colorprogress.ProgressSyncGameTest",
 			"net.yukulab.colorprogress.BossCommandsGameTest",
 			"net.yukulab.colorprogress.DevelopmentBossCommandsGameTest",

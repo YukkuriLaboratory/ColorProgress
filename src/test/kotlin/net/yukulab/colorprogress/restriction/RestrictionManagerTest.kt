@@ -57,6 +57,7 @@ class RestrictionManagerTest {
         config.restrictions.piglin = false
         config.restrictions.bossDamage = false
         config.restrictions.endPortal = false
+        config.restrictions.netherPortal = false
 
         RestrictionCategory.entries.forEach { category -> assertFalse(category.isEnabled(config)) }
     }
