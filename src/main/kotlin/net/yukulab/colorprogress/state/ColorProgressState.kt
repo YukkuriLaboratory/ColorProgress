@@ -3,6 +3,8 @@ package net.yukulab.colorprogress.state
 import com.mojang.serialization.Codec
 import com.mojang.serialization.codecs.RecordCodecBuilder
 import net.minecraft.core.BlockPos
+import net.minecraft.network.chat.Component
+import net.minecraft.network.chat.ComponentSerialization
 import net.minecraft.resources.Identifier
 import net.minecraft.server.MinecraftServer
 import net.minecraft.util.datafix.DataFixTypes
@@ -16,10 +18,11 @@ import java.util.Optional
 class ColorProgressState private constructor(
     private val unlockedState: EnumSet<DyeColor>,
     private val offeredState: MutableMap<DyeColor, MutableList<Identifier>>,
+    private val offeredNamesState: MutableMap<DyeColor, MutableMap<Identifier, Component>>,
     private var altarPosition: BlockPos?,
     private var grayscaleForcedState: Boolean = false,
 ) : SavedData() {
-    constructor() : this(EnumSet.noneOf(DyeColor::class.java), mutableMapOf(), null)
+    constructor() : this(EnumSet.noneOf(DyeColor::class.java), mutableMapOf(), mutableMapOf(), null)
 
     val altarPos: BlockPos?
         get() = altarPosition
@@ -48,6 +51,12 @@ class ColorProgressState private constructor(
             offeredState.mapValues { (_, itemIds) -> Collections.unmodifiableList(itemIds) },
         )
 
+    /** Display names captured at offering time, e.g. the concrete potion of a `minecraft:potion` entry. */
+    val offeredNames: Map<DyeColor, Map<Identifier, Component>>
+        get() = Collections.unmodifiableMap(
+            offeredNamesState.mapValues { (_, names) -> Collections.unmodifiableMap(names) },
+        )
+
     fun unlock(color: DyeColor): Boolean {
         val changed = unlockedState.add(color)
         if (changed) {
@@ -64,15 +73,17 @@ class ColorProgressState private constructor(
         return changed
     }
 
-    fun addOffered(color: DyeColor, itemId: Identifier): Boolean {
+    fun addOffered(color: DyeColor, itemId: Identifier, name: Component? = null): Boolean {
         val itemIds = offeredState.getOrPut(color) { mutableListOf() }
         if (itemId in itemIds) return false
         itemIds.add(itemId)
+        if (name != null) offeredNamesState.getOrPut(color) { mutableMapOf() }[itemId] = name
         setDirty()
         return true
     }
 
     fun removeOffered(color: DyeColor): Boolean {
+        offeredNamesState.remove(color)
         val changed = offeredState.remove(color) != null
         if (changed) {
             setDirty()
@@ -87,13 +98,19 @@ class ColorProgressState private constructor(
     fun counts(): List<Int> = DyeColor.entries.map { color -> offeredState[color]?.size ?: 0 }
 
     companion object {
-        private data class OfferedItems(val color: DyeColor, val itemIds: List<Identifier>) {
+        private data class OfferedItems(
+            val color: DyeColor,
+            val itemIds: List<Identifier>,
+            val names: Map<String, Component> = emptyMap(),
+        ) {
             companion object {
                 val CODEC: Codec<OfferedItems> = RecordCodecBuilder.create { instance ->
                     instance
                         .group(
                             DyeColor.CODEC.fieldOf("color").forGetter(OfferedItems::color),
                             Identifier.CODEC.listOf().fieldOf("item_ids").forGetter(OfferedItems::itemIds),
+                            Codec.unboundedMap(Codec.STRING, ComponentSerialization.CODEC)
+                                .optionalFieldOf("names", emptyMap()).forGetter(OfferedItems::names),
                         ).apply(instance, ::OfferedItems)
                 }
             }
@@ -104,7 +121,13 @@ class ColorProgressState private constructor(
                 .group(
                     DyeColor.CODEC.listOf().fieldOf("unlocked").forGetter { it.unlockedState.toList() },
                     OfferedItems.CODEC.listOf().fieldOf("offered").forGetter { state ->
-                        state.offeredState.map { (color, itemIds) -> OfferedItems(color, itemIds.toList()) }
+                        state.offeredState.map { (color, itemIds) ->
+                            OfferedItems(
+                                color,
+                                itemIds.toList(),
+                                state.offeredNamesState[color]?.entries?.associate { (id, name) -> id.toString() to name } ?: emptyMap(),
+                            )
+                        }
                     },
                     BlockPos.CODEC.optionalFieldOf("altar_pos").forGetter { Optional.ofNullable(it.altarPosition) },
                     Codec.BOOL.optionalFieldOf("grayscale_forced", false).forGetter(ColorProgressState::grayscaleForced),
@@ -129,6 +152,11 @@ class ColorProgressState private constructor(
         ): ColorProgressState = ColorProgressState(
             EnumSet.copyOf(unlocked.ifEmpty { EnumSet.noneOf(DyeColor::class.java) }),
             offered.associateTo(mutableMapOf()) { entry -> entry.color to entry.itemIds.toMutableList() },
+            offered.associateTo(mutableMapOf()) { entry ->
+                val names = mutableMapOf<Identifier, Component>()
+                entry.names.forEach { (id, name) -> Identifier.tryParse(id)?.let { names[it] = name } }
+                entry.color to names
+            },
             altarPos.orElse(null),
             grayscaleForced,
         )

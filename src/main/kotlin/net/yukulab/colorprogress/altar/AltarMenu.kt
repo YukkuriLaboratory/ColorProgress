@@ -1,6 +1,7 @@
 package net.yukulab.colorprogress.altar
 
 import me.shedaniel.autoconfig.AutoConfig
+import net.minecraft.core.component.DataComponents
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerPlayer
@@ -71,12 +72,15 @@ class AltarMenu(containerId: Int, playerInventory: Inventory, private val blockE
             .config.requiredTypesFor(color)
         val server = player.level().server
         val state = ColorProgressState.get(server)
+        val displayName = stack.hoverName
+        val isPotion = stack.has(DataComponents.POTION_CONTENTS)
         val result = UnlockManager.offer(
             state,
             player,
             BuiltInRegistries.ITEM.getKey(stack.item),
             color,
             required,
+            displayName,
         )
         val colorName = Component.translatable("color.minecraft.${color.getName()}")
 
@@ -85,12 +89,33 @@ class AltarMenu(containerId: Int, playerInventory: Inventory, private val blockE
                 consumeOffering()
                 UnlockSync.broadcast(server, state.unlockedMask(), state.counts())
                 player.sendOverlayMessage(
-                    Component.translatable("message.colorprogress.accepted_progress", colorName, result.count, result.required),
+                    if (isPotion) {
+                        Component.translatable(
+                            "message.colorprogress.accepted_potion",
+                            colorName,
+                            result.count,
+                            result.required,
+                            displayName,
+                        )
+                    } else {
+                        Component.translatable("message.colorprogress.accepted_progress", colorName, result.count, result.required)
+                    },
                 )
             }
 
             is OfferResult.Unlocked -> {
                 consumeOffering()
+                if (isPotion) {
+                    player.sendOverlayMessage(
+                        Component.translatable(
+                            "message.colorprogress.unlocked_potion",
+                            colorName,
+                            result.count,
+                            result.required,
+                            displayName,
+                        ),
+                    )
+                }
                 if (state.allColorsUnlocked()) {
                     state.setGrayscaleForced(true)
                     state.altarPos?.let { pos ->

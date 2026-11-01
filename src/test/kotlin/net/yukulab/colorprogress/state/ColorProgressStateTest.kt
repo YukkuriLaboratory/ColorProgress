@@ -4,6 +4,8 @@ import net.minecraft.SharedConstants
 import net.minecraft.core.BlockPos
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.NbtOps
+import net.minecraft.network.chat.Component
+import net.minecraft.network.chat.contents.TranslatableContents
 import net.minecraft.resources.Identifier
 import net.minecraft.server.Bootstrap
 import net.minecraft.world.item.DyeColor
@@ -129,6 +131,50 @@ class ColorProgressStateTest {
         state.setGrayscaleForced(false)
         assertTrue(state.isDirty)
         assertFalse(state.grayscaleForced)
+    }
+
+    @Test
+    fun `offered display names survive codec round trip per color`() {
+        val state = ColorProgressState()
+        val potion = Identifier.parse("minecraft:potion")
+        state.addOffered(DyeColor.RED, potion, Component.translatable("item.minecraft.potion.effect.healing"))
+        state.addOffered(DyeColor.RED, Identifier.parse("minecraft:red_wool"))
+        state.addOffered(DyeColor.BLUE, potion, Component.translatable("item.minecraft.potion.effect.swiftness"))
+
+        val encoded = ColorProgressState.CODEC.encodeStart(NbtOps.INSTANCE, state).getOrThrow()
+        val decoded = ColorProgressState.CODEC.parse(NbtOps.INSTANCE, encoded).getOrThrow()
+
+        fun translatableKey(component: Component): String = (component.contents as TranslatableContents).key
+        assertEquals(
+            "item.minecraft.potion.effect.healing",
+            translatableKey(decoded.offeredNames.getValue(DyeColor.RED).getValue(potion)),
+        )
+        assertFalse(decoded.offeredNames.getValue(DyeColor.RED).containsKey(Identifier.parse("minecraft:red_wool")))
+        assertEquals(
+            "item.minecraft.potion.effect.swiftness",
+            translatableKey(decoded.offeredNames.getValue(DyeColor.BLUE).getValue(potion)),
+        )
+    }
+
+    @Test
+    fun `duplicate offering keeps the first stored display name`() {
+        val state = ColorProgressState()
+        val potion = Identifier.parse("minecraft:potion")
+        assertTrue(state.addOffered(DyeColor.RED, potion, Component.translatable("item.minecraft.potion.effect.healing")))
+
+        assertFalse(state.addOffered(DyeColor.RED, potion, Component.translatable("item.minecraft.potion.effect.poison")))
+        assertEquals(
+            "item.minecraft.potion.effect.healing",
+            (state.offeredNames.getValue(DyeColor.RED).getValue(potion).contents as TranslatableContents).key,
+        )
+    }
+
+    @Test
+    fun `removeOffered clears stored display names for the color`() {
+        val state = ColorProgressState()
+        state.addOffered(DyeColor.RED, Identifier.parse("minecraft:potion"), Component.translatable("item.minecraft.potion.effect.healing"))
+        assertTrue(state.removeOffered(DyeColor.RED))
+        assertTrue(state.offeredNames[DyeColor.RED].isNullOrEmpty())
     }
 
     @Test

@@ -37,6 +37,7 @@ class GrayscaleForcedClientGameTest : FabricClientGameTest {
                     ClientUnlockState.offered,
                     ClientUnlockState.bossUnlocked,
                     ClientUnlockState.grayscaleForced,
+                    ClientUnlockState.offeredNames,
                 )
                 guiScale = client.options.guiScale().get()
                 fov = client.options.fov().get()
@@ -132,6 +133,7 @@ class GrayscaleForcedClientGameTest : FabricClientGameTest {
                 payload.offered,
                 payload.bossUnlocked,
                 payload.grayscaleForced,
+                payload.offeredNames,
             )
             ClientUnlockState.notify(ClientUnlockState.effectiveMask)
             if (shadersEnabled != null) {

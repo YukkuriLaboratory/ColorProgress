@@ -1,6 +1,7 @@
 package net.yukulab.colorprogress.state
 
 import me.shedaniel.autoconfig.AutoConfig
+import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.item.DyeColor
@@ -19,11 +20,18 @@ sealed interface OfferResult {
 }
 
 object UnlockManager {
-    fun offer(state: ColorProgressState, player: ServerPlayer?, itemId: Identifier, color: DyeColor, required: Int): OfferResult {
+    fun offer(
+        state: ColorProgressState,
+        player: ServerPlayer?,
+        itemId: Identifier,
+        color: DyeColor,
+        required: Int,
+        name: Component? = null,
+    ): OfferResult {
         if (isUnlocked(state, color)) {
             return OfferResult.AlreadyUnlocked(color)
         }
-        if (!state.addOffered(color, itemId)) {
+        if (!state.addOffered(color, itemId, name)) {
             return OfferResult.AlreadyOffered(color)
         }
 

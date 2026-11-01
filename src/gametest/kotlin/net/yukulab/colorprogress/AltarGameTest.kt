@@ -30,6 +30,7 @@ class AltarGameTest {
         val state = ColorProgressState.get(helper.level.server)
         val previousUnlocked = state.unlocked.toSet()
         val previousOffered = state.offered.mapValues { it.value.toList() }
+        val previousOfferedNames = state.offeredNames.mapValues { (_, names) -> names.toMap() }
         val config = AutoConfig.getConfigHolder(ModConfig::class.java).config
         val saved = config.requiredTypesPerColor.copy()
         try {
@@ -55,11 +56,16 @@ class AltarGameTest {
             }
             check(offer(0xB02E26).isEmpty)
             check(state.offered[DyeColor.RED] == listOf(id)) { "Red potion must contribute to RED, not GRAY: ${state.offered}" }
+            val storedName = checkNotNull(state.offeredNames[DyeColor.RED]?.getValue(id)) {
+                "offered potion must keep its display name: ${state.offeredNames}"
+            }
+            check(storedName.string.isNotEmpty()) { "stored potion display name must not be blank" }
+            println("Potion altar evidence: storedName=${storedName.string}")
             check(offer(0xB02E27).count == 1) { "Same id with different red contents must not be consumed" }
             check(state.offered[DyeColor.RED] == listOf(id))
             check(offer(0x3C44AA).isEmpty) { "Same id with blue contents must be accepted" }
             check(state.offered[DyeColor.BLUE] == listOf(id))
-            check(state.offered[DyeColor.RED] == listOf(id))
+            check(state.offeredNames[DyeColor.RED]?.getValue(id) == storedName) { "duplicate offering must not overwrite the name" }
             check(offer(0x3C44AB).count == 1)
             helper.succeed()
         } finally {
@@ -68,7 +74,7 @@ class AltarGameTest {
                 state.removeOffered(it)
             }
             previousUnlocked.forEach(state::unlock)
-            previousOffered.forEach { (color, ids) -> ids.forEach { state.addOffered(color, it) } }
+            previousOffered.forEach { (color, ids) -> ids.forEach { state.addOffered(color, it, previousOfferedNames[color]?.get(it)) } }
             config.requiredTypesPerColor = saved
         }
     }
@@ -79,6 +85,7 @@ class AltarGameTest {
         val state = ColorProgressState.get(server)
         val previousUnlocked = state.unlocked.toSet()
         val previousOffered = state.offered.mapValues { it.value.toList() }
+        val previousOfferedNames = state.offeredNames.mapValues { (_, names) -> names.toMap() }
         val previousPos = state.altarPos
         val config = AutoConfig.getConfigHolder(ModConfig::class.java).config
         val saved = config.requiredTypesPerColor.copy()
@@ -134,7 +141,7 @@ class AltarGameTest {
                 state.removeOffered(it)
             }
             previousUnlocked.forEach(state::unlock)
-            previousOffered.forEach { (color, ids) -> ids.forEach { state.addOffered(color, it) } }
+            previousOffered.forEach { (color, ids) -> ids.forEach { state.addOffered(color, it, previousOfferedNames[color]?.get(it)) } }
             state.setAltarPos(previousPos)
             config.requiredTypesPerColor = saved
         }

@@ -21,6 +21,10 @@ object RestrictionHooks {
         ServerLifecycleEvents.SERVER_STOPPED.register { currentServer = null }
     }
 
+    /** No-op hook so the mod initializer force-initializes this object early (see ColorProgress.onInitialize). */
+    @JvmStatic
+    fun touch() {}
+
     @JvmStatic
     fun isUsable(level: Level, stack: ItemStack, categoryName: String): Boolean =
         RestrictionManager.isUsable(level, stack, RestrictionCategory.valueOf(categoryName))
