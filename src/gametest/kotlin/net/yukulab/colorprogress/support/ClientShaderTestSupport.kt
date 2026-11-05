@@ -157,8 +157,8 @@ internal object ClientShaderTestSupport {
 
     /** Runs [block] with ticks frozen so every capture in it shares one animation frame; always unfreezes afterwards. */
     fun <T> withFrozenTicks(context: ClientGameTestContext, setFrozen: (Boolean) -> Unit, block: () -> T): T {
-        setTicksFrozen(context, true, setFrozen)
         try {
+            setTicksFrozen(context, true, setFrozen)
             return block()
         } finally {
             setTicksFrozen(context, false, setFrozen)
