@@ -62,6 +62,7 @@ class ConfigScreenClientGameTest : FabricClientGameTest {
                         "Untranslated dye-color labels: $labels"
                     }
                     assertGuardianMultiplierRange(screen)
+                    assertPhaseSummonMultipliers(screen)
                 },
             )
         } finally {
@@ -100,6 +101,45 @@ class ConfigScreenClientGameTest : FabricClientGameTest {
                 check(entry.error.isPresent) { "Guardian multiplier $value must be rejected by the config screen" }
             }
             println("ColorProgress guardian multiplier GUI evidence: accepted 0.5..1.5, rejected 0.49 and 1.51; label=$label")
+        } finally {
+            entry.setValue(original)
+        }
+    }
+
+    private fun assertPhaseSummonMultipliers(screen: Screen) {
+        val gontaroHeader = Component.translatable("text.autoconfig.colorprogress/general.option.gontaro").string
+        val groupHeader = Component.translatable("text.autoconfig.colorprogress/general.option.gontaro.phaseSummonMultipliers").string
+        val group = screen.children().filterIsInstance<ClothConfigScreen.ListWidget<*>>()
+            .flatMap { it.children() }
+            .filterIsInstance<SubCategoryListEntry>()
+            .filter { it.fieldName.string == gontaroHeader }
+            .flatMap { it.value }
+            .filterIsInstance<SubCategoryListEntry>()
+            .single { it.fieldName.string == groupHeader }
+        val entries = group.value.filterIsInstance<DoubleListEntry>()
+        val labels = entries.map { it.fieldName.string }
+        val expected = DyeColor.entries.size - 1
+        check(entries.size == expected && group.value.size == expected) {
+            "phaseSummonMultipliers: found ${entries.size} double entries of ${group.value.size}, expected $expected (no red)"
+        }
+        check(labels.distinct().size == expected) { "Expected distinct phase labels: $labels" }
+        check(labels.all { it.isNotBlank() && !it.startsWith("text.autoconfig.colorprogress/") }) { "Untranslated phase labels: $labels" }
+        val redLabel = Component.translatable("text.autoconfig.colorprogress/general.option.requiredTypesPerColor.red").string
+        check(labels.none { it == redLabel }) { "The red (TNT) phase must not be configurable: $labels" }
+        val entry = entries.first()
+        val original = entry.value.toString()
+        try {
+            for (value in listOf("0.1", "1.0", "2.5", "10.0")) {
+                entry.setValue(value)
+                check(entry.error.isEmpty) { "Phase multiplier $value must be accepted by the config screen" }
+            }
+            for (value in listOf("0.09", "10.01", "-1")) {
+                entry.setValue(value)
+                check(entry.error.isPresent) { "Phase multiplier $value must be rejected by the config screen" }
+            }
+            println(
+                "ColorProgress phase summon multiplier GUI evidence: $expected entries, accepted 0.1..10.0, rejected 0.09/10.01/-1; labels=$labels",
+            )
         } finally {
             entry.setValue(original)
         }

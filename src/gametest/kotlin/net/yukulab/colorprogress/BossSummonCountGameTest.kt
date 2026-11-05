@@ -57,6 +57,134 @@ class BossSummonCountGameTest {
     }
 
     @GameTest
+    fun phaseMultiplierScalesOnlyItsOwnPhaseAndRoundsDown(helper: GameTestHelper) = helper.whenBossArenaReady {
+        // GREEN (zombie + bogged) x1.5 at base 5 -> 7 each; other phases keep the default counts.
+        verifySummons(
+            helper,
+            BossPhase.GREEN,
+            count = 5,
+            expected = 14,
+            phaseMultipliers = ModConfig.GontaroBoss.PhaseSummonMultipliers(green = 1.5),
+        ) { entities ->
+            check(entities.count { it.type == EntityTypes.ZOMBIE } == 7)
+            check(entities.count { it.type == EntityTypes.BOGGED } == 7)
+        }
+        verifySummons(
+            helper,
+            BossPhase.WHITE,
+            count = 5,
+            expected = 10,
+            phaseMultipliers = ModConfig.GontaroBoss.PhaseSummonMultipliers(green = 1.5),
+        ) { entities ->
+            check(entities.count { it.type == EntityTypes.SKELETON } == 5)
+            check(entities.count { it.type == EntityTypes.GHAST } == 5)
+        }
+        // Species multipliers are applied first: MAGENTA endermites 4 * 5 = 20, then x0.5 -> 10; shulkers 4 -> 2.
+        verifySummons(
+            helper,
+            BossPhase.MAGENTA,
+            count = 4,
+            expected = 12,
+            phaseMultipliers = ModConfig.GontaroBoss.PhaseSummonMultipliers(magenta = 0.5),
+        ) { entities ->
+            check(entities.count { it.type == EntityTypes.SHULKER } == 2)
+            check(entities.count { it.type == EntityTypes.ENDERMITE } == 10)
+        }
+        // A tiny multiplier never removes a species: minimum 1 each.
+        verifySummons(
+            helper,
+            BossPhase.BROWN,
+            count = 4,
+            expected = 2,
+            phaseMultipliers = ModConfig.GontaroBoss.PhaseSummonMultipliers(brown = 0.1),
+        ) { entities ->
+            check(entities.count { it.type == EntityTypes.RAVAGER } == 1)
+            check(entities.count { it.type == EntityTypes.PILLAGER } == 1)
+        }
+        helper.succeed()
+    }
+
+    @GameTest
+    fun grayPhaseMultiplierScalesRiderGroupsAndKeepsMountPairing(helper: GameTestHelper) = helper.whenBossArenaReady {
+        // Base 5 * 0.5 = 2 camel-husk groups, each with one husk and one parched rider.
+        verifySummons(
+            helper,
+            BossPhase.GRAY,
+            count = 5,
+            expected = 6,
+            phaseMultipliers = ModConfig.GontaroBoss.PhaseSummonMultipliers(gray = 0.5),
+        ) { entities ->
+            val camels = entities.filter { it.type == EntityTypes.CAMEL_HUSK }
+            val husks = entities.filter { it.type == EntityTypes.HUSK }
+            val parched = entities.filter { it.type == EntityTypes.PARCHED }
+            check(camels.size == 2 && husks.size == 2 && parched.size == 2) {
+                "GRAY at 0.5 must summon 2 groups, got camels=${camels.size} husks=${husks.size} parched=${parched.size}"
+            }
+            for (camel in camels) {
+                val riders = camel.passengers
+                check(
+                    riders.size == 2 && riders.count { it.type == EntityTypes.HUSK } == 1 &&
+                        riders.count { it.type == EntityTypes.PARCHED } == 1,
+                ) {
+                    "Each camel husk must carry exactly one husk and one parched, got ${riders.map { it.type }}"
+                }
+            }
+            check((husks + parched).all { it.vehicle?.type == EntityTypes.CAMEL_HUSK }) { "Every rider must be mounted on a camel husk" }
+        }
+        // Base 5 * 1.5 = 7 groups.
+        verifySummons(
+            helper,
+            BossPhase.GRAY,
+            count = 5,
+            expected = 21,
+            phaseMultipliers = ModConfig.GontaroBoss.PhaseSummonMultipliers(gray = 1.5),
+        ) { entities ->
+            check(entities.count { it.type == EntityTypes.CAMEL_HUSK } == 7)
+            check(entities.count { it.type == EntityTypes.HUSK } == 7 && entities.count { it.type == EntityTypes.PARCHED } == 7)
+        }
+        helper.succeed()
+    }
+
+    @GameTest
+    fun phaseMultiplierStacksWithGuardianMultiplier(helper: GameTestHelper) = helper.whenBossArenaReady {
+        // Guardians: floor(4 * 1.5 * 1.5) = 9; pufferfish only get the phase multiplier: floor(20 * 1.5) = 30.
+        verifySummons(
+            helper,
+            BossPhase.ORANGE,
+            count = 4,
+            expected = 39,
+            guardianMultiplier = 1.5,
+            phaseMultipliers = ModConfig.GontaroBoss.PhaseSummonMultipliers(orange = 1.5),
+        ) { entities ->
+            check(entities.count { it.type == EntityTypes.GUARDIAN } == 9)
+            check(entities.count { it.type == EntityTypes.PUFFERFISH } == 30)
+        }
+        // The default phase multiplier keeps the legacy guardian result (1 * 0.5 -> 0).
+        verifySummons(helper, BossPhase.ORANGE, count = 1, expected = 5, guardianMultiplier = 0.5) { entities ->
+            check(entities.none { it.type == EntityTypes.GUARDIAN })
+        }
+        helper.succeed()
+    }
+
+    @GameTest
+    fun tntFloodIgnoresPhaseMultipliers(helper: GameTestHelper) = helper.whenBossArenaReady {
+        val everything = ModConfig.GontaroBoss.PhaseSummonMultipliers(
+            white = 10.0, orange = 10.0, magenta = 10.0, light_blue = 10.0, yellow = 10.0, lime = 10.0, pink = 10.0, gray = 10.0,
+            light_gray = 10.0, cyan = 10.0, purple = 10.0, blue = 10.0, brown = 10.0, green = 10.0, black = 10.0,
+        )
+        verifySummons(
+            helper,
+            BossPhase.RED,
+            count = 4,
+            expected = BossTntWaves.positions(0).size,
+            phaseMultipliers = everything,
+        ) { entities ->
+            check(entities.all { it is PrimedTnt }) { "RED must still summon only primed TNT" }
+        }
+        helper.succeed()
+    }
+
+    @GameTest
     fun configuredMultipliersCoverSmallAndFlyingSummons(helper: GameTestHelper) = helper.whenBossArenaReady {
         val cases: List<Triple<BossPhase, EntityType<*>, Int>> = listOf(
             Triple(BossPhase.MAGENTA, EntityTypes.ENDERMITE, 5),
@@ -185,12 +313,14 @@ class BossSummonCountGameTest {
         count: Int,
         expected: Int,
         guardianMultiplier: Double = 1.0,
+        phaseMultipliers: ModConfig.GontaroBoss.PhaseSummonMultipliers = ModConfig.GontaroBoss.PhaseSummonMultipliers(),
         verify: (List<Entity>) -> Unit,
     ) {
         val arena = requireNotNull(helper.level.server.getLevel(ModBossDimension.KEY))
         val config = AutoConfig.getConfigHolder(ModConfig::class.java).config
         val previousCount = config.gontaro.summonCount
         val previousGuardianMultiplier = config.gontaro.guardianSummonMultiplier
+        val previousPhaseMultipliers = config.gontaro.phaseSummonMultipliers
         val existingIds = arena.allEntities.map { it.uuid }.toSet()
         val boss = GontaroEntity(ModEntities.GONTARO, arena)
         boss.setPos(BossArenaGeometry.CENTER_XZ, 7.0, BossArenaGeometry.CENTER_XZ)
@@ -199,6 +329,7 @@ class BossSummonCountGameTest {
         try {
             config.gontaro.summonCount = count
             config.gontaro.guardianSummonMultiplier = guardianMultiplier
+            config.gontaro.phaseSummonMultipliers = phaseMultipliers
             ids = BossSummonSpawner.spawn(arena, boss, phase).map { it.uuid }.toSet()
             check(ids.size == expected) { "$phase returned ${ids.size} summon UUIDs, expected $expected" }
             val entities = arena.allEntities.filter { it.uuid in ids }.toList()
@@ -213,6 +344,7 @@ class BossSummonCountGameTest {
         } finally {
             config.gontaro.summonCount = previousCount
             config.gontaro.guardianSummonMultiplier = previousGuardianMultiplier
+            config.gontaro.phaseSummonMultipliers = previousPhaseMultipliers
             ids.forEach { arena.getEntity(it)?.discard() }
             arena.allEntities.filter {
                 it.uuid !in existingIds && BossSummonSpawner.SUMMON_TAG in it.entityTags()

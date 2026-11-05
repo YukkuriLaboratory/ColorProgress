@@ -181,6 +181,112 @@ internal val langEntries = listOf(
         "ガーディアンだけの召喚数倍率です(既定: 1.0、範囲: 0.5〜1.5)。" +
             "基本召喚数に掛けて端数を切り捨てます。フグや他のモブには影響しません。",
     ),
+    LangEntry(
+        "text.autoconfig.colorprogress/general.option.gontaro.phaseSummonMultipliers",
+        "Summon multiplier per phase",
+        "フェーズ別の召喚数倍率",
+    ),
+    LangEntry(
+        "text.autoconfig.colorprogress/general.option.gontaro.phaseSummonMultipliers.@Tooltip",
+        "Scale the number of summoned mobs for each color phase (default: 1.0; range: 0.1-10.0). " +
+            "The result of the base count and species multipliers is multiplied by this value and rounded down; " +
+            "this multiplier alone never reduces a species that would spawn to 0 (minimum 1). " +
+            "The guardian multiplier is applied in addition. " +
+            "The red (TNT) phase is not configurable.",
+        "色フェーズごとに召喚モブ数を倍率で調整します(既定: 1.0、範囲: 0.1〜10.0)。" +
+            "基本召喚数と種別倍率を適用した結果にこの値を掛けて端数を切り捨てます。この倍率だけで、召喚されるはずの種が0体になることはありません(最低1体)。" +
+            "ガーディアン倍率とは別に両方が掛かります。赤(TNT)フェーズは設定できません。",
+    ),
+    LangEntry("text.autoconfig.colorprogress/general.option.gontaro.phaseSummonMultipliers.white", "White phase", "白色フェーズ"),
+    LangEntry(
+        "text.autoconfig.colorprogress/general.option.gontaro.phaseSummonMultipliers.white.@Tooltip",
+        "Summon count multiplier for the white phase (default: 1.0; range: 0.1-10.0). Rounded down; this multiplier alone never reduces a species to 0.",
+        "白色フェーズの召喚数倍率です(既定: 1.0、範囲: 0.1〜10.0)。端数は切り捨て。この倍率だけで0体になることはありません。",
+    ),
+    LangEntry("text.autoconfig.colorprogress/general.option.gontaro.phaseSummonMultipliers.orange", "Orange phase", "橙色フェーズ"),
+    LangEntry(
+        "text.autoconfig.colorprogress/general.option.gontaro.phaseSummonMultipliers.orange.@Tooltip",
+        "Summon count multiplier for the orange phase (default: 1.0; range: 0.1-10.0). Rounded down; this multiplier alone never reduces a species to 0.",
+        "橙色フェーズの召喚数倍率です(既定: 1.0、範囲: 0.1〜10.0)。端数は切り捨て。この倍率だけで0体になることはありません。",
+    ),
+    LangEntry("text.autoconfig.colorprogress/general.option.gontaro.phaseSummonMultipliers.magenta", "Magenta phase", "赤紫色フェーズ"),
+    LangEntry(
+        "text.autoconfig.colorprogress/general.option.gontaro.phaseSummonMultipliers.magenta.@Tooltip",
+        "Summon count multiplier for the magenta phase (default: 1.0; range: 0.1-10.0). Rounded down; this multiplier alone never reduces a species to 0.",
+        "赤紫色フェーズの召喚数倍率です(既定: 1.0、範囲: 0.1〜10.0)。端数は切り捨て。この倍率だけで0体になることはありません。",
+    ),
+    LangEntry("text.autoconfig.colorprogress/general.option.gontaro.phaseSummonMultipliers.light_blue", "Light Blue phase", "空色フェーズ"),
+    LangEntry(
+        "text.autoconfig.colorprogress/general.option.gontaro.phaseSummonMultipliers.light_blue.@Tooltip",
+        "Summon count multiplier for the light blue phase (default: 1.0; range: 0.1-10.0). Rounded down; this multiplier alone never reduces a species to 0.",
+        "空色フェーズの召喚数倍率です(既定: 1.0、範囲: 0.1〜10.0)。端数は切り捨て。この倍率だけで0体になることはありません。",
+    ),
+    LangEntry("text.autoconfig.colorprogress/general.option.gontaro.phaseSummonMultipliers.yellow", "Yellow phase", "黄色フェーズ"),
+    LangEntry(
+        "text.autoconfig.colorprogress/general.option.gontaro.phaseSummonMultipliers.yellow.@Tooltip",
+        "Summon count multiplier for the yellow phase (default: 1.0; range: 0.1-10.0). Rounded down; this multiplier alone never reduces a species to 0.",
+        "黄色フェーズの召喚数倍率です(既定: 1.0、範囲: 0.1〜10.0)。端数は切り捨て。この倍率だけで0体になることはありません。",
+    ),
+    LangEntry("text.autoconfig.colorprogress/general.option.gontaro.phaseSummonMultipliers.lime", "Lime phase", "黄緑色フェーズ"),
+    LangEntry(
+        "text.autoconfig.colorprogress/general.option.gontaro.phaseSummonMultipliers.lime.@Tooltip",
+        "Summon count multiplier for the lime phase (default: 1.0; range: 0.1-10.0). Rounded down; this multiplier alone never reduces a species to 0.",
+        "黄緑色フェーズの召喚数倍率です(既定: 1.0、範囲: 0.1〜10.0)。端数は切り捨て。この倍率だけで0体になることはありません。",
+    ),
+    LangEntry("text.autoconfig.colorprogress/general.option.gontaro.phaseSummonMultipliers.pink", "Pink phase", "桃色フェーズ"),
+    LangEntry(
+        "text.autoconfig.colorprogress/general.option.gontaro.phaseSummonMultipliers.pink.@Tooltip",
+        "Summon count multiplier for the pink phase (default: 1.0; range: 0.1-10.0). Rounded down; this multiplier alone never reduces a species to 0.",
+        "桃色フェーズの召喚数倍率です(既定: 1.0、範囲: 0.1〜10.0)。端数は切り捨て。この倍率だけで0体になることはありません。",
+    ),
+    LangEntry("text.autoconfig.colorprogress/general.option.gontaro.phaseSummonMultipliers.gray", "Gray phase", "灰色フェーズ"),
+    LangEntry(
+        "text.autoconfig.colorprogress/general.option.gontaro.phaseSummonMultipliers.gray.@Tooltip",
+        "Summon count multiplier for the gray phase (default: 1.0; range: 0.1-10.0). Rounded down; this multiplier alone never reduces a species to 0.",
+        "灰色フェーズの召喚数倍率です(既定: 1.0、範囲: 0.1〜10.0)。端数は切り捨て。この倍率だけで0体になることはありません。",
+    ),
+    LangEntry("text.autoconfig.colorprogress/general.option.gontaro.phaseSummonMultipliers.light_gray", "Light Gray phase", "薄灰色フェーズ"),
+    LangEntry(
+        "text.autoconfig.colorprogress/general.option.gontaro.phaseSummonMultipliers.light_gray.@Tooltip",
+        "Summon count multiplier for the light gray phase (default: 1.0; range: 0.1-10.0). Rounded down; this multiplier alone never reduces a species to 0.",
+        "薄灰色フェーズの召喚数倍率です(既定: 1.0、範囲: 0.1〜10.0)。端数は切り捨て。この倍率だけで0体になることはありません。",
+    ),
+    LangEntry("text.autoconfig.colorprogress/general.option.gontaro.phaseSummonMultipliers.cyan", "Cyan phase", "青緑色フェーズ"),
+    LangEntry(
+        "text.autoconfig.colorprogress/general.option.gontaro.phaseSummonMultipliers.cyan.@Tooltip",
+        "Summon count multiplier for the cyan phase (default: 1.0; range: 0.1-10.0). Rounded down; this multiplier alone never reduces a species to 0.",
+        "青緑色フェーズの召喚数倍率です(既定: 1.0、範囲: 0.1〜10.0)。端数は切り捨て。この倍率だけで0体になることはありません。",
+    ),
+    LangEntry("text.autoconfig.colorprogress/general.option.gontaro.phaseSummonMultipliers.purple", "Purple phase", "紫色フェーズ"),
+    LangEntry(
+        "text.autoconfig.colorprogress/general.option.gontaro.phaseSummonMultipliers.purple.@Tooltip",
+        "Summon count multiplier for the purple phase (default: 1.0; range: 0.1-10.0). Rounded down; this multiplier alone never reduces a species to 0.",
+        "紫色フェーズの召喚数倍率です(既定: 1.0、範囲: 0.1〜10.0)。端数は切り捨て。この倍率だけで0体になることはありません。",
+    ),
+    LangEntry("text.autoconfig.colorprogress/general.option.gontaro.phaseSummonMultipliers.blue", "Blue phase", "青色フェーズ"),
+    LangEntry(
+        "text.autoconfig.colorprogress/general.option.gontaro.phaseSummonMultipliers.blue.@Tooltip",
+        "Summon count multiplier for the blue phase (default: 1.0; range: 0.1-10.0). Rounded down; this multiplier alone never reduces a species to 0.",
+        "青色フェーズの召喚数倍率です(既定: 1.0、範囲: 0.1〜10.0)。端数は切り捨て。この倍率だけで0体になることはありません。",
+    ),
+    LangEntry("text.autoconfig.colorprogress/general.option.gontaro.phaseSummonMultipliers.brown", "Brown phase", "茶色フェーズ"),
+    LangEntry(
+        "text.autoconfig.colorprogress/general.option.gontaro.phaseSummonMultipliers.brown.@Tooltip",
+        "Summon count multiplier for the brown phase (default: 1.0; range: 0.1-10.0). Rounded down; this multiplier alone never reduces a species to 0.",
+        "茶色フェーズの召喚数倍率です(既定: 1.0、範囲: 0.1〜10.0)。端数は切り捨て。この倍率だけで0体になることはありません。",
+    ),
+    LangEntry("text.autoconfig.colorprogress/general.option.gontaro.phaseSummonMultipliers.green", "Green phase", "緑色フェーズ"),
+    LangEntry(
+        "text.autoconfig.colorprogress/general.option.gontaro.phaseSummonMultipliers.green.@Tooltip",
+        "Summon count multiplier for the green phase (default: 1.0; range: 0.1-10.0). Rounded down; this multiplier alone never reduces a species to 0.",
+        "緑色フェーズの召喚数倍率です(既定: 1.0、範囲: 0.1〜10.0)。端数は切り捨て。この倍率だけで0体になることはありません。",
+    ),
+    LangEntry("text.autoconfig.colorprogress/general.option.gontaro.phaseSummonMultipliers.black", "Black phase", "黒色フェーズ"),
+    LangEntry(
+        "text.autoconfig.colorprogress/general.option.gontaro.phaseSummonMultipliers.black.@Tooltip",
+        "Summon count multiplier for the black phase (default: 1.0; range: 0.1-10.0). Rounded down; this multiplier alone never reduces a species to 0.",
+        "黒色フェーズの召喚数倍率です(既定: 1.0、範囲: 0.1〜10.0)。端数は切り捨て。この倍率だけで0体になることはありません。",
+    ),
     LangEntry("text.autoconfig.colorprogress/general.option.requiredTypesPerColor.white", "White", "白色"),
     LangEntry("text.autoconfig.colorprogress/general.option.requiredTypesPerColor.orange", "Orange", "橙色"),
     LangEntry("text.autoconfig.colorprogress/general.option.requiredTypesPerColor.magenta", "Magenta", "赤紫色"),

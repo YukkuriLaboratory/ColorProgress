@@ -9,6 +9,13 @@ import org.slf4j.LoggerFactory
 
 private val logger = LoggerFactory.getLogger(MOD_ID)
 
+const val PHASE_SUMMON_MULTIPLIER_MIN = 0.1
+const val PHASE_SUMMON_MULTIPLIER_MAX = 10.0
+
+/** 非数・無限大は 1.0 に戻し、有限値は許容範囲へ丸める(ガーディアン倍率と同じ方針)。 */
+fun effectivePhaseSummonMultiplier(value: Double): Double =
+    value.takeIf { it.isFinite() }?.coerceIn(PHASE_SUMMON_MULTIPLIER_MIN, PHASE_SUMMON_MULTIPLIER_MAX) ?: 1.0
+
 // AutoConfig resolves the name against the config dir, so the slash keeps this
 // under config/colorprogress/ alongside color-assignments.toml instead of a
 // top-level colorprogress.toml.
@@ -16,6 +23,7 @@ private val logger = LoggerFactory.getLogger(MOD_ID)
 class ModConfig : ConfigData {
     override fun validatePostLoad() {
         gontaro.guardianSummonMultiplier = gontaro.effectiveGuardianSummonMultiplier()
+        gontaro.phaseSummonMultipliers.sanitize()
     }
 
     /** ボス「ゴンたろう」関連の設定。汎用ボスの対応色(bossColors)とは別物。 */
@@ -143,6 +151,71 @@ class ModConfig : ConfigData {
         var guardianSummonMultiplier: Double = 1.0
 
         fun effectiveGuardianSummonMultiplier(): Double = guardianSummonMultiplier.takeIf { it.isFinite() }?.coerceIn(0.5, 1.5) ?: 1.0
+
+        /**
+         * フェーズ(色)別の召喚数倍率。赤(TNT)フェーズは召喚数設定に依存しないため項目を持たない。
+         * 種別倍率・除数・ガーディアン倍率を適用した結果にさらに掛けて端数を切り捨てる。既定値 1.0 では従来と同じ召喚数になる。
+         */
+        @ConfigEntry.Gui.CollapsibleObject
+        var phaseSummonMultipliers: PhaseSummonMultipliers = PhaseSummonMultipliers()
+
+        class PhaseSummonMultipliers(
+            var white: Double = 1.0,
+            var orange: Double = 1.0,
+            var magenta: Double = 1.0,
+            var light_blue: Double = 1.0,
+            var yellow: Double = 1.0,
+            var lime: Double = 1.0,
+            var pink: Double = 1.0,
+            var gray: Double = 1.0,
+            var light_gray: Double = 1.0,
+            var cyan: Double = 1.0,
+            var purple: Double = 1.0,
+            var blue: Double = 1.0,
+            var brown: Double = 1.0,
+            var green: Double = 1.0,
+            var black: Double = 1.0,
+        ) {
+            /** 赤(TNT)は常に 1.0。不正値(非数・無限大)は 1.0、範囲外は 0.1〜10.0 に丸めた値を返す。 */
+            fun multiplierFor(color: DyeColor): Double = effectivePhaseSummonMultiplier(
+                when (color) {
+                    DyeColor.WHITE -> white
+                    DyeColor.ORANGE -> orange
+                    DyeColor.MAGENTA -> magenta
+                    DyeColor.LIGHT_BLUE -> light_blue
+                    DyeColor.YELLOW -> yellow
+                    DyeColor.LIME -> lime
+                    DyeColor.PINK -> pink
+                    DyeColor.GRAY -> gray
+                    DyeColor.LIGHT_GRAY -> light_gray
+                    DyeColor.CYAN -> cyan
+                    DyeColor.PURPLE -> purple
+                    DyeColor.BLUE -> blue
+                    DyeColor.BROWN -> brown
+                    DyeColor.GREEN -> green
+                    DyeColor.BLACK -> black
+                    DyeColor.RED -> return 1.0
+                },
+            )
+
+            internal fun sanitize() {
+                white = effectivePhaseSummonMultiplier(white)
+                orange = effectivePhaseSummonMultiplier(orange)
+                magenta = effectivePhaseSummonMultiplier(magenta)
+                light_blue = effectivePhaseSummonMultiplier(light_blue)
+                yellow = effectivePhaseSummonMultiplier(yellow)
+                lime = effectivePhaseSummonMultiplier(lime)
+                pink = effectivePhaseSummonMultiplier(pink)
+                gray = effectivePhaseSummonMultiplier(gray)
+                light_gray = effectivePhaseSummonMultiplier(light_gray)
+                cyan = effectivePhaseSummonMultiplier(cyan)
+                purple = effectivePhaseSummonMultiplier(purple)
+                blue = effectivePhaseSummonMultiplier(blue)
+                brown = effectivePhaseSummonMultiplier(brown)
+                green = effectivePhaseSummonMultiplier(green)
+                black = effectivePhaseSummonMultiplier(black)
+            }
+        }
     }
 
     @ConfigEntry.Gui.CollapsibleObject
