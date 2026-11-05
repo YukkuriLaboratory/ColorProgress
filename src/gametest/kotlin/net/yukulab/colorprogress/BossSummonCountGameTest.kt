@@ -105,6 +105,47 @@ class BossSummonCountGameTest {
     }
 
     @GameTest
+    fun grayPhaseMultiplierScalesRiderGroupsAndKeepsMountPairing(helper: GameTestHelper) = helper.whenBossArenaReady {
+        // Base 5 * 0.5 = 2 camel-husk groups, each with one husk and one parched rider.
+        verifySummons(
+            helper,
+            BossPhase.GRAY,
+            count = 5,
+            expected = 6,
+            phaseMultipliers = ModConfig.GontaroBoss.PhaseSummonMultipliers(gray = 0.5),
+        ) { entities ->
+            val camels = entities.filter { it.type == EntityTypes.CAMEL_HUSK }
+            val husks = entities.filter { it.type == EntityTypes.HUSK }
+            val parched = entities.filter { it.type == EntityTypes.PARCHED }
+            check(camels.size == 2 && husks.size == 2 && parched.size == 2) {
+                "GRAY at 0.5 must summon 2 groups, got camels=${camels.size} husks=${husks.size} parched=${parched.size}"
+            }
+            for (camel in camels) {
+                val riders = camel.passengers
+                check(
+                    riders.size == 2 && riders.count { it.type == EntityTypes.HUSK } == 1 &&
+                        riders.count { it.type == EntityTypes.PARCHED } == 1,
+                ) {
+                    "Each camel husk must carry exactly one husk and one parched, got ${riders.map { it.type }}"
+                }
+            }
+            check((husks + parched).all { it.vehicle?.type == EntityTypes.CAMEL_HUSK }) { "Every rider must be mounted on a camel husk" }
+        }
+        // Base 5 * 1.5 = 7 groups.
+        verifySummons(
+            helper,
+            BossPhase.GRAY,
+            count = 5,
+            expected = 21,
+            phaseMultipliers = ModConfig.GontaroBoss.PhaseSummonMultipliers(gray = 1.5),
+        ) { entities ->
+            check(entities.count { it.type == EntityTypes.CAMEL_HUSK } == 7)
+            check(entities.count { it.type == EntityTypes.HUSK } == 7 && entities.count { it.type == EntityTypes.PARCHED } == 7)
+        }
+        helper.succeed()
+    }
+
+    @GameTest
     fun phaseMultiplierStacksWithGuardianMultiplier(helper: GameTestHelper) = helper.whenBossArenaReady {
         // Guardians: floor(4 * 1.5 * 1.5) = 9; pufferfish only get the phase multiplier: floor(20 * 1.5) = 30.
         verifySummons(

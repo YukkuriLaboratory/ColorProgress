@@ -16,6 +16,18 @@ class BossSummonSpawnerGroupSizeTest {
     }
 
     @Test
+    fun `default phase multiplier keeps the legacy truncation of floating point products`() {
+        // 25 * 1.16 == 28.999999999999996 and 100 * 0.57 == 56.99999999999999 were truncated to 28 and 56 before.
+        assertEquals(28, BossSummonSpawner.groupSize(25, 1.16, 1.0))
+        assertEquals(56, BossSummonSpawner.groupSize(100, 0.57, 1.0))
+        for (base in 0..200) {
+            for (guardian in (50..150).map { it / 100.0 }) {
+                assertEquals((base * guardian).toInt(), BossSummonSpawner.groupSize(base, guardian, 1.0), "base=$base guardian=$guardian")
+            }
+        }
+    }
+
+    @Test
     fun `phase multiplier scales and rounds down`() {
         assertEquals(8, BossSummonSpawner.groupSize(4, 1.0, 2.0))
         assertEquals(6, BossSummonSpawner.groupSize(4, 1.0, 1.5))

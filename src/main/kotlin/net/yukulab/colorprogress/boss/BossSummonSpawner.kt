@@ -82,7 +82,9 @@ object BossSummonSpawner {
     internal fun groupSize(baseCount: Int, speciesMultiplier: Double, phaseMultiplier: Double): Int {
         val scaled = baseCount * speciesMultiplier
         val legacySize = scaled.toInt()
-        // The epsilon keeps products such as 100 * 0.29 (= 28.999999999999996) from losing a head.
+        // Leave the pre-existing result untouched (e.g. 25 * 1.16 = 28.999999999999996 -> 28) at the default.
+        if (phaseMultiplier == 1.0) return legacySize
+        // Only the new phase factor gets the epsilon: it keeps products such as 100 * 0.29 (= 28.999999999999996) from losing a head.
         val phased = (scaled * phaseMultiplier + FLOOR_EPSILON).toInt()
         return if (legacySize >= 1) phased.coerceAtLeast(1) else phased
     }
