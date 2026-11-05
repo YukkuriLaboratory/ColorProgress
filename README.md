@@ -53,6 +53,7 @@ ModMenu の設定ボタン（Cloth Config）または `config/colorprogress/gene
     - `gontaro.maxHealth`: 最大体力（既定: 640）
     - `gontaro.summonCount`: ボス戦フェーズごとの各種召喚モブ数（既定: 4。エンダーマイト・シルバーフィッシュ・フグ・ハチは5倍、ヴェックスは3倍、ファントムは2倍、イリュージョナーは半分（端数切り捨て）。灰色はラクダハスクとハスク・パーチドの騎乗組数。赤フェーズのTNTは安全地帯が移る3ウェーブで、この設定の影響を受けません）
     - `gontaro.guardianSummonMultiplier`: ガーディアンだけの召喚数倍率（既定: 1.0、範囲: 0.5〜1.5）。基本召喚数に掛けて端数を切り捨てます。基本数4なら0.5で2体、1.0で4体、1.5で6体です。基本数1・倍率0.5なら0体になり、フグや他の召喚モブ数には影響しません。
+    - `gontaro.phaseSummonMultipliers`: フェーズ（色）別の召喚数倍率（折りたたみカテゴリ。TOML では `[gontaro.phaseSummonMultipliers]`）。`white`・`orange`・`magenta`・`light_blue`・`yellow`・`lime`・`pink`・`gray`・`light_gray`・`cyan`・`purple`・`blue`・`brown`・`green`・`black` の15色それぞれに倍率を設定します（既定: すべて 1.0、範囲: 0.1〜10.0）。基本召喚数・種別倍率（エンダーマイト等の5倍など）・除数を適用した結果に掛けて端数を切り捨て、倍率だけで各種が0体になることはありません（最低1体）。ガーディアンには `guardianSummonMultiplier` と両方が掛かります。基本数4・オレンジの倍率1.5ならガーディアン（倍率1.0）は6体、フグは30体です。範囲外の値は範囲内に丸められ、数値でない値は1.0として扱われます。赤フェーズ（TNT）は召喚数設定の影響を受けないため項目がありません。
     - `gontaro.forcedPhaseTicks`: 現在のフェーズの経過時間に達すると召喚体を全て消去する時間 tick（既定: 24000）
     - `gontaro.breathIntervalTicks`: ブレス発射間隔 tick（既定: 100。ブレスはゴンたろうの口ではなく周回する筆の先端から放たれます）
     - `gontaro.breathStopTicks`: ボス戦中に筆へ矢などの投射物を当てると、この時間ブレスの発射と筆の周回を止める tick（既定: 200。停止中の再命中では延長されず、飛行中・残留中のブレスには影響しません）

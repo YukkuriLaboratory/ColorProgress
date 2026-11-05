@@ -55,11 +55,12 @@ object BossSummonSpawner {
         try {
             for ((groupIndex, spec) in phase.summons.withIndex()) {
                 val baseCount = count * spec.countMultiplier / spec.countDivisor
-                val groupSize = if (spec.entityTypeId == BuiltInRegistries.ENTITY_TYPE.getKey(EntityTypes.GUARDIAN)) {
-                    (baseCount * config.effectiveGuardianSummonMultiplier()).toInt()
+                val speciesMultiplier = if (spec.entityTypeId == BuiltInRegistries.ENTITY_TYPE.getKey(EntityTypes.GUARDIAN)) {
+                    config.effectiveGuardianSummonMultiplier()
                 } else {
-                    baseCount
+                    1.0
                 }
+                val groupSize = groupSize(baseCount, speciesMultiplier, config.phaseSummonMultipliers.multiplierFor(phase.dye))
                 repeat(groupSize) { index ->
                     createGroup(spec, ringPosition(boss, index, groupSize, groupIndex, phase.summons.size))
                 }
@@ -71,6 +72,22 @@ object BossSummonSpawner {
             throw failure
         }
     }
+
+    /**
+     * Final head count of one summon group: `floor(baseCount * speciesMultiplier * phaseMultiplier)`.
+     * The phase multiplier alone never removes a group that existed without it (minimum 1), while the
+     * guardian multiplier keeps its documented ability to round a tiny group down to 0.
+     * With a phase multiplier of 1.0 the result equals the pre-multiplier behavior.
+     */
+    internal fun groupSize(baseCount: Int, speciesMultiplier: Double, phaseMultiplier: Double): Int {
+        val scaled = baseCount * speciesMultiplier
+        val legacySize = scaled.toInt()
+        // The epsilon keeps products such as 100 * 0.29 (= 28.999999999999996) from losing a head.
+        val phased = (scaled * phaseMultiplier + FLOOR_EPSILON).toInt()
+        return if (legacySize >= 1) phased.coerceAtLeast(1) else phased
+    }
+
+    private const val FLOOR_EPSILON = 1e-9
 
     /** Spread each species around the full circle, with an offset between species. */
     internal fun ringPosition(boss: GontaroEntity, index: Int, count: Int, groupIndex: Int, groupCount: Int): Vec3 {

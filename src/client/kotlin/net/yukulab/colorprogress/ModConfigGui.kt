@@ -13,5 +13,13 @@ internal object ModConfigGui {
             },
             { field -> field.declaringClass == ModConfig.GontaroBoss::class.java && field.name == "guardianSummonMultiplier" },
         )
+        AutoConfigClient.getGuiRegistry(ModConfig::class.java).registerPredicateTransformer(
+            { entries, _, _, _, _, _ ->
+                entries.onEach { entry ->
+                    (entry as? DoubleListEntry)?.setMinimum(PHASE_SUMMON_MULTIPLIER_MIN)?.setMaximum(PHASE_SUMMON_MULTIPLIER_MAX)
+                }
+            },
+            { field -> field.declaringClass == ModConfig.GontaroBoss.PhaseSummonMultipliers::class.java },
+        )
     }
 }
