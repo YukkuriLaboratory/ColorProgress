@@ -5,6 +5,7 @@
 	"client": [
 		"BossSkyColorMixin",
 		"BossHealthOverlayMixin",
+		"MultiPlayerGameModeArenaMixin",
 		"GameRendererGrayscaleMixin",
 		"GuiGraphicsExtractorMixin",
 		"GuiItemRenderStateMixin",

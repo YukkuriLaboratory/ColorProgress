@@ -29,7 +29,9 @@ import net.yukulab.colorprogress.state.ColorProgressState
 
 /**
  * Regression for the boss-arena bug where aiming a splash potion (or any other throwable) at the floor did
- * nothing because the arena-wide UseBlockCallback answered FAIL regardless of the held item.
+ * nothing because the arena-wide UseBlockCallback answered FAIL regardless of the held item. The real-click
+ * flow is covered by [ArenaThrowableClientGameTest]; here the server contract is pinned: every use-on-block
+ * packet is refused, while the plain item-use packet the client now falls back to throws the item.
  */
 class ArenaThrowableGameTest {
     private fun arena(helper: GameTestHelper): ServerLevel = requireNotNull(
@@ -60,7 +62,7 @@ class ArenaThrowableGameTest {
         level.getEntitiesOfClass(Projectile::class.java, player.boundingBox.inflate(16.0))
 
     @GameTest
-    fun throwablesAimedAtFloorAreThrown(helper: GameTestHelper) {
+    fun throwablesAreThrownThroughItemUse(helper: GameTestHelper) {
         val throwables = listOf(
             "splash_potion" to potion(Items.SPLASH_POTION),
             "lingering_potion" to potion(Items.LINGERING_POTION),
@@ -72,7 +74,7 @@ class ArenaThrowableGameTest {
             "experience_bottle" to ItemStack(Items.EXPERIENCE_BOTTLE, 2),
             "wind_charge" to ItemStack(Items.WIND_CHARGE, 2),
         )
-        withArenaPlayer(helper) { level, player, hit ->
+        withArenaPlayer(helper) { level, player, _ ->
             val state = ColorProgressState.get(level.server)
             val locked = state.unlocked.toSet()
             try {
@@ -82,8 +84,8 @@ class ArenaThrowableGameTest {
                     player.teleportTo(level, 0.5, 2.0, 0.5, emptySet(), 0f, 90f, false)
                     player.setItemInHand(InteractionHand.MAIN_HAND, stack)
                     val before = stack.count
-                    val result = player.gameMode.useItemOn(player, level, stack, InteractionHand.MAIN_HAND, hit)
-                    helper.assertTrue(result.consumesAction(), "$name aimed at the floor must be thrown, got $result")
+                    val result = player.gameMode.useItem(player, level, stack, InteractionHand.MAIN_HAND)
+                    helper.assertTrue(result.consumesAction(), "$name must be thrown through the plain item use, got $result")
                     helper.assertTrue(
                         projectilesNear(level, player).isNotEmpty() || name == "ender_pearl",
                         "$name must spawn a projectile entity",
@@ -98,10 +100,13 @@ class ArenaThrowableGameTest {
     }
 
     @GameTest
-    fun nonThrowablesStillDeniedOnBlocks(helper: GameTestHelper) {
+    fun useOnBlockPacketDeniedForEveryItem(helper: GameTestHelper) {
         withArenaPlayer(helper) { level, player, hit ->
             val denied = listOf(
                 ItemStack(Items.STONE, 2),
+                potion(Items.SPLASH_POTION),
+                ItemStack(Items.SNOWBALL, 2),
+                ItemStack(Items.ENDER_PEARL, 2),
                 ItemStack(Items.FIRE_CHARGE, 2),
                 ItemStack(Items.FIREWORK_ROCKET, 2),
                 ItemStack(Items.FLINT_AND_STEEL),
@@ -111,11 +116,13 @@ class ArenaThrowableGameTest {
                 ItemStack.EMPTY,
             )
             for (stack in denied) {
+                val before = stack.count
                 player.setItemInHand(InteractionHand.MAIN_HAND, stack)
                 val result = player.gameMode.useItemOn(player, level, stack, InteractionHand.MAIN_HAND, hit)
                 helper.assertValueEqual(result, InteractionResult.FAIL, "${stack.item} on arena block")
                 helper.assertTrue(level.getBlockState(hit.blockPos.above()).isAir, "${stack.item} must not change blocks")
                 helper.assertTrue(projectilesNear(level, player).isEmpty(), "${stack.item} must not spawn a projectile")
+                helper.assertValueEqual(stack.count, before, "${stack.item} must not be consumed")
             }
         }
         helper.succeed()
@@ -123,7 +130,7 @@ class ArenaThrowableGameTest {
 
     @GameTest
     fun lockedThrowableStillDenied(helper: GameTestHelper) {
-        withArenaPlayer(helper) { level, player, hit ->
+        withArenaPlayer(helper) { level, player, _ ->
             val stack = ItemStack(Items.SNOWBALL, 2)
             val color = RestrictionManager.colorOf(stack)
             val state = ColorProgressState.get(level.server)
@@ -135,8 +142,8 @@ class ArenaThrowableGameTest {
                     "precondition: snowball color $color must be locked with consume_use restriction enabled",
                 )
                 player.setItemInHand(InteractionHand.MAIN_HAND, stack)
-                val result = player.gameMode.useItemOn(player, level, stack, InteractionHand.MAIN_HAND, hit)
-                helper.assertValueEqual(result, InteractionResult.FAIL, "locked snowball on arena block")
+                val result = player.gameMode.useItem(player, level, stack, InteractionHand.MAIN_HAND)
+                helper.assertValueEqual(result, InteractionResult.FAIL, "locked snowball item use")
                 helper.assertValueEqual(stack.count, 2, "locked snowball must not be consumed")
                 helper.assertTrue(projectilesNear(level, player).isEmpty(), "locked snowball must not fly")
             } finally {

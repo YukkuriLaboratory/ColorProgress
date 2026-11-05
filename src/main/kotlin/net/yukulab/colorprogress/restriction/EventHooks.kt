@@ -7,15 +7,10 @@ import net.fabricmc.fabric.api.event.player.UseBlockCallback
 import net.fabricmc.fabric.api.event.player.UseItemCallback
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.resources.Identifier
-import net.minecraft.server.level.ServerPlayer
-import net.minecraft.world.InteractionHand
 import net.minecraft.world.InteractionResult
-import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.BlockItem
 import net.minecraft.world.item.BucketItem
 import net.minecraft.world.item.DyeColor
-import net.minecraft.world.item.ItemStack
-import net.minecraft.world.level.Level
 import net.yukulab.colorprogress.ModConfig
 import net.yukulab.colorprogress.bossdim.ModBossDimension
 import net.yukulab.colorprogress.registry.ModBlocks
@@ -42,14 +37,8 @@ object EventHooks {
         }
 
         UseBlockCallback.EVENT.register { player, level, hand, hitResult ->
+            if (ModBossDimension.isArena(level)) return@register InteractionResult.FAIL
             val stack = player.getItemInHand(hand)
-            if (ModBossDimension.isArena(level)) {
-                return@register if (ArenaThrowables.isThrowable(stack)) {
-                    useThrowableInsteadOfBlock(player, level, hand, stack)
-                } else {
-                    InteractionResult.FAIL
-                }
-            }
             val targetingAltar = level.getBlockState(hitResult.blockPos).`is`(ModBlocks.ALTAR)
             if (targetingAltar || stack.item is BlockItem ||
                 RestrictionManager.isUsable(level, stack, RestrictionCategory.BLOCK_INTERACTION)
@@ -76,27 +65,6 @@ object EventHooks {
             color == null || !RestrictionCategory.BOSS_DAMAGE.isEnabled(config()) ||
                 RestrictionManager.isUnlocked(entity.level(), color)
         }
-    }
-
-    /**
-     * Arena rule: blocks can neither be placed nor interacted with, but a throwable aimed at the floor must
-     * still fly. Returning FAIL (as for every other item) stops the client from falling through to the plain
-     * item use, so the throw is routed through the regular item-use path here and the block is never touched.
-     * The color restriction stays enforced because `ServerPlayerGameMode.useItem` runs the UseItemCallback.
-     */
-    private fun useThrowableInsteadOfBlock(player: Player, level: Level, hand: InteractionHand, stack: ItemStack): InteractionResult {
-        if (player !is ServerPlayer) {
-            // The client only predicts; the server decides whether the throw happens. Locked colors are denied up front.
-            return if (RestrictionManager.isUsable(level, stack, RestrictionCategory.CONSUME_USE) &&
-                RestrictionManager.isUsable(level, stack, RestrictionCategory.EQUIP)
-            ) {
-                InteractionResult.SUCCESS
-            } else {
-                InteractionResult.FAIL
-            }
-        }
-        val result = player.gameMode.useItem(player, level, stack, hand)
-        return if (result.consumesAction()) result else InteractionResult.FAIL
     }
 
     internal fun bossColorFor(entityId: Identifier): DyeColor? = if (bossColors.isEmpty()) {
