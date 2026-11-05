@@ -211,12 +211,25 @@ class ToriiPortalParticleClientGameTest : FabricClientGameTest {
                 var darkNeutral = 0
                 var translucent = 0
                 var lightSum = 0
+                var maxResidual = 0.0
+                var ratioSum = 0.0
                 for ((x, y) in white) {
                     val before = Rgb.fromArgb(open.getRGB(x, y))
                     val color = Rgb.fromArgb(first.getRGB(x, y))
                     val next = Rgb.fromArgb(animated.getRGB(x, y))
                     val ratio = brightness(color).toDouble() / brightness(before)
-                    if (color.channelSpread <= 12 && ratio < 0.65) darkNeutral++
+                    // A black tint of animated opacity only dims what is behind it (after = before * k, same k in
+                    // every channel). The backdrop is lit bluish, so its channel spread scales with k and an absolute
+                    // "R~G~B" test depends on the animation phase. Measure the colour added on top of the uniformly
+                    // dimmed backdrop instead: a purple (or any other hue) tint leaves a large residual.
+                    val residual = maxOf(
+                        abs(color.red - before.red * ratio),
+                        abs(color.green - before.green * ratio),
+                        abs(color.blue - before.blue * ratio),
+                    )
+                    maxResidual = maxOf(maxResidual, residual)
+                    ratioSum += ratio
+                    if (residual <= maxTintResidual && ratio < 0.65) darkNeutral++
                     if (ratio in 0.035..0.65) translucent++
                     if (abs(brightness(color) - brightness(next)) >= 6) animatedPixels++
                     lightSum += brightness(color)
@@ -231,7 +244,9 @@ class ToriiPortalParticleClientGameTest : FabricClientGameTest {
                 }
                 val rgb = white.take(2).map { (x, y) -> "($x,$y):${Rgb.fromArgb(open.getRGB(x, y))}->${Rgb.fromArgb(first.getRGB(x, y))}" }
                 cellEvidence +=
-                    "cell=$column,$row white=${white.size} neutral=$darkNeutral translucent=$translucent light=$lightMean dark=$darkMean RGB=$rgb"
+                    "cell=$column,$row white=${white.size} neutral=$darkNeutral translucent=$translucent " +
+                    "meanDimRatio=${"%.3f".format(if (white.isEmpty()) 0.0 else ratioSum / white.size)} " +
+                    "maxTintResidual=${"%.2f".format(maxResidual)} light=$lightMean dark=$darkMean RGB=$rgb"
                 check(white.size >= 30) { "Checker fixture is missing behind cell $column,$row" }
                 check(darkNeutral >= white.size * 0.85) { "Cell $column,$row is not covered by neutral dark mist: ${cellEvidence.last()}" }
                 check(translucent >= white.size * 0.80) { "Cell $column,$row is opaque or missing: ${cellEvidence.last()}" }
@@ -297,6 +312,9 @@ class ToriiPortalParticleClientGameTest : FabricClientGameTest {
     private data class Box(val left: Int, val top: Int, val right: Int, val bottom: Int)
 
     private data class Mode(val label: String, val mask: Int, val shaders: Boolean)
+
+    // Largest per-channel deviation (0-255) from "backdrop uniformly dimmed by the mist" still counted as colourless.
+    private val maxTintResidual = 5.0
 
     private val modes = listOf(Mode("vanilla", 0, false), Mode("locked", 0, true), Mode("unlocked", 65535, true))
 }

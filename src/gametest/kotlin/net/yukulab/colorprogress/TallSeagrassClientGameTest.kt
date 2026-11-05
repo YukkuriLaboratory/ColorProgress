@@ -15,6 +15,7 @@ import net.yukulab.colorprogress.support.ClientShaderTestSupport.readScreenshot
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.setShaderState
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.takeScreenshot
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.waitForSceneCompiledAndVisible
+import net.yukulab.colorprogress.support.ClientShaderTestSupport.withFrozenTicks
 import org.apache.commons.lang3.function.FailableConsumer
 import java.awt.image.BufferedImage
 
@@ -79,18 +80,23 @@ class TallSeagrassClientGameTest : FabricClientGameTest {
                 waitForSceneCompiledAndVisible(context, BlockPos(0, 66, 2))
                 return readScreenshot(takeScreenshot(context, "issue16-tall-seagrass-$label"))
             }
-            setShaderState(context, 0, enableShaders = false)
-            val baseline = capture("baseline")
-            setShaderState(context, 0)
-            val locked = capture("locked")
-            applyMask(context, 1 shl DyeColor.BLUE.ordinal)
-            val blue = capture("blue-unlocked")
-            applyMask(context, 1 shl DyeColor.GREEN.ordinal)
-            val green = capture("green-unlocked")
-            applyMask(context, (1 shl DyeColor.BLUE.ordinal) or (1 shl DyeColor.GREEN.ordinal))
-            val greenAndBlue = capture("green-blue-unlocked")
-            evaluate(baseline, locked, blue, green, greenAndBlue)
-            applyMask(context, 0)
+            // The seagrass and water textures animate on the ticking atlas, which changes the plant silhouette and
+            // water tint between captures. The five images are compared pixel by pixel, so freeze the tick (and with it
+            // the atlas animation) to render every capture from the same animation frame.
+            withFrozenTicks(context, { frozen -> world.server.runOnServer(FailableConsumer { it.tickRateManager().setFrozen(frozen) }) }) {
+                setShaderState(context, 0, enableShaders = false)
+                val baseline = capture("baseline")
+                setShaderState(context, 0)
+                val locked = capture("locked")
+                applyMask(context, 1 shl DyeColor.BLUE.ordinal)
+                val blue = capture("blue-unlocked")
+                applyMask(context, 1 shl DyeColor.GREEN.ordinal)
+                val green = capture("green-unlocked")
+                applyMask(context, (1 shl DyeColor.BLUE.ordinal) or (1 shl DyeColor.GREEN.ordinal))
+                val greenAndBlue = capture("green-blue-unlocked")
+                evaluate(baseline, locked, blue, green, greenAndBlue)
+                applyMask(context, 0)
+            }
         }
         context.waitForScreen(TitleScreen::class.java)
     }

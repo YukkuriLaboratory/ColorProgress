@@ -18,6 +18,7 @@ import net.yukulab.colorprogress.support.ClientShaderTestSupport.readScreenshot
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.setShaderState
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.takeScreenshot
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.waitForSceneCompiledAndVisible
+import net.yukulab.colorprogress.support.ClientShaderTestSupport.withFrozenTicks
 import org.apache.commons.lang3.function.FailableConsumer
 import java.awt.image.BufferedImage
 import kotlin.math.abs
@@ -116,15 +117,20 @@ class WorldgenDripleafClientGameTest : FabricClientGameTest {
                     waitForSceneCompiledAndVisible(context, target.pos)
                     return readScreenshot(takeScreenshot(context, "issue43-worldgen-${target.name}-$light-$label"))
                 }
-                setShaderState(context, 0, enableShaders = false)
-                val baseline = capture("baseline")
-                setShaderState(context, 0)
-                val locked = capture("locked")
-                applyMask(context, 1 shl DyeColor.BLUE.ordinal)
-                val blue = capture("blue-unlocked")
-                applyMask(context, (1 shl DyeColor.BLUE.ordinal) or (1 shl DyeColor.GREEN.ordinal))
-                val both = capture("blue-green-unlocked")
-                evaluate("${target.name}-$light", baseline, locked, blue, both)
+                // Water animates on the ticking atlas; compare baseline/locked/unlocked captures from one animation frame.
+                withFrozenTicks(context, { frozen ->
+                    world.server.runOnServer(FailableConsumer { it.tickRateManager().setFrozen(frozen) })
+                }) {
+                    setShaderState(context, 0, enableShaders = false)
+                    val baseline = capture("baseline")
+                    setShaderState(context, 0)
+                    val locked = capture("locked")
+                    applyMask(context, 1 shl DyeColor.BLUE.ordinal)
+                    val blue = capture("blue-unlocked")
+                    applyMask(context, (1 shl DyeColor.BLUE.ordinal) or (1 shl DyeColor.GREEN.ordinal))
+                    val both = capture("blue-green-unlocked")
+                    evaluate("${target.name}-$light", baseline, locked, blue, both)
+                }
             }
             for (target in targets) evaluateTarget(target, "daylight")
             world.server.runOnServer(
