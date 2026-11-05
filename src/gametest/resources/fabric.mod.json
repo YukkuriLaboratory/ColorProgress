@@ -17,6 +17,7 @@
 			"net.yukulab.colorprogress.BossKeepInventoryGameTest",
 			"net.yukulab.colorprogress.GontaroGameTest",
 			"net.yukulab.colorprogress.BossArenaGameTest",
+			"net.yukulab.colorprogress.ArenaThrowableGameTest",
 			"net.yukulab.colorprogress.RestrictionEventGameTest",
 			"net.yukulab.colorprogress.TradeRestrictionGameTest",
 			"net.yukulab.colorprogress.AltarGameTest",
