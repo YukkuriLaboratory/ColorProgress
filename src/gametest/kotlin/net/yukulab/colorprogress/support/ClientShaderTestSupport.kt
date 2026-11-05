@@ -146,6 +146,25 @@ internal object ClientShaderTestSupport {
         context.waitTicks(3)
     }
 
+    /**
+     * Freezes or unfreezes the server tick, which also stops the animated block atlas (water, plants) on the client.
+     * [setFrozen] must apply the change on the server; this waits until the client observes the new state.
+     */
+    fun setTicksFrozen(context: ClientGameTestContext, frozen: Boolean, setFrozen: (Boolean) -> Unit) {
+        setFrozen(frozen)
+        context.waitFor(Predicate<Minecraft> { it.level?.tickRateManager()?.runsNormally() == !frozen })
+    }
+
+    /** Runs [block] with ticks frozen so every capture in it shares one animation frame; always unfreezes afterwards. */
+    fun <T> withFrozenTicks(context: ClientGameTestContext, setFrozen: (Boolean) -> Unit, block: () -> T): T {
+        setTicksFrozen(context, true, setFrozen)
+        try {
+            return block()
+        } finally {
+            setTicksFrozen(context, false, setFrozen)
+        }
+    }
+
     fun waitForSceneCompiledAndVisible(context: ClientGameTestContext, pos: BlockPos, timeoutTicks: Int = SHADER_STATE_TIMEOUT_TICKS) {
         // An empty Sodium build queue can precede rebuild scheduling; require a compiled scene section too.
         try {

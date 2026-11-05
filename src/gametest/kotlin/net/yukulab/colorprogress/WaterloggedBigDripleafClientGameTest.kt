@@ -15,6 +15,7 @@ import net.yukulab.colorprogress.support.ClientShaderTestSupport.Rgb
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.applyMask
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.readScreenshot
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.setShaderState
+import net.yukulab.colorprogress.support.ClientShaderTestSupport.setTicksFrozen
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.takeScreenshot
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.waitForSceneCompiledAndVisible
 import org.apache.commons.lang3.function.FailableConsumer
@@ -69,6 +70,13 @@ class WaterloggedBigDripleafClientGameTest : FabricClientGameTest {
                 waitForSceneCompiledAndVisible(context, BlockPos(0, 64, 3))
                 return readScreenshot(takeScreenshot(context, "issue17-waterlogged-big-dripleaf-$label"))
             }
+
+            // Water animates on the ticking atlas; freeze ticks around each baseline/locked/unlocked capture group so
+            // the four images are compared from one animation frame. Server-side edits happen while unfrozen.
+            fun freezeTicks(frozen: Boolean) = setTicksFrozen(context, frozen) { value ->
+                world.server.runOnServer(FailableConsumer { it.tickRateManager().setFrozen(value) })
+            }
+            freezeTicks(true)
             setShaderState(context, 0, enableShaders = false)
             val baseline = capture("baseline")
             setShaderState(context, 0)
@@ -77,6 +85,7 @@ class WaterloggedBigDripleafClientGameTest : FabricClientGameTest {
             val blue = capture("blue-unlocked")
             applyMask(context, (1 shl DyeColor.BLUE.ordinal) or (1 shl DyeColor.GREEN.ordinal))
             val blueAndGreen = capture("blue-green-unlocked")
+            freezeTicks(false)
             evaluate(baseline, locked, blue, blueAndGreen)
             world.server.runOnServer(
                 FailableConsumer { server ->
@@ -93,6 +102,7 @@ class WaterloggedBigDripleafClientGameTest : FabricClientGameTest {
             world.connection.waitForClientboundPackets()
             world.connection.waitForChunksRender()
             context.waitTicks(20)
+            freezeTicks(true)
             setShaderState(context, 0, enableShaders = false)
             val submergedBaseline = capture("submerged-baseline")
             setShaderState(context, 0)
@@ -101,6 +111,7 @@ class WaterloggedBigDripleafClientGameTest : FabricClientGameTest {
             val submergedBlue = capture("submerged-blue-unlocked")
             applyMask(context, (1 shl DyeColor.BLUE.ordinal) or (1 shl DyeColor.GREEN.ordinal))
             val submergedBoth = capture("submerged-blue-green-unlocked")
+            freezeTicks(false)
             evaluateSubmerged(baseline, submergedBaseline, submergedLocked, submergedBlue, submergedBoth)
             world.server.runOnServer(
                 FailableConsumer { server ->
@@ -138,6 +149,7 @@ class WaterloggedBigDripleafClientGameTest : FabricClientGameTest {
             context.input.lookAt(BlockPos(0, 65, 3))
             world.connection.waitForChunksRender()
             context.waitTicks(20)
+            freezeTicks(true)
             setShaderState(context, 0, enableShaders = false)
             val naturalBaseline = capture("natural-baseline")
             setShaderState(context, 0)
@@ -146,6 +158,7 @@ class WaterloggedBigDripleafClientGameTest : FabricClientGameTest {
             val naturalBlue = capture("natural-blue-unlocked")
             applyMask(context, (1 shl DyeColor.BLUE.ordinal) or (1 shl DyeColor.GREEN.ordinal))
             val naturalBoth = capture("natural-blue-green-unlocked")
+            freezeTicks(false)
             evaluateNatural("big", naturalBaseline, naturalLocked, naturalBlue, naturalBoth)
             world.server.runOnServer(
                 FailableConsumer { server ->
@@ -175,6 +188,7 @@ class WaterloggedBigDripleafClientGameTest : FabricClientGameTest {
             world.connection.waitForClientboundPackets()
             world.connection.waitForChunksRender()
             context.waitTicks(20)
+            freezeTicks(true)
             setShaderState(context, 0, enableShaders = false)
             val smallBaseline = capture("natural-small-baseline")
             setShaderState(context, 0)
@@ -183,6 +197,7 @@ class WaterloggedBigDripleafClientGameTest : FabricClientGameTest {
             val smallBlue = capture("natural-small-blue-unlocked")
             applyMask(context, (1 shl DyeColor.BLUE.ordinal) or (1 shl DyeColor.GREEN.ordinal))
             val smallBoth = capture("natural-small-blue-green-unlocked")
+            freezeTicks(false)
             evaluateNatural("small", smallBaseline, smallLocked, smallBlue, smallBoth)
             applyMask(context, 0)
         }
