@@ -152,13 +152,22 @@ class AltarMenu(containerId: Int, playerInventory: Inventory, private val blockE
         val anchor = progress.altarPos ?: return reject("missing_altar")
         val level = server.overworld()
         if (altar.blockPos != anchor || altar.level !== level || !stillValid(player)) return reject("missing_altar")
-        val placement = ToriiStructure.prepare(level, anchor) ?: return reject("blocked")
+        val facing = level.getBlockState(anchor).getValue(AltarBlock.FACING)
+        val placement = ToriiStructure.prepare(level, anchor, facing) ?: return reject("blocked")
         val dropsBefore = level.allEntities.filterIsInstance<ItemEntity>().map { it.uuid }.toSet()
         // Closing each live menu returns its cursor stack; replacing the BE itself drops its input exactly once.
         server.playerList.players.filter { (it.containerMenu as? AltarMenu)?.blockEntity === altar }.forEach { it.closeContainer() }
         if (!placement.place()) return reject("blocked")
-        val volume = AABB(Vec3.atLowerCornerOf(anchor.offset(-3, -1, -1)), Vec3.atLowerCornerOf(anchor.offset(5, 7, 2)))
-        val front = Vec3.atBottomCenterOf(anchor.north()).add(0.0, 0.1, 0.0)
+        val volumePos = ToriiStructure.volumePositions(anchor, facing)
+        val volume = AABB(
+            volumePos.minOf { it.x }.toDouble(),
+            volumePos.minOf { it.y }.toDouble(),
+            volumePos.minOf { it.z }.toDouble(),
+            volumePos.maxOf { it.x } + 1.0,
+            volumePos.maxOf { it.y } + 1.0,
+            volumePos.maxOf { it.z } + 1.0,
+        )
+        val front = Vec3.atBottomCenterOf(ToriiStructure.frontOf(anchor, facing)).add(0.0, 0.1, 0.0)
         level.allEntities.filterIsInstance<ItemEntity>().filter {
             it.uuid !in dropsBefore && volume.contains(it.position())
         }.forEach {

@@ -2,16 +2,65 @@ package net.yukulab.colorprogress
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest
 import net.minecraft.core.BlockPos
+import net.minecraft.core.Direction
 import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.resources.Identifier
 import net.minecraft.world.item.DyeColor
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.Blocks
+import net.minecraft.world.level.block.Rotation
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings
 import net.yukulab.colorprogress.portal.ToriiStructure
 import net.yukulab.colorprogress.registry.ModBlocks
 
 class ToriiStructureGameTest {
+    @GameTest
+    fun placesRotatedTemplateFacingEast(helper: GameTestHelper) {
+        val level = helper.level
+        val facing = Direction.EAST
+        val anchor = helper.absolutePos(BlockPos(3, 2, 1))
+        // The east-facing gate opens toward x+: front floor = anchor.east(), gate hole spans anchor..anchor.south().
+        val origin = anchor.offset(1, -1, -3)
+        val positions = ToriiStructure.volumePositions(anchor, facing)
+        val previous = positions.associateWith(level::getBlockState)
+        val template = level.server.structureTemplateManager.get(Identifier.parse("colorprogress:torii")).orElseThrow()
+        val palette = listOf(
+            Blocks.AIR,
+            Blocks.CONCRETE.pick(DyeColor.RED),
+            Blocks.CONCRETE_STAIRS.pick(DyeColor.RED),
+            Blocks.CONCRETE.pick(DyeColor.BLACK),
+            Blocks.CONCRETE_SLAB.pick(DyeColor.BLACK),
+            Blocks.CHISELED_STONE_BRICKS,
+            Blocks.POLISHED_ANDESITE,
+        )
+        val expected = palette.flatMap { template.filterBlocks(origin, StructurePlaceSettings().setRotation(Rotation.CLOCKWISE_90), it) }
+            .associate { it.pos() to it.state() }
+        try {
+            check(positions.size == 192 && expected.size == 192 && expected.keys == positions.toSet()) {
+                "Rotated template must fill exactly the east-facing volume"
+            }
+            positions.forEach { level.setBlock(it, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS or Block.UPDATE_KNOWN_SHAPE) }
+            check(!ToriiStructure.hasPortal(level, anchor, facing))
+            val placement = checkNotNull(ToriiStructure.prepare(level, anchor, facing)) { "Rotated template should prepare" }
+            check(placement.place()) { "Rotated whole template should place" }
+            val portals = (0..1).flatMap { x -> (0..2).map { y -> anchor.relative(Direction.SOUTH, x).above(y) } }.toSet()
+            check(ToriiStructure.portalPositions(anchor, facing).toSet() == portals && portals.size == 6)
+            for ((pos, state) in expected) {
+                val wanted = if (pos in portals) ModBlocks.TORII_PORTAL.defaultBlockState() else state
+                check(level.getBlockState(pos) == wanted) { "East-facing structure left wrong block at $pos" }
+            }
+            check(level.getBlockState(anchor.below()).`is`(Blocks.POLISHED_ANDESITE)) { "Gate hole floor must sit under the anchor" }
+            check(
+                level.getBlockState(ToriiStructure.frontOf(anchor, facing).below()).`is`(Blocks.CHISELED_STONE_BRICKS),
+            ) { "East-facing arrival must have a front floor" }
+            check(ToriiStructure.hasPortal(level, anchor, facing))
+            check(!ToriiStructure.hasPortal(level, anchor, Direction.NORTH)) { "The rotated gate must not match a north-facing probe" }
+        } finally {
+            previous.forEach { (pos, state) -> level.setBlock(pos, state, Block.UPDATE_ALL or Block.UPDATE_KNOWN_SHAPE) }
+        }
+        helper.succeed()
+    }
+
     @GameTest
     fun placesWholeTemplateWithGroundLevelFloorAirAndSixPortalBlocks(helper: GameTestHelper) {
         val level = helper.level
