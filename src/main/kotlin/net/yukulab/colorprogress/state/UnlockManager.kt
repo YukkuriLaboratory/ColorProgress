@@ -27,11 +27,12 @@ object UnlockManager {
         color: DyeColor,
         required: Int,
         name: Component? = null,
+        tint: Int? = null,
     ): OfferResult {
         if (isUnlocked(state, color)) {
             return OfferResult.AlreadyUnlocked(color)
         }
-        if (!state.addOffered(color, itemId, name)) {
+        if (!state.addOffered(color, itemId, name, tint)) {
             return OfferResult.AlreadyOffered(color)
         }
 

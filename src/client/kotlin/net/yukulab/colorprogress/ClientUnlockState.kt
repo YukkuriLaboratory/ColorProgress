@@ -39,6 +39,10 @@ object ClientUnlockState {
     var offeredNames: List<Map<String, Component>> = List(16) { emptyMap() }
         private set
 
+    @Volatile
+    var offeredTints: List<Map<String, Int>> = List(16) { emptyMap() }
+        private set
+
     fun addListener(listener: (Int) -> Unit) {
         listeners += listener
     }
@@ -53,14 +57,17 @@ object ClientUnlockState {
         bossUnlocked: Boolean = false,
         grayscaleForced: Boolean = false,
         offeredNames: List<Map<String, Component>> = List(16) { emptyMap() },
+        offeredTints: List<Map<String, Int>> = List(16) { emptyMap() },
     ) {
         require(offered.size == 16) { "Unlock state must contain exactly 16 offered lists" }
         require(offeredNames.size == 16) { "Unlock state must contain exactly 16 offered name maps" }
+        require(offeredTints.size == 16) { "Unlock state must contain exactly 16 offered tint maps" }
         unlockedMask = mask
         this.counts = counts.toIntArray()
         this.required = required.toIntArray()
         this.offered = offered.map { it.toList() }
         this.offeredNames = offeredNames.map { it.toMap() }
+        this.offeredTints = offeredTints.map { it.toMap() }
         this.bossUnlocked = bossUnlocked
         this.grayscaleForced = grayscaleForced
     }

@@ -33,6 +33,8 @@ class UnlockStatePayloadTest {
                 buf.writeBoolean(grayscaleForced)
                 buf.writeVarInt(16)
                 repeat(16) { buf.writeVarInt(0) }
+                buf.writeVarInt(16)
+                repeat(16) { buf.writeVarInt(0) }
                 val decoded = UnlockStateS2CPayload.CODEC.decode(buf)
                 assertEquals(bossUnlocked, decoded.bossUnlocked)
                 assertEquals(grayscaleForced, decoded.grayscaleForced)
@@ -51,6 +53,8 @@ class UnlockStatePayloadTest {
                 repeat(16) { assertEquals(0, encoded.readVarInt()) }
                 assertEquals(bossUnlocked, encoded.readBoolean())
                 assertEquals(grayscaleForced, encoded.readBoolean())
+                assertEquals(16, encoded.readVarInt())
+                repeat(16) { assertEquals(0, encoded.readVarInt()) }
                 assertEquals(16, encoded.readVarInt())
                 repeat(16) { assertEquals(0, encoded.readVarInt()) }
                 assertEquals(0, encoded.readableBytes())
@@ -85,6 +89,47 @@ class UnlockStatePayloadTest {
     }
 
     @Test
+    fun `roundtrip preserves offered potion tints`() {
+        val tints = List(16) { color ->
+            if (color == 3) {
+                mapOf("minecraft:potion" to 0xF82423, "minecraft:splash_potion" to -13083194)
+            } else {
+                emptyMap()
+            }
+        }
+        val payload = UnlockStateS2CPayload(5, List(16) { 2 }, List(16) { 16 }, offeredTints = tints)
+        assertEquals(tints, roundtrip(payload).offeredTints)
+    }
+
+    @Test
+    fun `decode rejects offered tints without exactly sixteen maps`() {
+        for (size in listOf(0, 15, 17)) {
+            val buf = buffer()
+            try {
+                buf.writeVarInt(0)
+                repeat(2) {
+                    buf.writeVarInt(16)
+                    repeat(16) { buf.writeVarInt(0) }
+                }
+                buf.writeVarInt(16)
+                repeat(16) { buf.writeVarInt(0) }
+                buf.writeBoolean(false)
+                buf.writeBoolean(false)
+                buf.writeVarInt(16)
+                repeat(16) { buf.writeVarInt(0) }
+                buf.writeVarInt(size)
+                repeat(size) { buf.writeVarInt(0) }
+                val error = assertThrows(IllegalArgumentException::class.java) {
+                    UnlockStateS2CPayload.CODEC.decode(buf)
+                }
+                assertEquals("Unlock state payload must contain exactly 16 offered tint maps", error.message)
+            } finally {
+                buf.release()
+            }
+        }
+    }
+
+    @Test
     fun `decode rejects offered names without exactly sixteen maps`() {
         for (size in listOf(0, 15, 17)) {
             val buf = buffer()
@@ -100,6 +145,8 @@ class UnlockStatePayloadTest {
                 buf.writeBoolean(false)
                 buf.writeVarInt(size)
                 repeat(size) { buf.writeVarInt(0) }
+                buf.writeVarInt(16)
+                repeat(16) { buf.writeVarInt(0) }
                 val error = assertThrows(IllegalArgumentException::class.java) {
                     UnlockStateS2CPayload.CODEC.decode(buf)
                 }
@@ -124,6 +171,8 @@ class UnlockStatePayloadTest {
                 repeat(size) { buf.writeVarInt(0) }
                 buf.writeBoolean(false)
                 buf.writeBoolean(false)
+                buf.writeVarInt(16)
+                repeat(16) { buf.writeVarInt(0) }
                 buf.writeVarInt(16)
                 repeat(16) { buf.writeVarInt(0) }
                 val error = assertThrows(IllegalArgumentException::class.java) {

@@ -26,7 +26,10 @@ import net.yukulab.colorprogress.id
  *   It is encoded last but one, after [bossUnlocked] and before [offeredNames].
  * - [offeredNames] has exactly 16 entries aligned with the nesting of [offered]; each map keys
  *   an offered item id by string and carries the display name captured at offering time
- *   (e.g. the concrete potion behind a `minecraft:potion` entry). Encoded last.
+ *   (e.g. the concrete potion behind a `minecraft:potion` entry).
+ * - [offeredTints] has exactly 16 entries aligned with the nesting of [offered]; each map keys an
+ *   offered item id by string and carries the potion liquid RGB captured at offering time.
+ *   Encoded last.
  */
 data class UnlockStateS2CPayload(
     val unlockedMask: Int,
@@ -36,6 +39,7 @@ data class UnlockStateS2CPayload(
     val bossUnlocked: Boolean = false,
     val grayscaleForced: Boolean = false,
     val offeredNames: List<Map<String, Component>> = List(16) { emptyMap() },
+    val offeredTints: List<Map<String, Int>> = List(16) { emptyMap() },
 ) : CustomPacketPayload {
     override fun type(): CustomPacketPayload.Type<out CustomPacketPayload> = TYPE
 
@@ -55,6 +59,11 @@ data class UnlockStateS2CPayload(
                 ByteBufCodecs.map({ HashMap<String, Component>() }, ByteBufCodecs.STRING_UTF8, ComponentSerialization.TRUSTED_STREAM_CODEC),
             )
 
+        private val OFFERED_TINTS: StreamCodec<ByteBuf, List<Map<String, Int>>> =
+            ByteBufCodecs.list<ByteBuf, Map<String, Int>>().apply(
+                ByteBufCodecs.map({ HashMap<String, Int>() }, ByteBufCodecs.STRING_UTF8, ByteBufCodecs.INT),
+            )
+
         val CODEC: StreamCodec<RegistryFriendlyByteBuf, UnlockStateS2CPayload> =
             StreamCodec.composite(
                 ByteBufCodecs.VAR_INT,
@@ -71,12 +80,24 @@ data class UnlockStateS2CPayload(
                 UnlockStateS2CPayload::grayscaleForced,
                 OFFERED_NAMES,
                 UnlockStateS2CPayload::offeredNames,
-                { unlockedMask, counts, requiredCounts, offered, bossUnlocked, grayscaleForced, offeredNames ->
+                OFFERED_TINTS,
+                UnlockStateS2CPayload::offeredTints,
+                { unlockedMask, counts, requiredCounts, offered, bossUnlocked, grayscaleForced, offeredNames, offeredTints ->
                     require(counts.size == 16) { "Unlock state payload must contain exactly 16 counts" }
                     require(requiredCounts.size == 16) { "Unlock state payload must contain exactly 16 required counts" }
                     require(offered.size == 16) { "Unlock state payload must contain exactly 16 offered lists" }
                     require(offeredNames.size == 16) { "Unlock state payload must contain exactly 16 offered name maps" }
-                    UnlockStateS2CPayload(unlockedMask, counts, requiredCounts, offered, bossUnlocked, grayscaleForced, offeredNames)
+                    require(offeredTints.size == 16) { "Unlock state payload must contain exactly 16 offered tint maps" }
+                    UnlockStateS2CPayload(
+                        unlockedMask,
+                        counts,
+                        requiredCounts,
+                        offered,
+                        bossUnlocked,
+                        grayscaleForced,
+                        offeredNames,
+                        offeredTints,
+                    )
                 },
             )
     }

@@ -277,6 +277,16 @@ class AltarScreenClientGameTest : FabricClientGameTest {
         val text = Rect(AltarLayout.OVERLAY_CONTENT.x + AltarLayout.SLOT_PITCH, AltarLayout.OVERLAY_CONTENT.y, 120, 10)
         expect("S9 potion display name drawn >=24", named, text, 24) { _, rgb -> rgb.value == 0x404040 }
         diff("S9 potion name differs from generic name >=24", generic, named, text, 24)
+        state(context, potionOnly = true, offeredTint = HEALING_TINT)
+        val tinted = screenshot(context, "S9-tinted-potion-overlay")
+        val icon = Rect(AltarLayout.OVERLAY_CONTENT.x, AltarLayout.OVERLAY_CONTENT.y, 16, 16)
+        expect("S9 tinted bottle liquid is healing red >=36", tinted, icon, 36) { _, rgb ->
+            rgb.red > maxOf(rgb.green, rgb.blue) + 24
+        }
+        expect("S9 generic bottle liquid is water blue >=36", generic, icon, 36) { _, rgb ->
+            rgb.blue > 150 && rgb.blue > rgb.red + 30
+        }
+        diff("S9 tint changes the bottle liquid >=30", generic, tinted, icon, 30)
         clickPedestal(context)
         state(context)
     }
@@ -352,13 +362,17 @@ class AltarScreenClientGameTest : FabricClientGameTest {
         offeredCount: Int = 0,
         offeredNames: Map<String, Component> = emptyMap(),
         potionOnly: Boolean = false,
+        offeredTint: Int? = null,
     ) {
         context.runOnClient(
             FailableConsumer {
                 val offered = List(16) { index -> offeredFor(index, offeredCount, potionOnly) }
                 val counts = List(16) { if (mask and (1 shl it) != 0) 30 else offered[it].size }
                 val names = List(16) { index -> if (index == DyeColor.PINK.ordinal) offeredNames else emptyMap() }
-                ClientUnlockState.update(mask, counts, List(16) { 30 }, offered, offeredNames = names)
+                val tints = List(16) { index ->
+                    if (index == DyeColor.PINK.ordinal && offeredTint != null) mapOf("minecraft:potion" to offeredTint) else emptyMap()
+                }
+                ClientUnlockState.update(mask, counts, List(16) { 30 }, offered, offeredNames = names, offeredTints = tints)
             },
         )
         context.waitTicks(3)
@@ -488,6 +502,7 @@ class AltarScreenClientGameTest : FabricClientGameTest {
     }
 
     companion object {
+        private const val HEALING_TINT = 0xF82423
         private const val WINDOW_WIDTH = 960
         private const val WINDOW_HEIGHT = 540
         private const val LEFT = (WINDOW_WIDTH - AltarLayout.PANEL_WIDTH) / 2

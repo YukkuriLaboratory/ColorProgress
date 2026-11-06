@@ -178,6 +178,42 @@ class ColorProgressStateTest {
     }
 
     @Test
+    fun `offered potion tints survive codec round trip per color`() {
+        val state = ColorProgressState()
+        val potion = Identifier.parse("minecraft:potion")
+        state.addOffered(DyeColor.RED, potion, tint = 0xF82423)
+        state.addOffered(DyeColor.RED, Identifier.parse("minecraft:red_wool"))
+        state.addOffered(DyeColor.BLUE, potion, tint = -13083194)
+
+        val encoded = ColorProgressState.CODEC.encodeStart(NbtOps.INSTANCE, state).getOrThrow()
+        val decoded = ColorProgressState.CODEC.parse(NbtOps.INSTANCE, encoded).getOrThrow()
+
+        assertEquals(0xF82423, decoded.offeredTints.getValue(DyeColor.RED).getValue(potion))
+        assertFalse(decoded.offeredTints.getValue(DyeColor.RED).containsKey(Identifier.parse("minecraft:red_wool")))
+        assertEquals(-13083194, decoded.offeredTints.getValue(DyeColor.BLUE).getValue(potion))
+    }
+
+    @Test
+    fun `old saves without potion tints default to empty`() {
+        val state = ColorProgressState()
+        state.addOffered(DyeColor.RED, Identifier.parse("minecraft:potion"), tint = 0xF82423)
+        val encoded = ColorProgressState.CODEC.encodeStart(NbtOps.INSTANCE, state).getOrThrow() as CompoundTag
+        encoded.getListOrEmpty("offered").forEach { entry -> (entry as CompoundTag).remove("tints") }
+
+        val decoded = ColorProgressState.CODEC.parse(NbtOps.INSTANCE, encoded).getOrThrow()
+
+        assertTrue(decoded.offeredTints.getValue(DyeColor.RED).isEmpty())
+    }
+
+    @Test
+    fun `removeOffered clears stored potion tints for the color`() {
+        val state = ColorProgressState()
+        state.addOffered(DyeColor.RED, Identifier.parse("minecraft:potion"), tint = 0xF82423)
+        assertTrue(state.removeOffered(DyeColor.RED))
+        assertTrue(state.offeredTints[DyeColor.RED].isNullOrEmpty())
+    }
+
+    @Test
     fun `collection views reject external mutation`() {
         val state = ColorProgressState()
         val redWool = Identifier.parse("minecraft:red_wool")

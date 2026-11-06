@@ -27,6 +27,7 @@ object UnlockSync {
                 BossFightState.get(server).bossContentUnlocked,
                 state.grayscaleForced,
                 offeredNames(state),
+                offeredTints(state),
             ),
         )
     }
@@ -41,6 +42,7 @@ object UnlockSync {
             BossFightState.get(server).bossContentUnlocked,
             state.grayscaleForced,
             offeredNames(state),
+            offeredTints(state),
         )
         for (player in server.playerList.players) {
             ServerPlayNetworking.send(player, payload)
@@ -69,6 +71,13 @@ object UnlockSync {
         val names = state.offeredNames
         return DyeColor.entries.map { color ->
             names[color].orEmpty().entries.associate { (id, name) -> id.toString() to name }
+        }
+    }
+
+    private fun offeredTints(state: ColorProgressState): List<Map<String, Int>> {
+        val tints = state.offeredTints
+        return DyeColor.entries.map { color ->
+            tints[color].orEmpty().entries.associate { (id, tint) -> id.toString() to tint }
         }
     }
 }

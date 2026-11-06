@@ -6,15 +6,18 @@ import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.client.input.MouseButtonEvent
 import net.minecraft.client.renderer.RenderPipelines
+import net.minecraft.core.component.DataComponents
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
 import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.item.DyeColor
 import net.minecraft.world.item.ItemStack
+import net.minecraft.world.item.alchemy.PotionContents
 import net.yukulab.colorprogress.ClientUnlockState
 import net.yukulab.colorprogress.altar.AltarMenu
 import net.yukulab.colorprogress.color.ColorLookup
+import java.util.Optional
 
 class AltarScreen(menu: AltarMenu, inventory: Inventory, title: Component) :
     AbstractContainerScreen<AltarMenu>(menu, inventory, title, AltarLayout.PANEL_WIDTH, AltarLayout.PANEL_HEIGHT) {
@@ -148,10 +151,12 @@ class AltarScreen(menu: AltarMenu, inventory: Inventory, title: Component) :
             graphics.text(font, offeredTooltipLines(emptyList()).single(), leftPos + content.x, topPos + content.y, LABEL_COLOR, false)
         }
         for ((row, id) in offered.drop(overlayScroll).take(overlayCapacity).withIndex()) {
-            val stack = ItemStack(BuiltInRegistries.ITEM.getValue(id))
+            val stack = tintedOffering(index, id)
             val y = topPos + content.y + row * AltarLayout.SLOT_PITCH
             graphics.item(stack, leftPos + content.x, y)
-            val name = ClientUnlockState.offeredNames[index][id.toString()] ?: stack.hoverName
+            // Tinted potion contents would rename the fallback to "Uncraftable Potion"; fall back on the plain stack.
+            val fallback = ItemStack(BuiltInRegistries.ITEM.getValue(id)).hoverName
+            val name = ClientUnlockState.offeredNames[index][id.toString()] ?: fallback
             graphics.text(font, name, leftPos + content.x + AltarLayout.SLOT_PITCH, y, LABEL_COLOR, false)
         }
         graphics.disableScissor()
@@ -225,6 +230,19 @@ class AltarScreen(menu: AltarMenu, inventory: Inventory, title: Component) :
                 )
             }
         }
+    }
+
+    private fun tintedOffering(color: Int, id: Identifier): ItemStack {
+        val stack = ItemStack(BuiltInRegistries.ITEM.getValue(id))
+        if (ColorLookup.isPotion(id)) {
+            ClientUnlockState.offeredTints.getOrNull(color)?.get(id.toString())?.let { tint ->
+                stack.set(
+                    DataComponents.POTION_CONTENTS,
+                    PotionContents(Optional.empty(), Optional.of(tint), emptyList(), Optional.empty()),
+                )
+            }
+        }
+        return stack
     }
 
     companion object {
