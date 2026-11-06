@@ -19,10 +19,11 @@ class ColorProgressState private constructor(
     private val unlockedState: EnumSet<DyeColor>,
     private val offeredState: MutableMap<DyeColor, MutableList<Identifier>>,
     private val offeredNamesState: MutableMap<DyeColor, MutableMap<Identifier, Component>>,
+    private val offeredTintsState: MutableMap<DyeColor, MutableMap<Identifier, Int>>,
     private var altarPosition: BlockPos?,
     private var grayscaleForcedState: Boolean = false,
 ) : SavedData() {
-    constructor() : this(EnumSet.noneOf(DyeColor::class.java), mutableMapOf(), mutableMapOf(), null)
+    constructor() : this(EnumSet.noneOf(DyeColor::class.java), mutableMapOf(), mutableMapOf(), mutableMapOf(), null)
 
     val altarPos: BlockPos?
         get() = altarPosition
@@ -57,6 +58,12 @@ class ColorProgressState private constructor(
             offeredNamesState.mapValues { (_, names) -> Collections.unmodifiableMap(names) },
         )
 
+    /** Potion liquid colors (RGB) captured at offering time, for tinting the overlay bottle icon. */
+    val offeredTints: Map<DyeColor, Map<Identifier, Int>>
+        get() = Collections.unmodifiableMap(
+            offeredTintsState.mapValues { (_, tints) -> Collections.unmodifiableMap(tints) },
+        )
+
     fun unlock(color: DyeColor): Boolean {
         val changed = unlockedState.add(color)
         if (changed) {
@@ -73,17 +80,19 @@ class ColorProgressState private constructor(
         return changed
     }
 
-    fun addOffered(color: DyeColor, itemId: Identifier, name: Component? = null): Boolean {
+    fun addOffered(color: DyeColor, itemId: Identifier, name: Component? = null, tint: Int? = null): Boolean {
         val itemIds = offeredState.getOrPut(color) { mutableListOf() }
         if (itemId in itemIds) return false
         itemIds.add(itemId)
         if (name != null) offeredNamesState.getOrPut(color) { mutableMapOf() }[itemId] = name
+        if (tint != null) offeredTintsState.getOrPut(color) { mutableMapOf() }[itemId] = tint
         setDirty()
         return true
     }
 
     fun removeOffered(color: DyeColor): Boolean {
         offeredNamesState.remove(color)
+        offeredTintsState.remove(color)
         val changed = offeredState.remove(color) != null
         if (changed) {
             setDirty()
@@ -102,6 +111,7 @@ class ColorProgressState private constructor(
             val color: DyeColor,
             val itemIds: List<Identifier>,
             val names: Map<String, Component> = emptyMap(),
+            val tints: Map<String, Int> = emptyMap(),
         ) {
             companion object {
                 val CODEC: Codec<OfferedItems> = RecordCodecBuilder.create { instance ->
@@ -111,6 +121,8 @@ class ColorProgressState private constructor(
                             Identifier.CODEC.listOf().fieldOf("item_ids").forGetter(OfferedItems::itemIds),
                             Codec.unboundedMap(Codec.STRING, ComponentSerialization.CODEC)
                                 .optionalFieldOf("names", emptyMap()).forGetter(OfferedItems::names),
+                            Codec.unboundedMap(Codec.STRING, Codec.INT)
+                                .optionalFieldOf("tints", emptyMap()).forGetter(OfferedItems::tints),
                         ).apply(instance, ::OfferedItems)
                 }
             }
@@ -126,6 +138,7 @@ class ColorProgressState private constructor(
                                 color,
                                 itemIds.toList(),
                                 state.offeredNamesState[color]?.entries?.associate { (id, name) -> id.toString() to name } ?: emptyMap(),
+                                state.offeredTintsState[color]?.entries?.associate { (id, tint) -> id.toString() to tint } ?: emptyMap(),
                             )
                         }
                     },
@@ -156,6 +169,11 @@ class ColorProgressState private constructor(
                 val names = mutableMapOf<Identifier, Component>()
                 entry.names.forEach { (id, name) -> Identifier.tryParse(id)?.let { names[it] = name } }
                 entry.color to names
+            },
+            offered.associateTo(mutableMapOf()) { entry ->
+                val tints = mutableMapOf<Identifier, Int>()
+                entry.tints.forEach { (id, tint) -> Identifier.tryParse(id)?.let { tints[it] = tint } }
+                entry.color to tints
             },
             altarPos.orElse(null),
             grayscaleForced,

@@ -74,6 +74,7 @@ class AltarMenu(containerId: Int, playerInventory: Inventory, private val blockE
         val state = ColorProgressState.get(server)
         val displayName = stack.hoverName
         val isPotion = stack.has(DataComponents.POTION_CONTENTS)
+        val potionTint = if (isPotion) stack.get(DataComponents.POTION_CONTENTS)?.color else null
         val result = UnlockManager.offer(
             state,
             player,
@@ -81,6 +82,7 @@ class AltarMenu(containerId: Int, playerInventory: Inventory, private val blockE
             color,
             required,
             displayName,
+            potionTint,
         )
         val colorName = Component.translatable("color.minecraft.${color.getName()}")
 

@@ -39,6 +39,7 @@ object ClientPayloadHandler {
                 payload.bossUnlocked,
                 payload.grayscaleForced,
                 payload.offeredNames,
+                payload.offeredTints,
             )
             ClientUnlockState.notify(ClientUnlockState.effectiveMask)
             logger.debug(

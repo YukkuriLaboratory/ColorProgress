@@ -45,4 +45,16 @@ class UnlockManagerTest {
         assertFalse(UnlockManager.isUnlocked(state, DyeColor.BLUE))
         assertEquals(2, state.offered.getValue(DyeColor.RED).size)
     }
+
+    @Test
+    fun `offer stores the captured potion tint for the color`() {
+        val state = ColorProgressState()
+        val potion = Identifier.parse("minecraft:potion")
+
+        UnlockManager.offer(state, null, potion, DyeColor.RED, 16, tint = 0xF82423)
+        UnlockManager.offer(state, null, Identifier.parse("minecraft:red_wool"), DyeColor.RED, 16)
+
+        assertEquals(0xF82423, state.offeredTints.getValue(DyeColor.RED).getValue(potion))
+        assertFalse(state.offeredTints.getValue(DyeColor.RED).containsKey(Identifier.parse("minecraft:red_wool")))
+    }
 }

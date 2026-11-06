@@ -45,7 +45,7 @@ object ColorLookup {
 
     fun colorOf(stack: ItemStack): DyeColor {
         val id = BuiltInRegistries.ITEM.getKey(stack.item)
-        if (id !in potionIds) return colorOf(stack.item)
+        if (!isPotion(id)) return colorOf(stack.item)
         ColorOverrides.colorFor(id)?.let { return it }
         CuratedColorMap[id]?.let { return it }
         val contents = stack.get(DataComponents.POTION_CONTENTS) ?: return resolveSource(id).color
@@ -54,6 +54,8 @@ object ColorLookup {
         val lab = toLab(rgb)
         return candidates.minBy { lab.distanceTo(dyeLabs.getValue(it)) }
     }
+
+    fun isPotion(id: Identifier): Boolean = id in potionIds
 
     private fun saturation(rgb: Int): Double {
         val red = rgb shr 16 and 0xFF
