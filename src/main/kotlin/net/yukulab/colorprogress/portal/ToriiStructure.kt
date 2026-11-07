@@ -69,7 +69,7 @@ object ToriiStructure {
         val expected = blocks.associate { it.pos() to it.state() }.toMutableMap()
         val portals = portalPositions(anchor, facing)
         if (portals.any { expected[it]?.isAir != true }) return null
-        portals.forEach { expected[it] = ModBlocks.TORII_PORTAL.defaultBlockState() }
+        portals.forEach { expected[it] = ModBlocks.TORII_PORTAL.defaultBlockState().setValue(ToriiPortalBlock.FACING, facing) }
         return Placement(level, anchor.immutable(), facing, origin, template, settings, expected)
     }
 
@@ -91,7 +91,8 @@ object ToriiStructure {
             }
             val flags = Block.UPDATE_ALL or Block.UPDATE_KNOWN_SHAPE
             if (!template.placeInWorld(level, origin, origin, settings, level.random, flags)) return false
-            portalPositions(anchor, facing).forEach { level.setBlock(it, ModBlocks.TORII_PORTAL.defaultBlockState(), flags) }
+            val portalState = ModBlocks.TORII_PORTAL.defaultBlockState().setValue(ToriiPortalBlock.FACING, facing)
+            portalPositions(anchor, facing).forEach { level.setBlock(it, portalState, flags) }
             // StructureTemplate returns true even when individual block writes fail.
             if (!hasPortal(level, anchor, facing) || level.getBlockEntity(anchor) != null || expected.any { (pos, state) ->
                     level.getBlockState(pos) != state

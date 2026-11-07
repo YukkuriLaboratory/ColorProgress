@@ -1,1 +1,1 @@
-{"variants":{"":{"model":"colorprogress:block/torii_portal"}}}
+{"variants":{"facing=north":{"model":"colorprogress:block/torii_portal"},"facing=south":{"model":"colorprogress:block/torii_portal"},"facing=east":{"model":"colorprogress:block/torii_portal","y":90},"facing=west":{"model":"colorprogress:block/torii_portal","y":90}}}

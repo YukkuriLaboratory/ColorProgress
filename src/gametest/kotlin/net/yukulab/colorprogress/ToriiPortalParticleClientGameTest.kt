@@ -4,12 +4,14 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext
 import net.minecraft.client.CloudStatus
 import net.minecraft.core.BlockPos
+import net.minecraft.core.Direction
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.util.RandomSource
 import net.minecraft.world.level.GameType
 import net.minecraft.world.level.block.Blocks
 import net.yukulab.colorprogress.boss.BossFightState
 import net.yukulab.colorprogress.bossdim.ModBossDimension
+import net.yukulab.colorprogress.portal.ToriiPortalBlock
 import net.yukulab.colorprogress.portal.ToriiStructure
 import net.yukulab.colorprogress.registry.ModBlocks
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.Rgb
@@ -36,13 +38,18 @@ class ToriiPortalParticleClientGameTest : FabricClientGameTest {
                         bossContentUnlocked = false
                         fightActive = false
                     }
-                    for ((level, anchor) in listOf(
-                        server.overworld() to entrance,
-                        checkNotNull(server.getLevel(ModBossDimension.KEY)) to ToriiStructure.RETURN_ANCHOR,
+                    for ((level, anchor, facing) in listOf(
+                        Triple<ServerLevel, BlockPos, Direction>(server.overworld(), entrance, Direction.NORTH),
+                        Triple(
+                            checkNotNull(server.getLevel(ModBossDimension.KEY)),
+                            ToriiStructure.RETURN_ANCHOR,
+                            Direction.NORTH,
+                        ),
+                        Triple<ServerLevel, BlockPos, Direction>(server.overworld(), entrance, Direction.EAST),
                     )) {
-                        for (pos in ToriiStructure.volumePositions(anchor)) level.getChunkAt(pos)
-                        check(ToriiStructure.place(level, anchor))
-                        check(ToriiStructure.hasPortal(level, anchor))
+                        for (pos in ToriiStructure.volumePositions(anchor, facing)) level.getChunkAt(pos)
+                        check(ToriiStructure.place(level, anchor, facing))
+                        check(ToriiStructure.hasPortal(level, anchor, facing))
                     }
                     world.connection.serverPlayer.setGameMode(GameType.SPECTATOR)
                 },
@@ -60,31 +67,37 @@ class ToriiPortalParticleClientGameTest : FabricClientGameTest {
                 },
             )
             try {
-                for ((scene, anchor) in listOf("entrance" to entrance, "return" to ToriiStructure.RETURN_ANCHOR)) {
+                for ((scene, facing) in listOf(
+                    "entrance" to Direction.NORTH,
+                    "return" to Direction.NORTH,
+                    "entrance-east" to Direction.EAST,
+                )) {
+                    val anchor = if (scene == "return") ToriiStructure.RETURN_ANCHOR else entrance
                     for ((mode, mask, shaders) in modes) {
                         for (back in listOf(false, true)) {
                             val side = if (back) "back" else "front"
                             val label = "$scene-$mode-$side"
+                            val axis = facing.toYRot().let { y -> if (back) y + 180 else y }
                             world.server.runOnServer(
                                 FailableConsumer { server ->
-                                    val level = if (scene ==
-                                        "entrance"
-                                    ) {
-                                        server.overworld()
-                                    } else {
-                                        checkNotNull(server.getLevel(ModBossDimension.KEY))
-                                    }
-                                    backdrop(level, anchor, back)
-                                    ToriiStructure.portalPositions(anchor).forEach {
+                                    val level =
+                                        if (scene == "return") {
+                                            checkNotNull(server.getLevel(ModBossDimension.KEY))
+                                        } else {
+                                            server.overworld()
+                                        }
+                                    backdrop(level, anchor, back, facing)
+                                    ToriiStructure.portalPositions(anchor, facing).forEach {
                                         level.setBlockAndUpdate(it, Blocks.AIR.defaultBlockState())
                                     }
+                                    val stand = anchor.relative(facing, if (back) -11 else 10)
                                     world.connection.serverPlayer.teleportTo(
                                         level,
-                                        anchor.x + 1.0,
+                                        stand.x + 0.5,
                                         anchor.y - 0.12,
-                                        anchor.z + if (back) 11.0 else -10.0,
+                                        stand.z + 0.5,
                                         emptySet(),
-                                        if (back) 180f else 0f,
+                                        axis,
                                         0f,
                                         false,
                                     )
@@ -92,7 +105,7 @@ class ToriiPortalParticleClientGameTest : FabricClientGameTest {
                             )
                             context.waitTick()
                             world.connection.waitForClientboundPackets()
-                            context.input.lookAt(if (back) 180f else 0f, 0f)
+                            context.input.lookAt(axis, 0f)
                             setShaderState(context, mask, shaders)
                             world.connection.waitForChunksRender(false)
                             waitForSceneCompiledAndVisible(context, anchor.above(3))
@@ -105,8 +118,11 @@ class ToriiPortalParticleClientGameTest : FabricClientGameTest {
                             world.server.runOnServer(
                                 FailableConsumer {
                                     val level = world.connection.serverPlayer.level()
-                                    ToriiStructure.portalPositions(anchor).forEach {
-                                        level.setBlockAndUpdate(it, ModBlocks.TORII_PORTAL.defaultBlockState())
+                                    ToriiStructure.portalPositions(anchor, facing).forEach {
+                                        level.setBlockAndUpdate(
+                                            it,
+                                            ModBlocks.TORII_PORTAL.defaultBlockState().setValue(ToriiPortalBlock.FACING, facing),
+                                        )
                                     }
                                     check(ToriiStructure.hasPortal(level, anchor))
                                 },
@@ -124,7 +140,7 @@ class ToriiPortalParticleClientGameTest : FabricClientGameTest {
                                 context.runOnClient(
                                     FailableConsumer { client ->
                                         val level = checkNotNull(client.level)
-                                        for (pos in ToriiStructure.portalPositions(anchor)) {
+                                        for (pos in ToriiStructure.portalPositions(anchor, facing)) {
                                             val state = level.getBlockState(pos)
                                             check(state.`is`(ModBlocks.TORII_PORTAL))
                                             state.block.animateTick(state, level, pos, random)
@@ -138,7 +154,7 @@ class ToriiPortalParticleClientGameTest : FabricClientGameTest {
                             world.server.runOnServer(
                                 FailableConsumer {
                                     val level = world.connection.serverPlayer.level()
-                                    ToriiStructure.portalPositions(anchor).forEach {
+                                    ToriiStructure.portalPositions(anchor, facing).forEach {
                                         level.setBlockAndUpdate(it, Blocks.AIR.defaultBlockState())
                                     }
                                 },
@@ -150,8 +166,11 @@ class ToriiPortalParticleClientGameTest : FabricClientGameTest {
                             world.server.runOnServer(
                                 FailableConsumer {
                                     val level = world.connection.serverPlayer.level()
-                                    ToriiStructure.portalPositions(anchor).forEach {
-                                        level.setBlockAndUpdate(it, ModBlocks.TORII_PORTAL.defaultBlockState())
+                                    ToriiStructure.portalPositions(anchor, facing).forEach {
+                                        level.setBlockAndUpdate(
+                                            it,
+                                            ModBlocks.TORII_PORTAL.defaultBlockState().setValue(ToriiPortalBlock.FACING, facing),
+                                        )
                                     }
                                     check(ToriiStructure.hasPortal(level, anchor))
                                 },
@@ -183,17 +202,21 @@ class ToriiPortalParticleClientGameTest : FabricClientGameTest {
         check(failures.isEmpty()) { "Torii visual failures:\n${failures.joinToString("\n")}" }
     }
 
-    private fun backdrop(level: ServerLevel, anchor: BlockPos, back: Boolean) {
-        for (x in -5..6) {
+    private fun backdrop(level: ServerLevel, anchor: BlockPos, back: Boolean, facing: Direction) {
+        val width = facing.clockWise
+        for (a in -5..6) {
             for (y in -1..8) {
-                for (z in listOf(-3, 3)) {
-                    val behind = z == if (back) -3 else 3
+                for (d in listOf(-3, 3)) {
+                    val behind = d == if (back) 3 else -3
                     val block = when {
                         !behind -> Blocks.AIR
-                        (x + y) and 1 == 0 -> Blocks.CONCRETE.white()
+                        (a + y) and 1 == 0 -> Blocks.CONCRETE.white()
                         else -> Blocks.CONCRETE.black()
                     }
-                    level.setBlockAndUpdate(anchor.offset(x, y, z), block.defaultBlockState())
+                    level.setBlockAndUpdate(
+                        anchor.relative(width, a).relative(facing, d).above(y),
+                        block.defaultBlockState(),
+                    )
                 }
             }
         }
