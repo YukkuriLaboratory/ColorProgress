@@ -4,6 +4,7 @@ import me.shedaniel.autoconfig.AutoConfig
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents
+import net.minecraft.core.Direction
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.network.protocol.game.ClientboundSoundPacket
 import net.minecraft.server.MinecraftServer
@@ -186,13 +187,19 @@ object BossFightController {
 
     private fun rewardFirstVictory(arena: ServerLevel, state: BossFightState, boss: GontaroEntity) {
         brush(arena)?.discard()
-        // Spec: the brush lands five blocks west of the central return gate, clear of its structure volume.
-        val drop = Vec3.atBottomCenterOf(ToriiStructure.RETURN_ANCHOR.west(5))
+        // The return gate opens the same way as the entry gate it mirrors; derive that from the live
+        // entry structure (fallback NORTH when the entry gate was destroyed or is single-block).
+        val entryFacing = state.entryPortalPos?.let { entry ->
+            ToriiStructure.findFacing(arena.server.overworld(), entry) ?: Direction.NORTH
+        } ?: Direction.NORTH
+        // Spec: the brush lands five blocks clear of the central return gate, rotating with it
+        // (a north-facing gate drops it five blocks west).
+        val drop = Vec3.atBottomCenterOf(ToriiStructure.RETURN_ANCHOR.relative(entryFacing.counterClockWise, 5))
         val brushItem = ItemEntity(arena, drop.x, drop.y, drop.z, ItemStack(ModItems.COLOR_BRUSH), 0.0, 0.0, 0.0)
         brushItem.setDefaultPickUpDelay()
         if (arena.addFreshEntity(brushItem)) tracked[brushItem.uuid] = TrackedSpawn(brushItem, now(arena.server), reward = true)
         val exit = ToriiStructure.RETURN_ANCHOR
-        if (ToriiStructure.place(arena, exit)) {
+        if (ToriiStructure.place(arena, exit, entryFacing)) {
             state.exitPortalPos = exit
         } else {
             // A custom world border or missing template must not strand the victorious players.

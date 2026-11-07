@@ -3,6 +3,7 @@ package net.yukulab.colorprogress
 import net.fabricmc.fabric.api.gametest.v1.GameTest
 import net.minecraft.commands.CommandSource
 import net.minecraft.core.BlockPos
+import net.minecraft.core.Direction
 import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.contents.TranslatableContents
@@ -16,6 +17,7 @@ import net.minecraft.world.item.Items
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.phys.Vec3
+import net.yukulab.colorprogress.altar.AltarBlock
 import net.yukulab.colorprogress.altar.AltarBlockEntity
 import net.yukulab.colorprogress.altar.AltarMenu
 import net.yukulab.colorprogress.boss.BossFightState
@@ -178,6 +180,41 @@ class BossCommandsGameTest {
         }
     }
 
+    @GameTest
+    fun chasePlacesGateRotatedToTheAltarFacing(helper: GameTestHelper) = isolated(helper) { progress, boss ->
+        val anchor = helper.absolutePos(BlockPos(3, 2, 1))
+        val front = ToriiStructure.frontOf(anchor, Direction.EAST)
+        withAltar(helper, anchor, Direction.EAST) { altar ->
+            val level = helper.level
+            progress.setAltarPos(anchor)
+            boss.bossContentUnlocked = true
+            val player = helper.makeMockServerPlayerInLevel()
+            // anchor.north() is the low pillar column of an east-facing gate, so the player must move to the front floor.
+            player.setPos(Vec3.atBottomCenterOf(anchor.north()))
+            for (slot in 0 until player.inventory.containerSize) player.inventory.setItem(slot, ItemStack(Items.STONE, 64))
+            player.openMenu(altar)
+            val menu = player.containerMenu as AltarMenu
+            menu.carried = ItemStack(Items.DIAMOND, 1)
+            val dropsBefore = level.allEntities.filterIsInstance<ItemEntity>().map { it.uuid }.toSet()
+            check(menu.clickMenuButton(player, 1)) { "Chase must rotate the torii to the altar's east facing" }
+            check(level.getBlockEntity(anchor) == null)
+            check(ToriiStructure.hasPortal(level, anchor, Direction.EAST) && !ToriiStructure.hasPortal(level, anchor, Direction.NORTH))
+            check(boss.entryPortalPos == anchor) {
+                "Chase must record the rotated entry portal"
+            }
+            check(ToriiStructure.portalPositions(anchor, Direction.EAST).all { level.getBlockState(it).`is`(ModBlocks.TORII_PORTAL) })
+            check(player.position() == Vec3.atBottomCenterOf(front) && player.deltaMovement == Vec3.ZERO) {
+                "A player inside the rotated frame must relocate to the east front floor"
+            }
+            check(level.noCollision(player))
+            val drops = level.allEntities.filterIsInstance<ItemEntity>().filter { it.uuid !in dropsBefore }
+            check(drops.filter { it.item.`is`(Items.DIAMOND) }.sumOf { it.item.count } == 1) { "The cursor stack must drop" }
+            check(drops.all { it.blockPosition() == front }) {
+                "New altar/cursor drops must land in front of the rotated gate"
+            }
+        }
+    }
+
     private fun inventoryCount(player: ServerPlayer, item: Item): Int = (0 until player.inventory.containerSize).sumOf {
         val stack = player.inventory.getItem(it)
         if (stack.`is`(item)) stack.count else 0
@@ -202,15 +239,20 @@ class BossCommandsGameTest {
         }
     }
 
-    private fun withAltar(helper: GameTestHelper, anchor: BlockPos, action: (AltarBlockEntity) -> Unit) {
+    private fun withAltar(
+        helper: GameTestHelper,
+        anchor: BlockPos,
+        facing: Direction = Direction.NORTH,
+        action: (AltarBlockEntity) -> Unit,
+    ) {
         val level = helper.level
-        val positions = ToriiStructure.volumePositions(anchor).filter(level::isInWorldBounds)
+        val positions = ToriiStructure.volumePositions(anchor, facing).filter(level::isInWorldBounds)
         val previous = positions.associateWith(level::getBlockState)
         val playersBefore = level.server.playerList.players.map { it.uuid }.toSet()
         val itemsBefore = level.allEntities.filterIsInstance<ItemEntity>().map { it.uuid }.toSet()
         try {
             positions.forEach { level.setBlock(it, (if (it.y == anchor.y - 1) Blocks.STONE else Blocks.AIR).defaultBlockState(), 3) }
-            level.setBlock(anchor, ModBlocks.ALTAR.defaultBlockState(), 3)
+            level.setBlock(anchor, ModBlocks.ALTAR.defaultBlockState().setValue(AltarBlock.FACING, facing), 3)
             action(level.getBlockEntity(anchor) as AltarBlockEntity)
         } finally {
             level.server.playerList.players.toList().filter { it.uuid !in playersBefore }.forEach {

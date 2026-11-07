@@ -1,6 +1,7 @@
 package net.yukulab.colorprogress.portal
 
 import net.minecraft.core.BlockPos
+import net.minecraft.core.Direction
 import net.minecraft.core.particles.DustParticleOptions
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.util.RandomSource
@@ -42,13 +43,17 @@ class ToriiPortalBlock(properties: Properties) : Block(properties) {
         val destination = level.server.getLevel(if (entering) ModBossDimension.KEY else Level.OVERWORLD) ?: return
         val fight = BossFightState.get(level.server)
         val target = if (entering) {
-            Vec3.atBottomCenterOf(ToriiStructure.RETURN_ANCHOR.north())
+            // Derive the gate orientation from the live return structure (fallback NORTH for older saves).
+            val facing = ToriiStructure.findFacing(destination, ToriiStructure.RETURN_ANCHOR) ?: Direction.NORTH
+            Vec3.atBottomCenterOf(ToriiStructure.frontOf(ToriiStructure.RETURN_ANCHOR, facing))
         } else {
             val entry = fight.entryPortalPos
+            val facing = entry?.let { ToriiStructure.findFacing(destination, it) }
+            // An unfinished or unreachable gate keeps the old single-block arrival for older saves.
             val arrival = when {
                 entry == null -> destination.respawnData.pos()
-                ToriiStructure.hasPortal(destination, entry) -> entry.north()
-                else -> entry // Keep existing single-block portals usable in older saves.
+                facing == null -> entry
+                else -> ToriiStructure.frontOf(entry, facing)
             }
             Vec3.atBottomCenterOf(arrival)
         }

@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback
 import net.fabricmc.loader.api.FabricLoader
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.commands.Commands
+import net.minecraft.core.Direction
 import net.minecraft.network.chat.Component
 import net.minecraft.world.item.DyeColor
 import net.minecraft.world.level.GameType
@@ -65,7 +66,8 @@ object DevelopmentCommands {
             source.sendFailure(Component.translatable("commands.colorprogress.boss.start.unavailable"))
             return 0
         }
-        val destination = Vec3.atBottomCenterOf(ToriiStructure.RETURN_ANCHOR.north())
+        val facing = ToriiStructure.findFacing(arena, ToriiStructure.RETURN_ANCHOR) ?: Direction.NORTH
+        val destination = Vec3.atBottomCenterOf(ToriiStructure.frontOf(ToriiStructure.RETURN_ANCHOR, facing))
         if (!player.teleportTo(arena, destination.x, destination.y, destination.z, emptySet(), player.yRot, player.xRot, false)) {
             source.sendFailure(Component.translatable("commands.colorprogress.boss.start.unavailable"))
             return 0
