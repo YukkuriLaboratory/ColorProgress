@@ -10,6 +10,7 @@ import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.block.Rotation
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings
+import net.yukulab.colorprogress.portal.ToriiPortalBlock
 import net.yukulab.colorprogress.portal.ToriiStructure
 import net.yukulab.colorprogress.registry.ModBlocks
 
@@ -46,7 +47,8 @@ class ToriiStructureGameTest {
             val portals = (0..1).flatMap { x -> (0..2).map { y -> anchor.relative(Direction.SOUTH, x).above(y) } }.toSet()
             check(ToriiStructure.portalPositions(anchor, facing).toSet() == portals && portals.size == 6)
             for ((pos, state) in expected) {
-                val wanted = if (pos in portals) ModBlocks.TORII_PORTAL.defaultBlockState() else state
+                val wanted =
+                    if (pos in portals) ModBlocks.TORII_PORTAL.defaultBlockState().setValue(ToriiPortalBlock.FACING, facing) else state
                 check(level.getBlockState(pos) == wanted) { "East-facing structure left wrong block at $pos" }
             }
             check(level.getBlockState(anchor.below()).`is`(Blocks.POLISHED_ANDESITE)) { "Gate hole floor must sit under the anchor" }
@@ -93,7 +95,12 @@ class ToriiStructureGameTest {
                 check(ToriiStructure.portalPositions(anchor).toSet() == portals)
                 check(positions.count { level.getBlockState(it).`is`(ModBlocks.TORII_PORTAL) } == 6)
                 for ((pos, state) in expected) {
-                    val wanted = if (pos in portals) ModBlocks.TORII_PORTAL.defaultBlockState() else state
+                    val wanted =
+                        if (pos in portals) {
+                            ModBlocks.TORII_PORTAL.defaultBlockState().setValue(ToriiPortalBlock.FACING, Direction.NORTH)
+                        } else {
+                            state
+                        }
                     check(level.getBlockState(pos) == wanted) {
                         "$background left wrong structure block at $pos: ${level.getBlockState(pos)}"
                     }

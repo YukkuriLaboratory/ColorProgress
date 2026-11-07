@@ -10,12 +10,23 @@ import net.minecraft.world.entity.InsideBlockEffectApplier
 import net.minecraft.world.level.Level
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.state.BlockState
+import net.minecraft.world.level.block.state.StateDefinition
+import net.minecraft.world.level.block.state.properties.BlockStateProperties
+import net.minecraft.world.level.block.state.properties.EnumProperty
 import net.minecraft.world.level.portal.TeleportTransition
 import net.minecraft.world.phys.Vec3
 import net.yukulab.colorprogress.boss.BossFightState
 import net.yukulab.colorprogress.bossdim.ModBossDimension
 
 class ToriiPortalBlock(properties: Properties) : Block(properties) {
+    init {
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH))
+    }
+
+    override fun createBlockStateDefinition(builder: StateDefinition.Builder<Block, BlockState>) {
+        builder.add(FACING)
+    }
+
     override fun animateTick(state: BlockState, level: Level, pos: BlockPos, random: RandomSource) {
         val mist = DustParticleOptions(0x000000, 1.2f)
         for (i in 0 until 4) {
@@ -66,5 +77,10 @@ class ToriiPortalBlock(properties: Properties) : Block(properties) {
         if (entering && fight.entryPortalPos == null && transferred.level() === destination) {
             fight.entryPortalPos = pos
         }
+    }
+
+    companion object {
+        /** Pass-through direction of the gate; the mist plane renders perpendicular to it. */
+        val FACING: EnumProperty<Direction> = BlockStateProperties.HORIZONTAL_FACING
     }
 }
