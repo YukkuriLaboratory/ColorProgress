@@ -1,0 +1,10 @@
+{
+  "providers": [
+    {
+      "type": "ttf",
+      "file": "colorprogress-test:sign_grayscale.ttf",
+      "size": 11,
+      "oversample": 2
+    }
+  ]
+}
