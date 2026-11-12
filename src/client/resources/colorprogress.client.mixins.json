@@ -9,6 +9,7 @@
 		"ReplayClientRegistrySyncMixin",
 		"BossSkyColorMixin",
 		"BossHealthOverlayMixin",
+		"FontTextureIrisCompatMixin",
 		"MultiPlayerGameModeArenaMixin",
 		"GameRendererGrayscaleMixin",
 		"GuiGraphicsExtractorMixin",

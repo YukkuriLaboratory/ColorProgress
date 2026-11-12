@@ -9,6 +9,7 @@ import net.minecraft.client.gui.screens.MenuScreens
 import net.minecraft.client.renderer.entity.NoopRenderer
 import net.yukulab.colorprogress.boss.BossDimGrayscaleHook
 import net.yukulab.colorprogress.client.colorname.ColorNameDisplay
+import net.yukulab.colorprogress.client.compat.IrisTextCompat
 import net.yukulab.colorprogress.client.render.ColorBrushEffectRenderer
 import net.yukulab.colorprogress.client.render.boss.GontaroBreathRenderer
 import net.yukulab.colorprogress.client.render.boss.GontaroBrushRenderer
@@ -25,6 +26,7 @@ object ColorProgressClient : ClientModInitializer {
         ModConfigGui.register()
         // Deploys the bundled shader pack before Iris reads iris.properties at RenderSystem init.
         ShaderpackDeployer.deployIfEnabled()
+        IrisTextCompat.initialize()
         IrisReloader.register()
         BossDimGrayscaleHook.register()
         ClientPayloadHandler.registerAll()
