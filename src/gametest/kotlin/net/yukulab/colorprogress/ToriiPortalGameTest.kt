@@ -9,6 +9,7 @@ import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.EntityTypes
 import net.minecraft.world.entity.InsideBlockEffectApplier
 import net.minecraft.world.entity.Mob
+import net.minecraft.world.level.ChunkPos
 import net.minecraft.world.phys.Vec3
 import net.yukulab.colorprogress.boss.BossFightState
 import net.yukulab.colorprogress.bossdim.ModBossDimension
@@ -85,12 +86,12 @@ class ToriiPortalGameTest {
         check(arrived.isOnPortalCooldown && fight.entryPortalPos == entry)
     }
 
-    // Under the concurrent 50-per-batch runner the final fallback teleport can transiently lose its
-    // arrival tracking (same signature as the color-brush fallback test on unlucky layouts); retries
-    // re-exercise the steps and required=false keeps that pre-existing race from gating other batches.
-    @GameTest(required = false, maxAttempts = 3)
+    // The fallback teleport lands on the overworld spawn, which is a random test location that is not necessarily
+    // loaded; an arrival in a HIDDEN entity section is invisible to getEntity on the same tick. The fixture therefore
+    // force-loads and awaits the spawn chunk before the steps run, so the same-tick lookups below are deterministic.
+    @GameTest
     fun legacySinglePortalAndMissingEntryKeepTheirReturnDestinations(helper: GameTestHelper) =
-        portalFixture(helper, structures = false) { overworld, arena, fight, entry, pig ->
+        portalFixture(helper, structures = false, awaitSpawnChunk = true) { overworld, arena, fight, entry, pig ->
             check(fight.entryPortalPos == null && !ToriiStructure.hasPortal(overworld, entry))
             collide(pig, entry)
             check(fight.entryPortalPos == entry) { "A successful legacy entry must still record its single-block position" }
@@ -122,8 +123,11 @@ class ToriiPortalGameTest {
         helper: GameTestHelper,
         structures: Boolean = true,
         facing: Direction = Direction.NORTH,
+        awaitSpawnChunk: Boolean = false,
         action: (ServerLevel, ServerLevel, BossFightState, BlockPos, Entity) -> Unit,
-    ) = helper.whenBossArenaReady {
+    ) = helper.whenBossArenaReady(
+        overworldChunks = { if (awaitSpawnChunk) listOf(ChunkPos.containing(helper.level.respawnData.pos())) else emptyList() },
+    ) {
         val overworld = helper.level
         val arena = checkNotNull(overworld.server.getLevel(ModBossDimension.KEY))
         val fight = BossFightState.get(overworld.server)
