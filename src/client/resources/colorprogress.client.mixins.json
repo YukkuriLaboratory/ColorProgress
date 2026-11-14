@@ -14,6 +14,7 @@
 		"GameRendererGrayscaleMixin",
 		"GuiGraphicsExtractorMixin",
 		"GuiItemRenderStateMixin",
+		"HudFreezeMetadataMixin",
 		"GuiRendererGrayscaleMixin",
 		"GuiRendererItemMetadataMixin",
 		"PictureInPictureRendererMixin"

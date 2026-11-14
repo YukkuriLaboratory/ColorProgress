@@ -53,6 +53,10 @@ Decorations use the final composited GUI pixel's HSV, including the underlying i
 
 Run with `scripts/run-clienttest-headless.sh runClientGameTest`; PNG evidence is retained under `build/` with the `gui-override-` prefix.
 
+## Freeze feedback
+
+Minecraft 26.3 frost and frozen-heart identity tags reuse this metadata path with a fixed LIGHT_BLUE category. Only the translucent frost draw introduces classification boundaries; see [GUI freeze metadata](gui-freeze-metadata.md). Item registrations and decoration clear rules are unchanged.
+
 ## World-side counterpart
 
 World rendering uses the Iris gbuffer ID classification instead (`block.properties` / `item.properties`, `colortex1` flags, `final.fsh`). See `b1/shaderpack/README.md` for that mechanism; both paths share the same `ColorLookup` cascade (server override → curated mapping → classifier → GRAY), so a GUI icon and its placed block agree on the category.
