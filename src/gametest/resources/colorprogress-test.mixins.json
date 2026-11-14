@@ -5,6 +5,14 @@
 	"mixins": [
 		"GameTestServerDimensionsMixin"
 	],
+	"client": [
+		"FreezeTestLightmapMixin",
+		"DimMetadataLegacyMixin",
+		"DimInventoryAnimationMixin",
+		"GuiMetadataProbeMixin",
+		"GuiProbeDrawIndexMixin",
+		"GuiMetadataReadbackMixin"
+	],
 	"injectors": {
 		"defaultRequire": 1
 	}

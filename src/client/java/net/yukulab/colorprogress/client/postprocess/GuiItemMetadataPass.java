@@ -1,6 +1,7 @@
 package net.yukulab.colorprogress.client.postprocess;
 
 import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.logging.LogUtils;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.commands.RenderPass;
@@ -41,6 +42,10 @@ public final class GuiItemMetadataPass {
 	private static final StagedVertexBuffer VERTICES = new StagedVertexBuffer(() -> "ColorProgress GUI item metadata", 16384);
 	private static final Map<GuiElementRenderState, Integer> REGISTERED = new IdentityHashMap<>();
 	private static final Map<TraverseRange, List<ItemDraw>> DRAWS = new EnumMap<>(TraverseRange.class);
+	private static final GuiBoundaryPlan BOUNDARIES = new GuiBoundaryPlan();
+	private static boolean warnedUnsupportedDimmer;
+	private static boolean warnedUnsupportedFreezeBlit;
+	private static int currentDrawIndex;
 	private static TraverseRange currentRange = TraverseRange.BEFORE_BLUR;
 
 	private GuiItemMetadataPass() {
@@ -59,6 +64,7 @@ public final class GuiItemMetadataPass {
 		if (!ENABLED) return;
 		REGISTERED.clear();
 		DRAWS.clear();
+		BOUNDARIES.reset();
 		currentRange = TraverseRange.BEFORE_BLUR;
 	}
 
@@ -72,9 +78,38 @@ public final class GuiItemMetadataPass {
 		currentRange = range;
 	}
 
-	public static void onElementMeshed(GuiElementRenderState element) {
+	public static boolean enabled() {
+		return ENABLED;
+	}
+
+	public static GuiBoundaryPlan boundaries() {
+		return BOUNDARIES;
+	}
+
+	public static void onElementMeshed(GuiElementRenderState element, int drawIndex) {
 		if (!ENABLED || GuiGrayscalePass.metaTarget() == null) return;
+		currentDrawIndex = drawIndex;
 		Integer ordinal = REGISTERED.remove(element);
+		if (element.pipeline() == GuiFreezePipelines.FROST || element.pipeline() == GuiFreezePipelines.FROZEN_HEART) {
+			// Resource packs may replace a stretch sprite with Tile/NineSlice. Never cast blindly.
+			if (!(element instanceof BlitRenderState)) {
+				if (!warnedUnsupportedFreezeBlit) {
+					LogUtils.getLogger().warn("ColorProgress: unsupported freeze GUI state {}; skipping its metadata", element.getClass().getName());
+					warnedUnsupportedFreezeBlit = true;
+				}
+				return;
+			}
+			ordinal = DyeColor.LIGHT_BLUE.ordinal();
+			if (element.pipeline() == GuiFreezePipelines.FROST) BOUNDARIES.addFrost(currentRange, drawIndex);
+		}
+		if (element.pipeline() == GuiDimmerPipeline.DIMMER) {
+			if (element instanceof ColoredRectangleRenderState) {
+				BOUNDARIES.addDimmer(currentRange, drawIndex);
+			} else if (!warnedUnsupportedDimmer) {
+				LogUtils.getLogger().warn("ColorProgress: unsupported dimmer GUI state {}; using ordinary metadata rules", element.getClass().getName());
+				warnedUnsupportedDimmer = true;
+			}
+		}
 		if (ordinal == null) {
 			RenderPipeline clear = element instanceof ColoredRectangleRenderState ? CLEAR_RECT
 				: element instanceof GlyphRenderState && element.pipeline() == RenderPipelines.GUI_TEXT ? CLEAR_TEXT : null;
@@ -93,7 +128,7 @@ public final class GuiItemMetadataPass {
 	private static void append(GuiElementRenderState element, RenderPipeline pipeline) {
 		StagedVertexBuffer.Draw draw = VERTICES.appendDraw(pipeline.getVertexFormatBinding(0), pipeline.getPrimitiveTopology());
 		element.buildVertices(VERTICES.getVertexBuilder(draw));
-		DRAWS.computeIfAbsent(currentRange, range -> new ArrayList<>()).add(new ItemDraw(element, pipeline, draw));
+		DRAWS.computeIfAbsent(currentRange, range -> new ArrayList<>()).add(new ItemDraw(element, pipeline, draw, currentDrawIndex));
 	}
 
 	public static void upload() {
@@ -102,9 +137,21 @@ public final class GuiItemMetadataPass {
 	}
 
 	public static void execute(TraverseRange range) {
-		if (!ENABLED) return;
+		execute(range, Integer.MAX_VALUE);
+	}
+
+	/** Consume only metadata preceding this boundary; consumed twins cannot run again at TAIL. */
+	public static void executeBefore(int exclusiveDrawIndex) {
+		if (execute(TraverseRange.BEFORE_BLUR, exclusiveDrawIndex)) GuiGrayscalePass.recordBoundaryMetadataPass();
+		if (execute(TraverseRange.AFTER_BLUR, exclusiveDrawIndex)) GuiGrayscalePass.recordBoundaryMetadataPass();
+	}
+
+	private static boolean execute(TraverseRange range, int exclusiveDrawIndex) {
+		if (!ENABLED) return false;
 		List<ItemDraw> draws = DRAWS.get(range);
-		if (draws == null || draws.isEmpty()) return;
+		if (draws == null || draws.isEmpty() || draws.getFirst().drawIndex() >= exclusiveDrawIndex) return false;
+		int count = 0;
+		while (count < draws.size() && draws.get(count).drawIndex() < exclusiveDrawIndex) count++;
 		var transforms = RenderSystem.getDynamicUniforms().writeTransform(new Matrix4f().setTranslation(0.0F, 0.0F, -11000.0F));
 		try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
 			() -> "ColorProgress GUI item metadata", GuiGrayscalePass.metaTarget().getColorTextureView(),
@@ -112,7 +159,7 @@ public final class GuiItemMetadataPass {
 		)) {
 			RenderSystem.bindDefaultUniforms(pass);
 			pass.setUniform("DynamicTransforms", transforms);
-			for (ItemDraw item : draws) {
+			for (ItemDraw item : draws.subList(0, count)) {
 				pass.setPipeline(RenderSystem.getCompiledPipeline(item.pipeline()));
 				StagedVertexBuffer.ExecuteInfo info = VERTICES.getExecuteInfo(item.draw());
 				if (info == null) continue;
@@ -138,7 +185,8 @@ public final class GuiItemMetadataPass {
 				pass.drawIndexed(info.indexCount(), 1, info.firstIndex(), info.baseVertex(), 0);
 			}
 		}
-		draws.clear();
+		draws.subList(0, count).clear();
+		return true;
 	}
 
 	public static void endFrame() {
@@ -149,6 +197,6 @@ public final class GuiItemMetadataPass {
 		VERTICES.endFrame();
 	}
 
-	private record ItemDraw(GuiElementRenderState blit, RenderPipeline pipeline, StagedVertexBuffer.Draw draw) {
+	private record ItemDraw(GuiElementRenderState blit, RenderPipeline pipeline, StagedVertexBuffer.Draw draw, int drawIndex) {
 	}
 }

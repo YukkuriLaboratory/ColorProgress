@@ -29,9 +29,13 @@ import org.lwjgl.system.MemoryStack;
 
 public final class GuiGrayscalePass {
 	private static final int MASK_UNIFORM_SIZE = new Std140SizeCalculator().putInt().putInt().putInt().putInt().get();
-	private static final RenderPipeline PIPELINE = RenderPipelines.register(
+	private static final RenderPipeline PIPELINE = grayscalePipeline("gui_grayscale", BlendFunction.TRANSLUCENT);
+	private static final RenderPipeline ACCUMULATE_PIPELINE = grayscalePipeline("gui_grayscale_accumulate", BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA);
+
+	private static RenderPipeline grayscalePipeline(String name, BlendFunction blend) {
+		return RenderPipelines.register(
 		RenderPipeline.builder(RenderPipelines.POST_PROCESSING_SNIPPET)
-			.withLocation(Identifier.fromNamespaceAndPath("colorprogress", "pipeline/gui_grayscale"))
+			.withLocation(Identifier.fromNamespaceAndPath("colorprogress", "pipeline/" + name))
 			.withVertexShader(Identifier.withDefaultNamespace("core/screenquad"))
 			.withFragmentShader(Identifier.fromNamespaceAndPath("colorprogress", "post/gui_grayscale"))
 			.withBindGroupLayout(BindGroupLayout.builder()
@@ -39,13 +43,47 @@ public final class GuiGrayscalePass {
 				.withUniform("MetaSampler", UniformType.COMBINED_IMAGE_SAMPLER)
 				.withUniform("ColorProgressConfig", UniformType.UNIFORM_BUFFER)
 				.build())
-			.withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+			.withColorTargetState(new ColorTargetState(blend))
 			.withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
 			.build()
-	);
+		);
+	}
+
+	private static final RenderPipeline EXTRACT_PIPELINE = RenderPipelines.register(
+		RenderPipeline.builder(RenderPipelines.POST_PROCESSING_SNIPPET)
+			.withLocation(Identifier.fromNamespaceAndPath("colorprogress", "pipeline/gui_metadata_extract"))
+			.withVertexShader(Identifier.withDefaultNamespace("core/screenquad"))
+			.withFragmentShader(Identifier.fromNamespaceAndPath("colorprogress", "post/gui_metadata_extract"))
+			.withBindGroupLayout(BindGroupLayout.builder()
+				.withUniform("InSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+				.withUniform("MetaSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+				.withUniform("ColorProgressConfig", UniformType.UNIFORM_BUFFER).build())
+			.withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA))
+			.withPrimitiveTopology(PrimitiveTopology.TRIANGLES).build());
+	private static final RenderPipeline PUNCH_PIPELINE = RenderPipelines.register(
+		RenderPipeline.builder(RenderPipelines.POST_PROCESSING_SNIPPET)
+			.withLocation(Identifier.fromNamespaceAndPath("colorprogress", "pipeline/gui_metadata_punch"))
+			.withVertexShader(Identifier.withDefaultNamespace("core/screenquad"))
+			.withFragmentShader(Identifier.fromNamespaceAndPath("colorprogress", "post/gui_metadata_punch"))
+			.withBindGroupLayout(BindGroupLayout.builder().withUniform("MetaSampler", UniformType.COMBINED_IMAGE_SAMPLER).build())
+			.withColorTargetState(new ColorTargetState(Optional.empty(), GpuFormat.RGBA8_UNORM, ColorTargetState.WRITE_ALL))
+			.withPrimitiveTopology(PrimitiveTopology.TRIANGLES).build());
 
 	private static TextureTarget guiTarget;
 	private static TextureTarget metaTarget;
+	// The only additional image: shared by frost flushes and metadata-only dimmer transfers.
+	private static TextureTarget accumulationTarget;
+	private static boolean accumulating;
+	private static int boundaryFlushes;
+	private static int segmentClassifications;
+	private static int metadataExtractions;
+	private static int metadataHolePasses;
+	private static int accumulationComposites;
+	private static int extraGuiDrawPasses;
+	private static int boundaryMetadataPasses;
+	private static int extraColorClears;
+	private static int accumulationAllocations;
+	private static int accumulationResizes;
 	private static GpuBuffer maskUniform;
 
 	private GuiGrayscalePass() {
@@ -54,6 +92,9 @@ public final class GuiGrayscalePass {
 	public static void beginFrame() {
 		RenderSystem.assertOnRenderThread();
 		RenderTarget mainTarget = Minecraft.getInstance().gameRenderer.mainRenderTarget();
+		accumulating = false;
+		boundaryFlushes = segmentClassifications = accumulationComposites = extraGuiDrawPasses = boundaryMetadataPasses = extraColorClears = 0;
+		accumulationAllocations = accumulationResizes = metadataExtractions = metadataHolePasses = 0;
 		ensureResources(mainTarget.width, mainTarget.height);
 		clearGuiTarget();
 		clearMetaTarget();
@@ -79,48 +120,116 @@ public final class GuiGrayscalePass {
 		RenderSystem.assertOnRenderThread();
 		RenderTarget mainTarget = Minecraft.getInstance().gameRenderer.mainRenderTarget();
 		ensureResources(mainTarget.width, mainTarget.height);
-		if (unlockedMask == 0xFFFF) {
+		if (accumulating) {
+			classify(accumulationTarget, ACCUMULATE_PIPELINE, unlockedMask);
+			segmentClassifications++;
+			// Preserve the historical SRC_ALPHA final blend (including its second alpha multiplication).
+			accumulationTarget.blitAndBlendToTexture(mainTarget.getColorTextureView(), mainTarget.getDepthTextureView());
+			accumulationComposites++;
+			accumulating = false;
+		} else if (unlockedMask == 0xFFFF) {
 			guiTarget.blitAndBlendToTexture(mainTarget.getColorTextureView(), mainTarget.getDepthTextureView());
-			clearGuiTarget();
-			clearMetaTarget();
-			return;
-		}
-
-		CommandEncoder commandEncoder = RenderSystem.getDevice().createCommandEncoder();
-		try (MemoryStack stack = MemoryStack.stackPush()) {
-			ByteBuffer data = Std140Builder.onStack(stack, MASK_UNIFORM_SIZE)
-				.putInt(unlockedMask)
-				.putInt(ClientBossState.INSTANCE.getInBossDim() ? 1 : 0)
-				.putInt(0)
-				.putInt(0)
-				.get();
-			commandEncoder.writeToBuffer(maskUniform.slice(), data);
-		}
-
-		try (RenderPass renderPass = commandEncoder.createRenderPass(
-			() -> "ColorProgress GUI grayscale",
-			mainTarget.getColorTextureView(),
-			Optional.empty(),
-			mainTarget.getDepthTextureView(),
-			OptionalDouble.empty()
-		)) {
-			renderPass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE));
-			RenderSystem.bindDefaultUniforms(renderPass);
-			renderPass.setUniform("ColorProgressConfig", maskUniform);
-			renderPass.setUniform(
-				"InSampler",
-				guiTarget.getColorTextureView(),
-				RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
-			);
-			renderPass.setUniform(
-				"MetaSampler",
-				metaTarget.getColorTextureView(),
-				RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
-			);
-			renderPass.draw(3, 1, 0, 0);
+		} else {
+			classify(mainTarget, PIPELINE, unlockedMask);
 		}
 		clearGuiTarget();
 		clearMetaTarget();
+	}
+
+	public static boolean canSeparateFrost(int mask) {
+		return GuiItemMetadataPass.enabled() && guiTarget != null && (mask & 0xFFFF) != 0xFFFF
+			&& !ClientBossState.INSTANCE.getInBossDim();
+	}
+
+	/** Called outside any GUI render pass, only immediately before/after the frost draw. */
+	public static void accumulateFrostBoundary(int mask) {
+		RenderSystem.assertOnRenderThread();
+		beginAccumulation();
+		classify(accumulationTarget, ACCUMULATE_PIPELINE, mask);
+		segmentClassifications++;
+		boundaryFlushes++;
+		// Keep vanilla's depth lifetime; its blur boundary is still responsible for clearing depth.
+		clearColor(guiTarget);
+		clearMetaTarget();
+		extraColorClears += 2;
+	}
+
+	private static void beginAccumulation() {
+		if (!accumulating) {
+			if (accumulationTarget == null) {
+				accumulationTarget = new TextureTarget("ColorProgress GUI accumulation", guiTarget.width, guiTarget.height, GpuFormat.RGBA8_UNORM, null);
+				accumulationAllocations++;
+			} else if (accumulationTarget.width != guiTarget.width || accumulationTarget.height != guiTarget.height) {
+				accumulationTarget.resize(guiTarget.width, guiTarget.height);
+				accumulationResizes++;
+			}
+			clearColor(accumulationTarget);
+			extraColorClears++;
+			accumulating = true;
+		}
+	}
+
+	/** Transfer only valid metadata pixels; leave fallback-classified HUD in the working image. */
+	public static void extractMetadataBoundary(int mask) {
+		RenderSystem.assertOnRenderThread();
+		beginAccumulation();
+		classify(accumulationTarget, EXTRACT_PIPELINE, mask);
+		metadataExtractions++;
+		try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
+			() -> "ColorProgress GUI metadata punch", guiTarget.getColorTextureView(), Optional.empty(), null, OptionalDouble.empty()
+		)) {
+			pass.setPipeline(RenderSystem.getCompiledPipeline(PUNCH_PIPELINE));
+			RenderSystem.bindDefaultUniforms(pass);
+			pass.setUniform("MetaSampler", metaTarget.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+			pass.draw(3, 1, 0, 0);
+		}
+		metadataHolePasses++;
+		clearMetaTarget();
+		extraColorClears++;
+		boundaryFlushes++;
+	}
+
+	public static void recordBoundaryMetadataPass() {
+		boundaryMetadataPasses++;
+	}
+
+	public static void recordExtraGuiDrawPasses(int count) {
+		extraGuiDrawPasses += count;
+	}
+
+	/** Render-thread snapshot for client pixel regressions; all added-work counters reset at beginFrame. */
+	public static FrameStats frameStats() {
+		return new FrameStats(boundaryFlushes, segmentClassifications, metadataExtractions, metadataHolePasses, accumulationComposites, extraGuiDrawPasses, boundaryMetadataPasses,
+			extraColorClears, accumulationAllocations, accumulationResizes,
+			accumulationTarget == null ? 0L : 4L * accumulationTarget.width * accumulationTarget.height);
+	}
+
+	public record FrameStats(int boundaryFlushes, int segmentClassifications, int metadataExtractions, int metadataHolePasses, int accumulationComposites,
+		int extraGuiDrawPasses, int boundaryMetadataPasses, int extraColorClears, int accumulationAllocations, int accumulationResizes, long accumulationBytes) {
+	}
+
+	private static void classify(RenderTarget destination, RenderPipeline pipeline, int unlockedMask) {
+		CommandEncoder commandEncoder = RenderSystem.getDevice().createCommandEncoder();
+		try (MemoryStack stack = MemoryStack.stackPush()) {
+			ByteBuffer data = Std140Builder.onStack(stack, MASK_UNIFORM_SIZE)
+				.putInt(unlockedMask).putInt(ClientBossState.INSTANCE.getInBossDim() ? 1 : 0).putInt(0).putInt(0).get();
+			commandEncoder.writeToBuffer(maskUniform.slice(), data);
+		}
+		try (RenderPass renderPass = commandEncoder.createRenderPass(
+			() -> "ColorProgress GUI grayscale", destination.getColorTextureView(), Optional.empty(),
+			destination.hasDepth() ? destination.getDepthTextureView() : null, OptionalDouble.empty()
+		)) {
+			renderPass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
+			RenderSystem.bindDefaultUniforms(renderPass);
+			renderPass.setUniform("ColorProgressConfig", maskUniform);
+			renderPass.setUniform("InSampler", guiTarget.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+			renderPass.setUniform("MetaSampler", metaTarget.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+			renderPass.draw(3, 1, 0, 0);
+		}
+	}
+
+	private static void clearColor(RenderTarget target) {
+		RenderSystem.getDevice().createCommandEncoder().clearColorTexture(target.getColorTexture(), new Vector4f(0.0F));
 	}
 
 	private static void clearMetaTarget() {

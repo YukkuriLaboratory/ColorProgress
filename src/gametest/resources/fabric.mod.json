@@ -86,7 +86,8 @@
 			"net.yukulab.colorprogress.ColorBrushItemClientGameTest",
 			"net.yukulab.colorprogress.PigSkinColorClientGameTest",
 			"net.yukulab.colorprogress.FarmAnimalVariantClientGameTest",
-			"net.yukulab.colorprogress.ChickenVariantClientGameTest"
+			"net.yukulab.colorprogress.ChickenVariantClientGameTest",
+			"net.yukulab.colorprogress.GrayscaleFreezeClientGameTest"
 		]
 	},
 	"depends": {
