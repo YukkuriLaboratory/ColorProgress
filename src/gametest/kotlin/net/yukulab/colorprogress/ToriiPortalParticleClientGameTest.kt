@@ -9,6 +9,7 @@ import net.minecraft.server.level.ServerLevel
 import net.minecraft.util.RandomSource
 import net.minecraft.world.level.GameType
 import net.minecraft.world.level.block.Blocks
+import net.minecraft.world.phys.Vec3
 import net.yukulab.colorprogress.boss.BossFightState
 import net.yukulab.colorprogress.bossdim.ModBossDimension
 import net.yukulab.colorprogress.portal.ToriiPortalBlock
@@ -32,6 +33,8 @@ class ToriiPortalParticleClientGameTest : FabricClientGameTest {
         val originalFovEffect = context.computeOnClient(FailableFunction { it.options.fovEffectScale().get() })
         context.worldBuilder().create().use { world ->
             val entrance = BlockPos(0, 125, 0)
+            // The EAST gate gets its own site: placed on the NORTH gate's origin, its volume would overwrite that gate.
+            val entranceEast = entrance.east(EAST_GATE_OFFSET)
             world.server.runOnServer(
                 FailableConsumer { server ->
                     BossFightState.get(server).apply {
@@ -45,7 +48,7 @@ class ToriiPortalParticleClientGameTest : FabricClientGameTest {
                             ToriiStructure.RETURN_ANCHOR,
                             Direction.NORTH,
                         ),
-                        Triple<ServerLevel, BlockPos, Direction>(server.overworld(), entrance, Direction.EAST),
+                        Triple<ServerLevel, BlockPos, Direction>(server.overworld(), entranceEast, Direction.EAST),
                     )) {
                         for (pos in ToriiStructure.volumePositions(anchor, facing)) level.getChunkAt(pos)
                         check(ToriiStructure.place(level, anchor, facing))
@@ -72,12 +75,16 @@ class ToriiPortalParticleClientGameTest : FabricClientGameTest {
                     "return" to Direction.NORTH,
                     "entrance-east" to Direction.EAST,
                 )) {
-                    val anchor = if (scene == "return") ToriiStructure.RETURN_ANCHOR else entrance
+                    val anchor = when (scene) {
+                        "return" -> ToriiStructure.RETURN_ANCHOR
+                        "entrance-east" -> entranceEast
+                        else -> entrance
+                    }
                     for ((mode, mask, shaders) in modes) {
                         for (back in listOf(false, true)) {
                             val side = if (back) "back" else "front"
                             val label = "$scene-$mode-$side"
-                            val axis = facing.toYRot().let { y -> if (back) y + 180 else y }
+                            val axis = facing.opposite.toYRot().let { y -> if (back) y + 180 else y }
                             world.server.runOnServer(
                                 FailableConsumer { server ->
                                     val level =
@@ -90,12 +97,12 @@ class ToriiPortalParticleClientGameTest : FabricClientGameTest {
                                     ToriiStructure.portalPositions(anchor, facing).forEach {
                                         level.setBlockAndUpdate(it, Blocks.AIR.defaultBlockState())
                                     }
-                                    val stand = anchor.relative(facing, if (back) -11 else 10)
+                                    val camera = cameraPosition(anchor, facing, back)
                                     world.connection.serverPlayer.teleportTo(
                                         level,
-                                        stand.x + 0.5,
-                                        anchor.y - 0.12,
-                                        stand.z + 0.5,
+                                        camera.x,
+                                        camera.y,
+                                        camera.z,
                                         emptySet(),
                                         axis,
                                         0f,
@@ -124,7 +131,7 @@ class ToriiPortalParticleClientGameTest : FabricClientGameTest {
                                             ModBlocks.TORII_PORTAL.defaultBlockState().setValue(ToriiPortalBlock.FACING, facing),
                                         )
                                     }
-                                    check(ToriiStructure.hasPortal(level, anchor))
+                                    check(ToriiStructure.hasPortal(level, anchor, facing))
                                 },
                             )
                             context.waitTick()
@@ -172,7 +179,7 @@ class ToriiPortalParticleClientGameTest : FabricClientGameTest {
                                             ModBlocks.TORII_PORTAL.defaultBlockState().setValue(ToriiPortalBlock.FACING, facing),
                                         )
                                     }
-                                    check(ToriiStructure.hasPortal(level, anchor))
+                                    check(ToriiStructure.hasPortal(level, anchor, facing))
                                 },
                             )
                             for (assertion in listOf<() -> Unit>(
@@ -200,6 +207,21 @@ class ToriiPortalParticleClientGameTest : FabricClientGameTest {
             }
         }
         check(failures.isEmpty()) { "Torii visual failures:\n${failures.joinToString("\n")}" }
+    }
+
+    /**
+     * The camera stands [VIEW_DEPTH] blocks from the portal plane (the middle of the opening's block layer) on the
+     * opening's centre line, in front of the gate or behind it. The pixel projection below assumes exactly this.
+     */
+    private fun cameraPosition(anchor: BlockPos, facing: Direction, back: Boolean): Vec3 {
+        val width = facing.clockWise
+        val distance = if (back) -VIEW_DEPTH else VIEW_DEPTH
+        val center = Vec3.atCenterOf(anchor)
+        return Vec3(
+            center.x + width.stepX * 0.5 + facing.stepX * distance,
+            anchor.y - 0.12,
+            center.z + width.stepZ * 0.5 + facing.stepZ * distance,
+        )
     }
 
     private fun backdrop(level: ServerLevel, anchor: BlockPos, back: Boolean, facing: Direction) {
@@ -281,7 +303,7 @@ class ToriiPortalParticleClientGameTest : FabricClientGameTest {
     }
 
     private fun assertFrame(label: String, image: BufferedImage, back: Boolean, redExpected: Boolean) {
-        fun sample(x: Double, y: Double, depth: Double = 10.5): Rgb {
+        fun sample(x: Double, y: Double, depth: Double = VIEW_DEPTH): Rgb {
             val px = (image.width / 2.0 + (if (back) -1 else 1) * (1.0 - x) * focal(image) / depth).toInt()
             val py = (image.height / 2.0 + (1.5 - y) * focal(image) / depth).toInt()
             return Rgb.fromArgb(image.getRGB(px, py))
@@ -322,10 +344,10 @@ class ToriiPortalParticleClientGameTest : FabricClientGameTest {
     private fun focal(image: BufferedImage): Double = image.height / (2 * tan(Math.toRadians(30.0)))
 
     private fun projectedBox(image: BufferedImage, x0: Double, y0: Double, x1: Double, y1: Double): Box = Box(
-        (image.width / 2.0 + (x0 - 1.0) * focal(image) / 10.5).toInt(),
-        (image.height / 2.0 + (1.5 - y1) * focal(image) / 10.5).toInt(),
-        (image.width / 2.0 + (x1 - 1.0) * focal(image) / 10.5).toInt(),
-        (image.height / 2.0 + (1.5 - y0) * focal(image) / 10.5).toInt(),
+        (image.width / 2.0 + (x0 - 1.0) * focal(image) / VIEW_DEPTH).toInt(),
+        (image.height / 2.0 + (1.5 - y1) * focal(image) / VIEW_DEPTH).toInt(),
+        (image.width / 2.0 + (x1 - 1.0) * focal(image) / VIEW_DEPTH).toInt(),
+        (image.height / 2.0 + (1.5 - y0) * focal(image) / VIEW_DEPTH).toInt(),
     )
 
     private fun pixels(box: Box): List<Pair<Int, Int>> = (box.top..box.bottom).flatMap { y -> (box.left..box.right).map { x -> x to y } }
@@ -340,4 +362,9 @@ class ToriiPortalParticleClientGameTest : FabricClientGameTest {
     private val maxTintResidual = 5.0
 
     private val modes = listOf(Mode("vanilla", 0, false), Mode("locked", 0, true), Mode("unlocked", 65535, true))
+
+    private companion object {
+        const val VIEW_DEPTH = 10.5
+        const val EAST_GATE_OFFSET = 32
+    }
 }
