@@ -31,25 +31,26 @@ public abstract class GuiRendererGrayscaleMixin {
 		Minecraft minecraft = Minecraft.getInstance();
 		boolean coloredAfterBlur = minecraft.gui.screen() instanceof AltarScreen && start == firstDrawIndexAfterBlur;
 		int mask = coloredAfterBlur ? 0xFFFF : ClientUnlockState.INSTANCE.getEffectiveMask() & 0xFFFF;
-		if (!GuiGrayscalePass.canSeparateFrost(mask) || GuiItemMetadataPass.frostDraws().isEmpty()) {
+		if (!GuiGrayscalePass.canSeparateFrost(mask)) {
 			executeDrawRange(label, target, transforms, start, end);
 			return;
 		}
+		TraverseRange range = start == firstDrawIndexAfterBlur ? TraverseRange.AFTER_BLUR : TraverseRange.BEFORE_BLUR;
 		int cursor = start;
 		int calls = 0;
-		for (int frost : GuiItemMetadataPass.frostDraws()) {
-			if (frost < start || frost >= end) continue;
-			if (cursor < frost) {
-				executeDrawRange(label, target, transforms, cursor, frost);
+		for (var cut : GuiItemMetadataPass.boundaries().cuts(range, start, end)) {
+			if (cursor < cut.drawIndex()) {
+				executeDrawRange(label, target, transforms, cursor, cut.drawIndex());
 				calls++;
 			}
-			GuiItemMetadataPass.executeBefore(frost);
-			GuiGrayscalePass.accumulateFrostBoundary(mask);
-			executeDrawRange(label, target, transforms, frost, frost + 1);
-			calls++;
-			GuiItemMetadataPass.executeBefore(frost + 1);
-			GuiGrayscalePass.accumulateFrostBoundary(mask);
-			cursor = frost + 1;
+			// Each executeDrawRange has closed its RenderPass before metadata/target operations.
+			GuiItemMetadataPass.executeBefore(cut.drawIndex());
+			if (cut.operation() == net.yukulab.colorprogress.client.postprocess.GuiBoundaryPlan.Operation.FULL_SEGMENT) {
+				GuiGrayscalePass.accumulateFrostBoundary(mask);
+			} else {
+				GuiGrayscalePass.extractMetadataBoundary(mask);
+			}
+			cursor = cut.drawIndex();
 		}
 		if (cursor < end) {
 			executeDrawRange(label, target, transforms, cursor, end);

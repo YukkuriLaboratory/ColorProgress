@@ -67,6 +67,7 @@ class GrayscaleFreezeClientGameTest : FabricClientGameTest {
         val results = mutableListOf<CaseResult>()
         try {
             context.input.resizeWindow(854, 480)
+            setShaderState(context, ALL_UNLOCKED)
             context.worldBuilder().create().use { world ->
                 buildRoom(world)
                 context.waitTick()
@@ -82,6 +83,8 @@ class GrayscaleFreezeClientGameTest : FabricClientGameTest {
                 )
                 context.input.lookAt(BlockPos(0, 126, 6))
                 world.connection.waitForChunksRender()
+                // Joining a world receives the server mask again; keep the initial frozen bypass cold.
+                setShaderState(context, ALL_UNLOCKED)
 
                 // One real freeze hit so the hearts carry damage, as in the user report.
                 setFrozen(context, world, true)
@@ -93,6 +96,9 @@ class GrayscaleFreezeClientGameTest : FabricClientGameTest {
                     },
                 )
                 context.waitTicks(HURT_SETTLE_TICKS)
+
+                GuiDimMetadataFixture.run(context, world, ::setFrozen)
+                if (java.lang.Boolean.getBoolean("colorprogress.dimBaseline")) return
 
                 for ((maskName, mask) in MASKS) {
                     setShaderState(context, mask)
@@ -442,7 +448,7 @@ class GrayscaleFreezeClientGameTest : FabricClientGameTest {
         val inventoryStats = stats(context)
         println("ColorProgress freeze INVENTORY blur stats=$inventoryStats")
         check(
-            inventoryStats.boundaryFlushes() == 2 && inventoryStats.segmentClassifications() == 3 &&
+            inventoryStats.boundaryFlushes() == 3 && inventoryStats.segmentClassifications() == 3 &&
                 inventoryStats.accumulationComposites() == 1,
         )
         context.setScreen {
@@ -484,6 +490,15 @@ class GrayscaleFreezeClientGameTest : FabricClientGameTest {
         check(clientFreezeState(context).fullyFrozen)
         takeScreenshot(context, "freeze-boss-bypass")
         checkNoAddedWork(context, "boss-dimension-frozen")
+        val retained = stats(context).accumulationBytes()
+        context.setScreen { InventoryScreen(checkNotNull(Minecraft.getInstance().player)) }
+        context.waitForScreen(InventoryScreen::class.java)
+        context.waitTicks(3)
+        takeScreenshot(context, "freeze-boss-inventory-bypass")
+        checkNoAddedWork(context, "boss-dimension-inventory-frozen")
+        check(stats(context).accumulationBytes() == retained)
+        context.setScreen { null }
+        context.waitForScreen(null)
     }
 
     private fun checkNoAddedWork(context: ClientGameTestContext, label: String) {
@@ -491,6 +506,7 @@ class GrayscaleFreezeClientGameTest : FabricClientGameTest {
         println("ColorProgress freeze frame $label $s")
         check(
             s.boundaryFlushes() == 0 && s.segmentClassifications() == 0 && s.accumulationComposites() == 0 &&
+                s.metadataExtractions() == 0 && s.metadataHolePasses() == 0 &&
                 s.extraGuiDrawPasses() == 0 && s.boundaryMetadataPasses() == 0 && s.extraColorClears() == 0 &&
                 s.accumulationAllocations() == 0 && s.accumulationResizes() == 0,
         ) { "Unexpected extra work on bypass/no-frost frame: $label $s" }

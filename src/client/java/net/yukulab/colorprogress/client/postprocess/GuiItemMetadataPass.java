@@ -42,7 +42,8 @@ public final class GuiItemMetadataPass {
 	private static final StagedVertexBuffer VERTICES = new StagedVertexBuffer(() -> "ColorProgress GUI item metadata", 16384);
 	private static final Map<GuiElementRenderState, Integer> REGISTERED = new IdentityHashMap<>();
 	private static final Map<TraverseRange, List<ItemDraw>> DRAWS = new EnumMap<>(TraverseRange.class);
-	private static final List<Integer> FROST_DRAWS = new ArrayList<>();
+	private static final GuiBoundaryPlan BOUNDARIES = new GuiBoundaryPlan();
+	private static boolean warnedUnsupportedDimmer;
 	private static boolean warnedUnsupportedFreezeBlit;
 	private static int currentDrawIndex;
 	private static TraverseRange currentRange = TraverseRange.BEFORE_BLUR;
@@ -63,7 +64,7 @@ public final class GuiItemMetadataPass {
 		if (!ENABLED) return;
 		REGISTERED.clear();
 		DRAWS.clear();
-		FROST_DRAWS.clear();
+		BOUNDARIES.reset();
 		currentRange = TraverseRange.BEFORE_BLUR;
 	}
 
@@ -81,9 +82,8 @@ public final class GuiItemMetadataPass {
 		return ENABLED;
 	}
 
-	/** Absolute vanilla draw indices; hearts never introduce boundaries. */
-	public static List<Integer> frostDraws() {
-		return FROST_DRAWS;
+	public static GuiBoundaryPlan boundaries() {
+		return BOUNDARIES;
 	}
 
 	public static void onElementMeshed(GuiElementRenderState element, int drawIndex) {
@@ -100,7 +100,15 @@ public final class GuiItemMetadataPass {
 				return;
 			}
 			ordinal = DyeColor.LIGHT_BLUE.ordinal();
-			if (element.pipeline() == GuiFreezePipelines.FROST && !FROST_DRAWS.contains(drawIndex)) FROST_DRAWS.add(drawIndex);
+			if (element.pipeline() == GuiFreezePipelines.FROST) BOUNDARIES.addFrost(currentRange, drawIndex);
+		}
+		if (element.pipeline() == GuiDimmerPipeline.DIMMER) {
+			if (element instanceof ColoredRectangleRenderState) {
+				BOUNDARIES.addDimmer(currentRange, drawIndex);
+			} else if (!warnedUnsupportedDimmer) {
+				LogUtils.getLogger().warn("ColorProgress: unsupported dimmer GUI state {}; using ordinary metadata rules", element.getClass().getName());
+				warnedUnsupportedDimmer = true;
+			}
 		}
 		if (ordinal == null) {
 			RenderPipeline clear = element instanceof ColoredRectangleRenderState ? CLEAR_RECT
