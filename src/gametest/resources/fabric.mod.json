@@ -52,6 +52,7 @@
 			"net.yukulab.colorprogress.TallSeagrassClientGameTest",
 			"net.yukulab.colorprogress.PluralCropBlockColorClientGameTest",
 			"net.yukulab.colorprogress.WheatStageConsistencyClientGameTest",
+			"net.yukulab.colorprogress.HeldBlockItemColorClientGameTest",
 			"net.yukulab.colorprogress.WaterloggedBigDripleafClientGameTest",
 			"net.yukulab.colorprogress.WorldgenDripleafClientGameTest",
 			"net.yukulab.colorprogress.WallMountAndPlantColorClientGameTest",

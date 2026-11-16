@@ -1,0 +1,91 @@
+package net.yukulab.colorprogress.client.compat;
+
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.world.item.ItemStack;
+import net.yukulab.colorprogress.client.render.ItemColorIdHolder;
+import net.yukulab.colorprogress.color.ColorLookup;
+import net.yukulab.colorprogress.iris.IrisShaderPackConfig;
+import net.yukulab.colorprogress.iris.ShaderIdMapKt;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Iris resolves a {@code BlockItem}'s {@code currentRenderedItemId} from its block (wheat_seeds renders as
+ * the YELLOW wheat crop) and leaves unassigned items to HSV fallback, so held, dropped and framed items could
+ * disagree with the GUI. While the ColorProgress pack is active this replaces the id with the item's own
+ * {@link ColorLookup} color, as the GUI uses; other packs keep their own item ids.
+ */
+public final class IrisItemColorCompat {
+	private static final Logger LOGGER = LoggerFactory.getLogger(IrisItemColorCompat.class);
+	private static final MethodType PACK_NAME_TYPE = MethodType.methodType(String.class);
+	private static final MethodType PACK_IN_USE_TYPE = MethodType.methodType(boolean.class);
+	private static boolean unavailable = !FabricLoader.getInstance().isModLoaded("iris");
+	private static MethodHandle setCurrentRenderedItem;
+	private static MethodHandle getCurrentPackName;
+	private static MethodHandle isPackInUseQuick;
+
+	private IrisItemColorCompat() { }
+
+	public static int colorIdFor(ItemStack stack) {
+		if (stack.isEmpty() || !isColorProgressPackActive()) {
+			return ItemColorIdHolder.NONE;
+		}
+		return ShaderIdMapKt.colorId(ColorLookup.INSTANCE.colorOf(stack));
+	}
+
+	public static void applyCurrentRenderedItem(int colorId) {
+		if (colorId == ItemColorIdHolder.NONE || !resolve()) {
+			return;
+		}
+		try {
+			setCurrentRenderedItem.invokeExact(colorId);
+		} catch (Throwable throwable) {
+			disable("Unable to set the Iris rendered item id", throwable);
+		}
+	}
+
+	private static boolean isColorProgressPackActive() {
+		if (!resolve()) {
+			return false;
+		}
+		try {
+			return (boolean) isPackInUseQuick.invokeExact()
+				&& IrisShaderPackConfig.PACK_NAME.equals((String) getCurrentPackName.invokeExact());
+		} catch (Throwable throwable) {
+			disable("Unable to read the active Iris shader pack", throwable);
+			return false;
+		}
+	}
+
+	private static boolean resolve() {
+		if (unavailable) {
+			return false;
+		}
+		if (setCurrentRenderedItem != null) {
+			return true;
+		}
+		try {
+			MethodHandles.Lookup lookup = MethodHandles.publicLookup();
+			Class<?> iris = Class.forName("net.irisshaders.iris.Iris");
+			Class<?> state = Class.forName("net.irisshaders.iris.uniforms.CapturedRenderingState");
+			Object instance = lookup.findStaticGetter(state, "INSTANCE", state).invoke();
+			getCurrentPackName = lookup.findStatic(iris, "getCurrentPackName", PACK_NAME_TYPE);
+			isPackInUseQuick = lookup.findStatic(iris, "isPackInUseQuick", PACK_IN_USE_TYPE);
+			setCurrentRenderedItem = lookup
+				.findVirtual(state, "setCurrentRenderedItem", MethodType.methodType(void.class, int.class))
+				.bindTo(instance);
+			return true;
+		} catch (Throwable throwable) {
+			disable("Iris rendering state is unavailable", throwable);
+			return false;
+		}
+	}
+
+	private static void disable(String message, Throwable throwable) {
+		unavailable = true;
+		LOGGER.warn("{}; held and dropped item colors fall back to Iris", message, throwable);
+	}
+}
