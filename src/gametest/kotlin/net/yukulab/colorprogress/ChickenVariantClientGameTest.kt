@@ -4,6 +4,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext
 import net.minecraft.client.gui.screens.TitleScreen
 import net.minecraft.core.BlockPos
+import net.minecraft.world.effect.MobEffectInstance
+import net.minecraft.world.effect.MobEffects
 import net.minecraft.world.item.DyeColor
 import net.minecraft.world.level.GameType
 import net.minecraft.world.level.block.Blocks
@@ -29,6 +31,8 @@ class ChickenVariantClientGameTest : FabricClientGameTest {
                     server.commands.performPrefixedCommand(source, "gamerule minecraft:advance_time false")
                     val player = world.connection.serverPlayer
                     player.setGameMode(GameType.SPECTATOR)
+                    // Freshly loaded room edges can still have dark skylight; measure coat ownership, not lighting arrival.
+                    player.addEffect(MobEffectInstance(MobEffects.NIGHT_VISION, -1, 0, true, false, false))
                     for ((index, fixture) in FIXTURES.withIndex()) {
                         val origin = index * 16
                         val white = Blocks.CONCRETE.white().defaultBlockState()
@@ -79,6 +83,7 @@ class ChickenVariantClientGameTest : FabricClientGameTest {
                     )
                     context.waitTick()
                     world.connection.waitForClientboundPackets()
+                    context.waitTicks(5)
                     context.input.lookAt(BlockPos(origin, 65, 0))
                     world.connection.waitForChunksRender()
                     setShaderState(context, 65535)
@@ -106,7 +111,7 @@ class ChickenVariantClientGameTest : FabricClientGameTest {
                             println("ColorProgress chicken variant evidence: $evidence")
                             if (passed < pixels.size * 9 / 10) failures += evidence
                         }
-                        checkGroup("body", body, dye == if (fixture.variant == "warm") DyeColor.ORANGE else DyeColor.GRAY)
+                        checkGroup("body", body, dye == if (fixture.variant == "warm") DyeColor.ORANGE else DyeColor.PURPLE)
                         if (!fixture.baby) checkGroup("wattle", wattle, dye == DyeColor.RED)
                     }
                 }
@@ -153,6 +158,7 @@ class ChickenVariantClientGameTest : FabricClientGameTest {
             "red" to DyeColor.RED,
             "brown" to DyeColor.BROWN,
             "pink" to DyeColor.PINK,
+            "purple" to DyeColor.PURPLE,
             "black" to DyeColor.BLACK,
         )
     }

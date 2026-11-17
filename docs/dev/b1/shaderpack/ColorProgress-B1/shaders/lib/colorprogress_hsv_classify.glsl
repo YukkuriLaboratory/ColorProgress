@@ -9,6 +9,8 @@ const float HUE_NO_MATCH = 0.070;
 const int GREEN_DYE_ID = 13;
 const vec3 LILY_PAD_COLOR = vec3(0.1255, 0.5020, 0.1882);
 const int PINK_DYE_ID = 6;
+const int GRAY_DYE_ID = 7;
+const float GRAY_MAX_SATURATION = 0.16;
 // Measured lit foliage/grass and cherry petals; windows stay unchanged.
 const vec3 FOLIAGE_HSV = vec3(89.0 / 360.0, 0.64, 1.0);
 const vec3 GRASS_HSV = vec3(94.0 / 360.0, 0.40, 1.0);
@@ -80,13 +82,14 @@ void considerAnchor(vec3 hsv, vec3 anchor, int dyeId, inout float bestDistance, 
     }
 }
 
-float unlockedHueWeight(vec3 hsv) {
+int nearestDye(vec3 hsv, bool chromaticOnly) {
     float bestDistance = 2.0;
     vec3 bestAnchor = vec3(0.0);
     int bestDyeId = 0;
     for (int dyeId = 0; dyeId < DYE_COLOR_COUNT; ++dyeId) {
         vec3 dyeHsv = rgbToHsv(DYE_COLORS[dyeId]);
-        if (dyeHsv.y < MIN_SATURATION) {
+        // Only the GRAY fallback excludes neutral dyes; ordinary nearest-anchor decisions stay unchanged.
+        if (dyeHsv.y < MIN_SATURATION || (chromaticOnly && (dyeId == 0 || dyeId == GRAY_DYE_ID || dyeId == 8 || dyeId == 15))) {
             continue;
         }
 
@@ -108,7 +111,10 @@ float unlockedHueWeight(vec3 hsv) {
     considerAnchor(hsv, BLONDE_HSV, 4, bestDistance, bestAnchor, bestDyeId);
     considerAnchor(hsv, PEACH_HSV, 1, bestDistance, bestAnchor, bestDyeId);
     considerAnchor(hsv, PIG_PINK_HSV, PINK_DYE_ID, bestDistance, bestAnchor, bestDyeId);
-    if (!isUnlocked(bestDyeId)) return 0.0;
+    return bestDyeId;
+}
+
+float dyeHueWeight(vec3 hsv, int bestDyeId) {
     float weight = anchorWeight(hsv, rgbToHsv(DYE_COLORS[bestDyeId]));
     if (bestDyeId == 14) {
         weight = max(weight, anchorWeight(hsv, MUTED_RED_HSV));
@@ -127,6 +133,22 @@ float unlockedHueWeight(vec3 hsv) {
         weight = max(weight, anchorWeight(hsv, PIG_PINK_HSV));
     }
     return weight;
+}
+
+// Transfer ownership, not response strength: merely fading GRAY's weight leaves
+// blue-gray body centers permanently gray until the all-colors bypass. Keeping
+// the original response also matches HEAD when GRAY and the chromatic owner are
+// both unlocked. The near-neutral side retains its previous GRAY behavior.
+float unlockedHueWeight(vec3 hsv) {
+    int dyeId = nearestDye(hsv, false);
+    float weight = dyeHueWeight(hsv, dyeId);
+    if (dyeId != GRAY_DYE_ID) return isUnlocked(dyeId) ? weight : 0.0;
+    float chromaticShare = smoothstep(GRAY_MAX_SATURATION, GRAY_MAX_SATURATION + 0.08, hsv.y);
+    float grayUnlocked = isUnlocked(GRAY_DYE_ID) ? 1.0 : 0.0;
+    if (chromaticShare == 0.0) return weight * grayUnlocked;
+    int chromaticDyeId = nearestDye(hsv, true);
+    float chromaticUnlocked = isUnlocked(chromaticDyeId) ? 1.0 : 0.0;
+    return weight * mix(grayUnlocked, chromaticUnlocked, chromaticShare);
 }
 
 // Hue/saturation/value are judged on the pre-lightmap texture color so unlocked

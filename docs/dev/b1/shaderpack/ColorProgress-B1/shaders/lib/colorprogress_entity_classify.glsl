@@ -35,7 +35,10 @@ bool colorprogressApplyFarmAnimal(int entity, vec4 unlit, inout vec4 color) {
         } else if (hue >= 8.0 && hue <= 55.0 && hsv.y >= 0.30) {
             dye = 1;
         } else if (hue >= 230.0 && hue <= 310.0 && hsv.y >= 0.10 && hsv.y <= 0.38) {
-            dye = 7;
+            // Cold feathers are lavender (h256-283), midway between BLUE (h232) and
+            // PURPLE (h278). GRAY ownership kept that tint once gray was unlocked and
+            // read as blue; PURPLE ownership keeps it gray until purple is unlocked.
+            dye = 10;
         }
     }
     if (dye < 0) return false;

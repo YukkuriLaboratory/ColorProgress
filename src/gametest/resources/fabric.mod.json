@@ -88,6 +88,8 @@
 			"net.yukulab.colorprogress.PigSkinColorClientGameTest",
 			"net.yukulab.colorprogress.FarmAnimalVariantClientGameTest",
 			"net.yukulab.colorprogress.ChickenVariantClientGameTest",
+			"net.yukulab.colorprogress.EntityBlueLeakClientGameTest",
+      "net.yukulab.colorprogress.GrayAnchorGuiClientGameTest",
 			"net.yukulab.colorprogress.GrayscaleFreezeClientGameTest"
 		]
 	},
