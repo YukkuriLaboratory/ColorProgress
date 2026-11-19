@@ -50,6 +50,12 @@ void main() {
     int id = colorprogressId;
 #endif
 #ifdef COLORPROGRESS_SOURCE_FARM_ANIMAL
+    // Boats render no item, so currentRenderedItemId is stale for them; their entity id carries the
+    // dye of the boat item (same classification and overrides) and takes precedence over the HSV guess.
+    if (entityId >= COLORPROGRESS_ENTITY_COLOR_ID_BASE &&
+        entityId < COLORPROGRESS_ENTITY_COLOR_ID_BASE + COLORPROGRESS_COLOR_COUNT) {
+        id = COLORPROGRESS_COLOR_ID_BASE + (entityId - COLORPROGRESS_ENTITY_COLOR_ID_BASE);
+    }
     // Equipment/items keep their explicit item classification; species ownership
     // applies only to unclassified entity model fragments.
     bool classifiedItem = id == COLORPROGRESS_ALTAR_ID ||

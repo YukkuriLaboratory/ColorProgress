@@ -3,6 +3,8 @@
 const int COLORPROGRESS_COW_ID = 30001;
 const int COLORPROGRESS_PIG_ID = 30002;
 const int COLORPROGRESS_CHICKEN_ID = 30003;
+// Entities owned by one dye (boats take their item's color): entity.properties assigns 40000 + dye ordinal.
+const int COLORPROGRESS_ENTITY_COLOR_ID_BASE = 40000;
 
 // Judge the coat hue on the pre-lightmap color (`unlit`) so dark lighting keeps
 // unlocked colors; the grayscale replacement still blends into the lit color.

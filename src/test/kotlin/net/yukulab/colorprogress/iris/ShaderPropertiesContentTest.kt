@@ -4,10 +4,12 @@ import net.minecraft.SharedConstants
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.resources.Identifier
 import net.minecraft.server.Bootstrap
+import net.minecraft.world.item.BoatItem
 import net.minecraft.world.item.DyeColor
 import net.yukulab.colorprogress.color.ColorClassifier
 import net.yukulab.colorprogress.color.ColorLookup
 import net.yukulab.colorprogress.color.ColorOverrides
+import net.yukulab.colorprogress.color.ColorSource
 import net.yukulab.colorprogress.color.CuratedColorMap
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -106,6 +108,110 @@ class ShaderPropertiesContentTest {
             )
         } finally {
             ColorOverrides.remove(soulCampfire, directory.resolve("overrides.toml"))
+            ColorOverrides.applySynced(emptyMap())
+            ColorLookup.invalidateCache()
+        }
+    }
+
+    @Test
+    fun `boat entities take the dye of their boat item for every boat and raft`() {
+        // Given
+        assertTrue(ColorOverrides.entries().isEmpty())
+        val boats = listOf("birch_boat", "birch_chest_boat", "oak_boat", "spruce_chest_boat", "bamboo_raft", "bamboo_chest_raft")
+            .map(Identifier::withDefaultNamespace)
+        // When
+        val actual = boatEntityPropertyEntries()
+        val content = renderEntityPropertiesFile()
+        // Then
+        for (boat in boats) {
+            assertTrue(BuiltInRegistries.ENTITY_TYPE.containsKey(boat), "$boat is an entity type")
+            assertEquals(ColorLookup.colorOf(BuiltInRegistries.ITEM.getValue(boat)), actual[boat], "$boat")
+        }
+        assertEquals(DyeColor.BROWN, actual[Identifier.withDefaultNamespace("birch_boat")])
+        assertEquals(DyeColor.GREEN, actual[Identifier.withDefaultNamespace("bamboo_raft")])
+        assertTrue(
+            content.lineSequence().any {
+                it.startsWith("entity.${entityColorId(DyeColor.BROWN)}=") && it.contains("minecraft:birch_boat")
+            },
+        )
+        assertTrue(content.lines().contains("entity.30003=minecraft:chicken"))
+        val identifiers = content.lines().filter { it.startsWith("entity.4") }.flatMap { it.substringAfter('=').split(' ') }
+        assertEquals(identifiers.size, identifiers.toSet().size)
+    }
+
+    @Test
+    fun `boat entity entries cover every registered boat item including the gray default`() {
+        // Given
+        assertTrue(ColorOverrides.entries().isEmpty())
+        val boatItems = BuiltInRegistries.ITEM.keySet()
+            .filter { BuiltInRegistries.ITEM.getValue(it) is BoatItem }
+            .toSet()
+        // When
+        val actual = boatEntityPropertyEntries()
+        val content = renderEntityPropertiesFile()
+        // Then
+        assertEquals(boatItems, actual.keys)
+        assertTrue(boatItems.size >= 22, "expected every boat, chest boat and raft, got ${boatItems.size}")
+        for (boat in boatItems) {
+            assertEquals(ColorLookup.colorOf(BuiltInRegistries.ITEM.getValue(boat)), actual[boat], "$boat")
+        }
+        val poplarBoat = Identifier.withDefaultNamespace("poplar_boat")
+        assertEquals(ColorSource.Kind.DEFAULT, ColorLookup.resolveSource(poplarBoat).kind)
+        assertEquals(DyeColor.GRAY, actual[poplarBoat])
+        assertTrue(
+            content.lineSequence().any {
+                it.startsWith("entity.${entityColorId(DyeColor.GRAY)}=") &&
+                    it.substringAfter('=').split(' ').contains(poplarBoat.toString())
+            },
+        )
+        val identifiers = content.lines().filter { it.startsWith("entity.4") }.flatMap { it.substringAfter('=').split(' ') }
+        assertEquals(boatItems.map(Identifier::toString).toSet(), identifiers.toSet())
+    }
+
+    @Test
+    fun `boat entity returns to its default color when the override is removed`() {
+        // Given
+        val poplarBoat = Identifier.withDefaultNamespace("poplar_boat")
+        ColorOverrides.set(poplarBoat, DyeColor.YELLOW, directory.resolve("overrides.toml"))
+        try {
+            assertEquals(DyeColor.YELLOW, boatEntityPropertyEntries()[poplarBoat])
+            // When
+            ColorOverrides.remove(poplarBoat, directory.resolve("overrides.toml"))
+            ColorLookup.invalidateCache()
+            // Then
+            assertEquals(DyeColor.GRAY, boatEntityPropertyEntries()[poplarBoat])
+        } finally {
+            ColorOverrides.applySynced(emptyMap())
+            ColorLookup.invalidateCache()
+        }
+    }
+
+    @Test
+    fun `boat entity override follows the boat item override`() {
+        // Given
+        val birchBoat = Identifier.withDefaultNamespace("birch_boat")
+        assertEquals(DyeColor.BROWN, boatEntityPropertyEntries()[birchBoat])
+        ColorOverrides.set(birchBoat, DyeColor.YELLOW, directory.resolve("overrides.toml"))
+        try {
+            // When
+            val entries = boatEntityPropertyEntries()
+            val content = renderEntityPropertiesFile()
+            // Then
+            assertEquals(DyeColor.YELLOW, entries[birchBoat])
+            assertEquals(DyeColor.BROWN, entries[Identifier.withDefaultNamespace("birch_chest_boat")])
+            assertTrue(
+                content.lineSequence().any {
+                    it.startsWith("entity.${entityColorId(DyeColor.YELLOW)}=") && it.contains(birchBoat.toString())
+                },
+            )
+            assertTrue(
+                content.lineSequence().none {
+                    it.startsWith("entity.${entityColorId(DyeColor.BROWN)}=") &&
+                        it.substringAfter('=').split(' ').contains(birchBoat.toString())
+                },
+            )
+        } finally {
+            ColorOverrides.remove(birchBoat, directory.resolve("overrides.toml"))
             ColorOverrides.applySynced(emptyMap())
             ColorLookup.invalidateCache()
         }

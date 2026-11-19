@@ -2,6 +2,7 @@ package net.yukulab.colorprogress
 
 import net.fabricmc.loader.api.FabricLoader
 import net.yukulab.colorprogress.iris.renderBlockPropertiesFile
+import net.yukulab.colorprogress.iris.renderEntityPropertiesFile
 import net.yukulab.colorprogress.iris.renderItemPropertiesFile
 import net.yukulab.colorprogress.iris.writeIfChanged
 import org.slf4j.LoggerFactory
@@ -18,7 +19,8 @@ object ShaderPropertiesHook {
         try {
             val blocksChanged = writeIfChanged(shaders.resolve("block.properties"), renderBlockPropertiesFile())
             val itemsChanged = writeIfChanged(shaders.resolve("item.properties"), renderItemPropertiesFile())
-            if (blocksChanged || itemsChanged) IrisReloader.requestReload()
+            val entitiesChanged = writeIfChanged(shaders.resolve("entity.properties"), renderEntityPropertiesFile())
+            if (blocksChanged || itemsChanged || entitiesChanged) IrisReloader.requestReload()
         } catch (exception: IOException) {
             logger.warn("Unable to regenerate the ColorProgress shader properties", exception)
         }
