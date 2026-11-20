@@ -1,0 +1,15 @@
+{
+	"required": false,
+	"package": "net.yukulab.colorprogress.mixin.iris",
+	"compatibilityLevel": "JAVA_25",
+	"plugin": "net.yukulab.colorprogress.client.compat.IrisCompatMixinPlugin",
+	"client": [
+		"ShaderCreatorLeashMixin",
+		"ExtendedBlockModelSubmitMixin",
+		"IndigoBlockModelBuildMixin",
+		"SodiumBlockModelBuildMixin"
+	],
+	"injectors": {
+		"defaultRequire": 0
+	}
+}

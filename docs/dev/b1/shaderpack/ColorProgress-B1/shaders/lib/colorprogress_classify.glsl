@@ -4,6 +4,11 @@ const int COLORPROGRESS_ALTAR_ID = 10001;
 const int COLORPROGRESS_COLOR_ID_BASE = 20000;
 const int COLORPROGRESS_COLOR_COUNT = 16;
 
+// Real color ids only: unregistered (-1/65535), reset (0) and Iris's block-item id (1) are not colors.
+bool colorprogressIsColorId(int id) {
+    return id >= COLORPROGRESS_COLOR_ID_BASE && id < COLORPROGRESS_COLOR_ID_BASE + COLORPROGRESS_COLOR_COUNT;
+}
+
 bool colorprogressIsUnlocked(int dyeId) {
     return (UNLOCKED_MASK & (1 << dyeId)) != 0;
 }

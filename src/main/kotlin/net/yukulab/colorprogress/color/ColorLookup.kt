@@ -92,7 +92,9 @@ object ColorLookup {
         }
     }
 
-    fun resolveSource(id: Identifier): ColorSource {
+    fun resolveSource(blockOrItemId: Identifier): ColorSource {
+        // A wall head drops the head item: resolve it as that item so wall and floor heads share one color.
+        val id = EntityColorBindings.colorKey(blockOrItemId)
         ColorOverrides.colorFor(id)?.let { return ColorSource(it, ColorSource.Kind.OVERRIDE) }
         CuratedColorMap[id]?.let { return ColorSource(it, ColorSource.Kind.CURATED) }
         ColorClassifier.classifyOrNull(id)?.let { return ColorSource(it, ColorSource.Kind.CLASSIFIER) }
