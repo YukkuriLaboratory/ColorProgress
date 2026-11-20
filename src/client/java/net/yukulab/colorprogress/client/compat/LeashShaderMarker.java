@@ -10,13 +10,17 @@ import org.slf4j.LoggerFactory;
  * The vanilla leash string is drawn by a Basic program without entity or item ids. The pack's fragment source
  * carries {@link #UNMARKED}; only while Iris compiles the program named {@value #LEASH_PROGRAM} it is rewritten
  * to the lead's color id, so every other Basic program (lines, debug shapes, shadows) stays on the HSV guess.
- * The id is resolved like the {@code leash_knot} entry of {@code entity.properties}, which moves with the lead's
- * color, so a changed assignment reloads the pack and recompiles the leash with it.
+ *
+ * <p>The id is baked into the compiled program, so the id it was compiled with is remembered:
+ * {@link #isStale()} tells the sync handler that the lead's color changed since, even when no shader property
+ * file changed (the leash knot in {@code entity.properties} may already hold the new color).
  */
 public final class LeashShaderMarker {
 	public static final String LEASH_PROGRAM = "leash";
 	public static final String UNMARKED = "const int COLORPROGRESS_LEASH_COLOR_ID = -1;";
+	public static final int NONE = -1;
 	private static final Logger LOGGER = LoggerFactory.getLogger(LeashShaderMarker.class);
+	private static volatile int compiledColorId = NONE;
 	private static boolean warned;
 
 	private LeashShaderMarker() { }
@@ -32,10 +36,28 @@ public final class LeashShaderMarker {
 			}
 			return fragment;
 		}
-		return mark(fragment, ShaderIdMapKt.colorId(ColorLookup.INSTANCE.resolveSource(EntityColorBindings.INSTANCE.getLEASH_ITEM()).getColor()));
+		int colorId = expectedColorId();
+		compiledColorId = colorId;
+		return mark(fragment, colorId);
 	}
 
 	public static String mark(String fragment, int colorId) {
 		return fragment.replace(UNMARKED, "const int COLORPROGRESS_LEASH_COLOR_ID = " + colorId + ";");
+	}
+
+	/** The color id the leash must currently be compiled with: the lead's resolved color. */
+	public static int expectedColorId() {
+		return ShaderIdMapKt.colorId(ColorLookup.INSTANCE.resolveSource(EntityColorBindings.INSTANCE.getLEASH_ITEM()).getColor());
+	}
+
+	/** Whether a compiled leash program carries a color other than the lead's current one. */
+	public static boolean isStale() {
+		int compiled = compiledColorId;
+		return compiled != NONE && compiled != expectedColorId();
+	}
+
+	/** Forgets the compiled id; the next compilation of the leash program records it again. */
+	public static void forgetCompiled() {
+		compiledColorId = NONE;
 	}
 }

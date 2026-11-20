@@ -1,7 +1,11 @@
 package net.yukulab.colorprogress.mixin.iris;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.sugar.Local;
+import java.util.List;
 import net.fabricmc.fabric.api.client.renderer.v1.render.submit.ExtendedBlockModelSubmit;
+import net.minecraft.client.renderer.feature.FeatureFrameContext;
 import net.yukulab.colorprogress.client.compat.IrisEntityColorCompat;
 import net.yukulab.colorprogress.client.render.DyeEntityIdHolder;
 import org.spongepowered.asm.mixin.Mixin;
@@ -9,9 +13,19 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Indigo variant of {@link SodiumBlockModelBuildMixin}: sets the remembered dye-owned entity id while each submit is built. */
+/** Indigo variant of {@link SodiumBlockModelBuildMixin}. */
 @Mixin(targets = "net.fabricmc.fabric.impl.client.indigo.renderer.render.ExtendedBlockModelFeatureRenderer")
 public abstract class IndigoBlockModelBuildMixin {
+	@WrapMethod(method = "buildGroup", require = 0)
+	private void colorprogress$scopeIrisIds(FeatureFrameContext context, List<ExtendedBlockModelSubmit> submits, Operation<Void> original) {
+		IrisEntityColorCompat.Saved scope = IrisEntityColorCompat.beginBuild();
+		try {
+			original.call(context, submits);
+		} finally {
+			IrisEntityColorCompat.endBuild(scope);
+		}
+	}
+
 	@Inject(
 		method = "buildGroup",
 		at = @At(
@@ -23,10 +37,5 @@ public abstract class IndigoBlockModelBuildMixin {
 	)
 	private void colorprogress$applyDyeEntityId(CallbackInfo ci, @Local ExtendedBlockModelSubmit submit) {
 		IrisEntityColorCompat.applyForBuild(((DyeEntityIdHolder) (Object) submit).colorprogress$dyeEntityId());
-	}
-
-	@Inject(method = "buildGroup", at = @At("RETURN"), require = 0)
-	private void colorprogress$clearDyeEntityId(CallbackInfo ci) {
-		IrisEntityColorCompat.applyForBuild(0);
 	}
 }

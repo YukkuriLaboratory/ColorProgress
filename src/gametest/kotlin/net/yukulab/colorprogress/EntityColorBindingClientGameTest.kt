@@ -61,6 +61,7 @@ class EntityColorBindingClientGameTest : FabricClientGameTest {
         val minPixels: Int = MIN_PART_PIXELS,
         val client: (Minecraft) -> Unit = {},
         val settleTicks: Int = 0,
+        val accept: (Int) -> Boolean = { true },
         val spawn: (Env) -> Unit,
     )
 
@@ -188,6 +189,14 @@ class EntityColorBindingClientGameTest : FabricClientGameTest {
             }
             for (target in view.targets) for (stage in target.stages) spawn(stage)
             val parts = separate(collected)
+            for (part in parts) {
+                println("ColorProgress entity color evidence: ${part.label} owned pixels=${part.xs.size}")
+                if (part.xs.size <
+                    part.stage.minPixels
+                ) {
+                    failures += "${part.label}: too few owned pixels ${part.xs.size} < ${part.stage.minPixels}"
+                }
+            }
 
             // Defaults: every bound item resolves to the gray default.
             val defaults = view.targets.associateWith { DyeColor.GRAY }
@@ -310,6 +319,7 @@ class EntityColorBindingClientGameTest : FabricClientGameTest {
                 val after = Rgb.fromArgb(current.getRGB(x, y))
                 if (after.channelSpread < COLORED) continue
                 if (Rgb.fromArgb(previous.getRGB(x, y)).maxChannelDifference(after) < CHANGED) continue
+                if (!stage.accept(current.getRGB(x, y))) continue
                 xs += x
                 ys += y
                 baseline += current.getRGB(x, y)
@@ -318,18 +328,27 @@ class EntityColorBindingClientGameTest : FabricClientGameTest {
         return Part(target, stage, xs.toIntArray(), ys.toIntArray(), baseline.toIntArray())
     }
 
-    /** Drops the pixels claimed by more than one part: where a later part covers an earlier one the owner is ambiguous. */
+/**
+     * Gives every pixel to one part. Within a target the later stage wins, because it is drawn over (or is the
+     * item inside) the earlier one; a pixel shared by different targets is ambiguous and dropped from both.
+     */
     private fun separate(parts: List<Part>): List<Part> {
+        fun key(part: Part, i: Int) = part.ys[i] * 100_000 + part.xs[i]
+        val owned = parts.map { part ->
+            val later = parts.dropWhile { it !== part }.drop(1).filter { it.target === part.target }
+            val covered = later.flatMapTo(HashSet()) { other -> other.xs.indices.map { key(other, it) } }
+            part to part.xs.indices.filter { key(part, it) !in covered }
+        }
         val claims = HashMap<Int, Int>()
-        for (part in parts) for (i in part.xs.indices) claims.merge(part.ys[i] * 100_000 + part.xs[i], 1, Int::plus)
-        return parts.map { part ->
-            val keep = part.xs.indices.filter { claims.getValue(part.ys[it] * 100_000 + part.xs[it]) == 1 }
+        for ((part, keep) in owned) for (i in keep) claims.merge(key(part, i), 1, Int::plus)
+        return owned.map { (part, keep) ->
+            val unique = keep.filter { claims.getValue(key(part, it)) == 1 }
             Part(
                 part.target,
                 part.stage,
-                keep.map { part.xs[it] }.toIntArray(),
-                keep.map { part.ys[it] }.toIntArray(),
-                keep.map { part.baseline[it] }.toIntArray(),
+                unique.map { part.xs[it] }.toIntArray(),
+                unique.map { part.ys[it] }.toIntArray(),
+                unique.map { part.baseline[it] }.toIntArray(),
             )
         }
     }
@@ -395,6 +414,10 @@ class EntityColorBindingClientGameTest : FabricClientGameTest {
         const val KEEP_RATIO = 0.9
         const val GRAY_RATIO = 0.1
         const val OWN_KEEP_RATIO = 0.7
+
+        // Packed map color of COLOR_RED at normal brightness.
+        val MAP_COLOR = net.minecraft.world.level.material.MapColor.COLOR_RED
+            .getPackedId(net.minecraft.world.level.material.MapColor.Brightness.NORMAL)
 
         fun bit(dye: DyeColor) = 1 shl dye.ordinal
 
@@ -586,12 +609,33 @@ class EntityColorBindingClientGameTest : FabricClientGameTest {
                         follows("empty") { e ->
                             e.level.addFreshEntity(GlowItemFrame(e.level, BlockPos(e.cx + 3, 66, 3), Direction.NORTH))
                         },
-                        Stage("map", Role.INDEPENDENT, minPixels = 0) { e ->
-                            val frame = e.level.getEntitiesOfClass(
-                                GlowItemFrame::class.java,
-                                net.minecraft.world.phys.AABB(BlockPos(e.cx + 3, 66, 3)).inflate(1.0),
-                            ).first()
-                            frame.setItem(ItemStack(net.minecraft.world.item.Items.FILLED_MAP), false)
+                        Stage(
+                            "map",
+                            Role.INDEPENDENT,
+                            // A framed map hides the frame behind it, so it sits in a frame of its own and only its red pixels count.
+                            accept = { argb -> Rgb.fromArgb(argb).let { it.red > it.green + 70 && it.red > it.blue + 70 } },
+                            // The client may not have received the map yet; give it the same chromatic colors.
+                            client = { client ->
+                                val level = client.level
+                                val id = level?.entitiesForRendering()?.filterIsInstance<GlowItemFrame>()
+                                    ?.firstNotNullOfOrNull { it.item.get(net.minecraft.core.component.DataComponents.MAP_ID) }
+                                if (level != null && id != null) {
+                                    val data = net.minecraft.world.level.saveddata.maps.MapItemSavedData.createForClient(
+                                        0,
+                                        false,
+                                        level.dimension(),
+                                    )
+                                    data.colors.fill(MAP_COLOR)
+                                    level.overrideMapData(id, data)
+                                    client.mapTextureManager.update(id, data)
+                                }
+                            },
+                        ) { e ->
+                            val map = net.minecraft.world.item.MapItem.create(e.level, e.cx, 0, 0, false, false)
+                            net.minecraft.world.item.MapItem.getSavedData(map, e.level)?.colors?.fill(MAP_COLOR)
+                            val frame = GlowItemFrame(e.level, BlockPos(e.cx + 2, 66, 3), Direction.NORTH)
+                            frame.setItem(map, false)
+                            e.level.addFreshEntity(frame)
                         },
                     ),
                 ),
