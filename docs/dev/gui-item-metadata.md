@@ -60,3 +60,13 @@ Minecraft 26.3 frost and frozen-heart identity tags reuse this metadata path wit
 ## World-side counterpart
 
 World rendering uses the Iris gbuffer ID classification instead (`block.properties` / `item.properties`, `colortex1` flags, `final.fsh`). See `b1/shaderpack/README.md` for that mechanism; both paths share the same `ColorLookup` cascade (server override → curated mapping → classifier → GRAY), so a GUI icon and its placed block agree on the category.
+
+## Worn equipment on GUI entities (inventory player model)
+
+`InventoryScreen` draws the player through `GuiEntityRenderer` into its own RGBA8 picture-in-picture texture, so the final GUI pass only saw pixels and used the HSV fallback (diamond armor, hue ~172°, was owned by CYAN instead of LIGHT_BLUE and stayed gray). The entity texture itself is left untouched; equipment is marked in a separate mask:
+
+1. `EquipmentLayerRendererMixin` re-submits every armor layer/trim submitted while a GUI entity renders (`GuiEntityRendererMixin` toggles `GuiEntityEquipmentTag`) to a second `SubmitNodeStorage`, using a mask render type of the item's category (`ColorLookup.colorOf(stack)`) on the same texture, light and UV mapping.
+2. After the main entity pass, `PictureInPictureRendererMixin` calls `GuiEntityEquipmentMask.render`: the mask storage is drawn into an RG8 texture (R = dye ordinal + 1, G = coverage) with the entity pass depth buffer and depth test EQUAL (no depth writes, same vertex shader variant and layering transform as the armor pipeline), so only texels where the equipment is the visible surface are marked. Enchant glint, translucent bodies and other texels of the entity texture cannot influence it.
+3. The entity blit registers a metadata twin (`gui_entity_metadata.fsh`) that copies the mask into the GUI metadata target, so `gui_grayscale.fsh` takes the usual category branch. Skin, hair and everything else keep the HSV fallback.
+
+Known limits: a translucent body drawn in front of the armor (invisible entity seen by a spectator) blends into the armor texel and that texel falls back to HSV; held/head-slot item models and non-equipment layers are not covered. Regression: `GuiPlayerEquipmentColorClientGameTest` (plain, enchanted at 100% glint strength, and an invisible zombie seen by a spectator for translucent body texels; PNGs `build/gui-player-equipment-*.png`).

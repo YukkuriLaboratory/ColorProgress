@@ -37,6 +37,15 @@ public final class GuiItemMetadataPass {
 			.withColorTargetState(new ColorTargetState(Optional.empty(), GpuFormat.RG8_UNORM, ColorTargetState.WRITE_ALL))
 			.build()
 	);
+	/** Sentinel category: the twin copies the per-pixel equipment mask drawn for a GUI entity. */
+	private static final int ENTITY_TAGGED = -2;
+	private static final RenderPipeline ENTITY_PIPELINE = RenderPipelines.register(
+		RenderPipeline.builder(RenderPipelines.GUI_TEXTURED_SNIPPET)
+			.withLocation(Identifier.fromNamespaceAndPath("colorprogress", "pipeline/gui_entity_metadata"))
+			.withFragmentShader(Identifier.fromNamespaceAndPath("colorprogress", "core/gui_entity_metadata"))
+			.withColorTargetState(new ColorTargetState(Optional.empty(), GpuFormat.RG8_UNORM, ColorTargetState.WRITE_ALL))
+			.build()
+	);
 	private static final RenderPipeline CLEAR_RECT = clearPipeline(RenderPipelines.GUI_SNIPPET, "gui", "gui_metadata_clear", "rect");
 	private static final RenderPipeline CLEAR_TEXT = clearPipeline(RenderPipelines.GUI_TEXT_SNIPPET, "text", "gui_metadata_clear_text", "text");
 	private static final StagedVertexBuffer VERTICES = new StagedVertexBuffer(() -> "ColorProgress GUI item metadata", 16384);
@@ -71,6 +80,11 @@ public final class GuiItemMetadataPass {
 	public static void register(BlitRenderState blit, int ordinal) {
 		if (!ENABLED || ordinal < 0) return;
 		REGISTERED.put(blit, ordinal);
+	}
+
+	public static void registerTaggedEntity(BlitRenderState blit) {
+		if (!ENABLED) return;
+		REGISTERED.put(blit, ENTITY_TAGGED);
 	}
 
 	public static void setRange(TraverseRange range) {
@@ -117,12 +131,14 @@ public final class GuiItemMetadataPass {
 			return;
 		}
 		BlitRenderState blit = (BlitRenderState) element;
+		boolean entity = ordinal == ENTITY_TAGGED;
+		RenderPipeline twinPipeline = entity ? ENTITY_PIPELINE : PIPELINE;
 		BlitRenderState twin = new BlitRenderState(
-			PIPELINE, blit.textureSetup(), blit.pose(), blit.x0(), blit.y0(), blit.x1(), blit.y1(),
+			twinPipeline, entity ? GuiEntityEquipmentMask.textureSetup() : blit.textureSetup(), blit.pose(), blit.x0(), blit.y0(), blit.x1(), blit.y1(),
 			blit.u0(), blit.u1(), blit.v0(), blit.v1(),
-			GuiItemCategoryCodec.INSTANCE.vertexColor(DyeColor.values()[ordinal]), blit.scissorArea(), blit.bounds()
+			entity ? -1 : GuiItemCategoryCodec.INSTANCE.vertexColor(DyeColor.values()[ordinal]), blit.scissorArea(), blit.bounds()
 		);
-		append(twin, PIPELINE);
+		append(twin, twinPipeline);
 	}
 
 	private static void append(GuiElementRenderState element, RenderPipeline pipeline) {
