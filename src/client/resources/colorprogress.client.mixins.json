@@ -23,6 +23,8 @@
 		"GuiRendererGrayscaleMixin",
 		"GuiRendererItemMetadataMixin",
 		"PictureInPictureRendererMixin",
+		"GuiEntityRendererMixin",
+		"EquipmentLayerRendererMixin",
 		"ArmorStandBodyColorMixin",
 		"ItemFrameBodyColorMixin"
 	],
