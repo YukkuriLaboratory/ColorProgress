@@ -51,7 +51,26 @@ Both properties files are **generated**, not hand-maintained: `runDatagen` write
 | --- | --- |
 | `gbuffers_terrain`, `_terrain_solid`, `_terrain_cutout`, `_water` | `mc_Entity` (`SOURCE_MC_ENTITY`) |
 | `gbuffers_block`, `_block_translucent` | `blockEntityId` (`SOURCE_BLOCK_ENTITY`) |
-| `gbuffers_entities`, `_entities_translucent`, `_hand`, `_hand_water` | `currentRenderedItemId` (`SOURCE_ITEM`) |
+| `gbuffers_entities`, `_entities_translucent`, `_hand`, `_hand_water` | `currentRenderedItemId` (`SOURCE_ITEM`); the entities programs also read `blockEntityId` and `entityId` (below) |
+| `gbuffers_basic` (vanilla leash string only) | `COLORPROGRESS_LEASH_COLOR_ID`, patched in while Iris compiles the program named `leash` (below) |
+
+### Entities, heads and the leash take the color of an item
+
+Entities and placed heads that render no item ID follow the color (classification and assignment) of the item they correspond to. The bindings live in `EntityColorBindings` (`src/main/kotlin/.../color/`); `entity.properties` and `block.properties` are generated from them.
+
+| Target | Item | Mechanism |
+| --- | --- | --- |
+| `wind_charge`, `breeze_wind_charge` | `wind_charge` | `entity.properties` (`40000 + dye`) |
+| `trident`, `spectral_arrow`, `cod`, `salmon` | the same-named item (not the bucket) | `entity.properties` |
+| `end_crystal`, `end_crystal_beam` (the pseudo entity Iris reports for the beams) | `end_crystal` | `entity.properties` |
+| `leash_knot` | `lead` | `entity.properties`; it also moves whenever the lead's color changes, which reloads the pack and recompiles the leash |
+| Leash string | `lead` | `COLORPROGRESS_LEASH_COLOR_ID` in `lib/gbuffers_basic.fsh` is `-1`; `LeashShaderMarker` rewrites that exact line to the lead's color ID only for the Iris program named `leash` |
+| `armor_stand` body, `item_frame` / `glow_item_frame` frame | the same-named item | not in `entity.properties`: the body model alone is submitted with the dye-owned entity ID (`ArmorStandBodyColorMixin`, `ItemFrameBodyColorMixin`) so equipment, held items and framed contents keep their own colors |
+| The 7 floor heads and 7 wall heads | the head item (wall heads resolve through it) | `block.properties` (`blockEntityId`), every head block is emitted even for the gray default |
+
+The entities programs decide in this order: an explicit item ID or the altar, a valid `blockEntityId` (heads), a dye-owned `entityId`, the cow/pig/chicken coats, then the HSV guess. Every ID is range-checked: `-1`/`65535` are unregistered, `0` is reset and Iris writes `1` for block items, none of which is a color.
+
+Paintings and the fishing bobber keep the HSV guess, as do plants. Item frames and block models are built by Fabric's renderer plugin (Sodium or Indigo), which never re-applies the entity ID Iris captured for them; `ExtendedBlockModelSubmitMixin` and the `*BlockModelBuildMixin`s in `colorprogress.iris.mixins.json` do that for dye-owned IDs. That config and the leash mixin are optional: a missing Iris or a changed target class disables only them (the plugin checks the target's shape and logs a warning).
 
 The source defines have the `COLORPROGRESS_` prefix in GLSL. Framed block items resolve through block-property IDs (copper → 20001 → ORANGE); chests use the block-entity path (BROWN).
 

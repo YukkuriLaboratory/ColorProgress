@@ -22,7 +22,9 @@
 		"ScreenDimmerMetadataMixin",
 		"GuiRendererGrayscaleMixin",
 		"GuiRendererItemMetadataMixin",
-		"PictureInPictureRendererMixin"
+		"PictureInPictureRendererMixin",
+		"ArmorStandBodyColorMixin",
+		"ItemFrameBodyColorMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
