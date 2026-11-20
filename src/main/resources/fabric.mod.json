@@ -45,6 +45,10 @@
 		{
 			"config": "colorprogress.client.mixins.json",
 			"environment": "client"
+		},
+		{
+			"config": "colorprogress.iris.mixins.json",
+			"environment": "client"
 		}
 	],
 	"depends": {

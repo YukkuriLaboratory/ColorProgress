@@ -24,7 +24,9 @@
 		"GuiRendererItemMetadataMixin",
 		"PictureInPictureRendererMixin",
 		"GuiEntityRendererMixin",
-		"EquipmentLayerRendererMixin"
+		"EquipmentLayerRendererMixin",
+		"ArmorStandBodyColorMixin",
+		"ItemFrameBodyColorMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

@@ -11,6 +11,7 @@ import net.yukulab.colorprogress.color.ColorLookup
 import net.yukulab.colorprogress.color.ColorOverrides
 import net.yukulab.colorprogress.color.ColorSource
 import net.yukulab.colorprogress.color.CuratedColorMap
+import net.yukulab.colorprogress.color.EntityColorBindings
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeAll
@@ -26,7 +27,7 @@ class ShaderPropertiesContentTest {
     fun `block entries match default classification when overrides are empty`() {
         // Given
         assertTrue(ColorOverrides.entries().isEmpty())
-        val expected = expectedEntries(BuiltInRegistries.BLOCK.keySet())
+        val expected = expectedBlockEntries()
         // When
         val actual = blockPropertyEntries()
         // Then
@@ -52,7 +53,7 @@ class ShaderPropertiesContentTest {
     @Test
     fun `block file partitions identifiers when rendered from the registry`() {
         // Given
-        val expected = expectedEntries(BuiltInRegistries.BLOCK.keySet()).keys.map(Identifier::toString).toSet() +
+        val expected = expectedBlockEntries().keys.map(Identifier::toString).toSet() +
             "colorprogress:altar"
         // When
         val content = renderBlockPropertiesFile()
@@ -165,7 +166,10 @@ class ShaderPropertiesContentTest {
             },
         )
         val identifiers = content.lines().filter { it.startsWith("entity.4") }.flatMap { it.substringAfter('=').split(' ') }
-        assertEquals(boatItems.map(Identifier::toString).toSet(), identifiers.toSet())
+        assertEquals(
+            boatItems.map(Identifier::toString).toSet() + EntityColorBindings.wholeEntity.keys.map(Identifier::toString),
+            identifiers.toSet(),
+        )
     }
 
     @Test
@@ -216,6 +220,10 @@ class ShaderPropertiesContentTest {
             ColorLookup.invalidateCache()
         }
     }
+
+    // Placed heads are always emitted, with the gray default when nothing classifies them.
+    private fun expectedBlockEntries(): Map<Identifier, DyeColor> = expectedEntries(BuiltInRegistries.BLOCK.keySet()) +
+        EntityColorBindings.headBlocks.associateWith { ColorLookup.resolveSource(it).color }
 
     private fun expectedEntries(ids: Set<Identifier>): Map<Identifier, DyeColor> = ids
         .filter { it.namespace == "minecraft" }

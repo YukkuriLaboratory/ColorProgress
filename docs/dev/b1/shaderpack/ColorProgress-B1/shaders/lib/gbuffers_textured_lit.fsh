@@ -9,7 +9,7 @@ uniform int entityId;
 
 flat in int colorprogressId;
 
-#ifdef COLORPROGRESS_SOURCE_BLOCK_ENTITY
+#if defined(COLORPROGRESS_SOURCE_BLOCK_ENTITY) || defined(COLORPROGRESS_SOURCE_FARM_ANIMAL)
 uniform int blockEntityId;
 #endif
 #ifdef COLORPROGRESS_SOURCE_ITEM
@@ -50,17 +50,22 @@ void main() {
     int id = colorprogressId;
 #endif
 #ifdef COLORPROGRESS_SOURCE_FARM_ANIMAL
-    // Boats render no item, so currentRenderedItemId is stale for them; their entity id carries the
-    // dye of the boat item (same classification and overrides) and takes precedence over the HSV guess.
-    if (entityId >= COLORPROGRESS_ENTITY_COLOR_ID_BASE &&
+    // Explicit ids win: an item id or the altar. Without one, the id of a placed head (skulls render through
+    // the entities programs but keep their block id), then the dye of a dye-owned entity (boats, projectiles,
+    // fish, end crystals; item frames and armor stands set it for their body only), then the species coat
+    // and finally the HSV guess. Every id is range-checked: -1/65535 are unregistered, 0 is reset and Iris
+    // writes 1 for block items, none of which is a color.
+    bool explicitId = id == COLORPROGRESS_ALTAR_ID || colorprogressIsColorId(id);
+    if (!explicitId && colorprogressIsColorId(blockEntityId)) {
+        id = blockEntityId;
+        explicitId = true;
+    }
+    if (!explicitId && entityId >= COLORPROGRESS_ENTITY_COLOR_ID_BASE &&
         entityId < COLORPROGRESS_ENTITY_COLOR_ID_BASE + COLORPROGRESS_COLOR_COUNT) {
         id = COLORPROGRESS_COLOR_ID_BASE + (entityId - COLORPROGRESS_ENTITY_COLOR_ID_BASE);
+        explicitId = true;
     }
-    // Equipment/items keep their explicit item classification; species ownership
-    // applies only to unclassified entity model fragments.
-    bool classifiedItem = id == COLORPROGRESS_ALTAR_ID ||
-        (id >= COLORPROGRESS_COLOR_ID_BASE && id < COLORPROGRESS_COLOR_ID_BASE + COLORPROGRESS_COLOR_COUNT);
-    if (!classifiedItem && colorprogressApplyFarmAnimal(entityId, unlit, color)) {
+    if (!explicitId && colorprogressApplyFarmAnimal(entityId, unlit, color)) {
         colorprogressData = vec4(0.0, 1.0, 0.0, 1.0);
         return;
     }
