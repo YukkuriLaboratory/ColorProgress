@@ -15,8 +15,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Sodium's renderer plugin replaces Indigo's block model feature renderer, and neither calls the entity id
- * restore Iris expects: the dye-owned id remembered by each submit is set while its vertices are built, and the
- * Iris ids from before the build group are handed back afterwards.
+ * restore Iris expects: the ids remembered by each submit are set while its vertices are built, and the Iris ids
+ * from before the build group are handed back afterwards.
  */
 @Mixin(targets = "net.caffeinemc.mods.sodium.client.render.frapi.render.ExtendedBlockModelFeatureRenderer")
 public abstract class SodiumBlockModelBuildMixin {
@@ -39,7 +39,9 @@ public abstract class SodiumBlockModelBuildMixin {
 		),
 		require = 0
 	)
-	private void colorprogress$applyDyeEntityId(CallbackInfo ci, @Local ExtendedBlockModelSubmit submit) {
-		IrisEntityColorCompat.applyForBuild(((DyeEntityIdHolder) (Object) submit).colorprogress$dyeEntityId());
+	private void colorprogress$applyCapturedIds(CallbackInfo ci, @Local ExtendedBlockModelSubmit submit) {
+		IrisEntityColorCompat.applyForBuild(
+			(Object) submit instanceof DyeEntityIdHolder holder ? holder.colorprogress$idSnapshot() : null
+		);
 	}
 }

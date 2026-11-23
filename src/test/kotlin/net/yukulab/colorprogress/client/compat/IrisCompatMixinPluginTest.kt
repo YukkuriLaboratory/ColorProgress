@@ -1,12 +1,15 @@
 package net.yukulab.colorprogress.client.compat
 
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.objectweb.asm.ClassReader
 import org.objectweb.asm.Opcodes
 import org.objectweb.asm.tree.ClassNode
 import org.objectweb.asm.tree.MethodInsnNode
 import org.objectweb.asm.tree.MethodNode
+import org.objectweb.asm.tree.TypeInsnNode
 
 class IrisCompatMixinPluginTest {
     private val patchVanilla = "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;" +
@@ -29,16 +32,34 @@ class IrisCompatMixinPluginTest {
         return node
     }
 
+    private val submitType = "net/fabricmc/fabric/api/client/renderer/v1/render/submit/ExtendedBlockModelSubmit"
+    private val submitInit = "(Lcom/mojang/blaze3d/vertex/PoseStack\$Pose;Ljava/util/function/Function;Ljava/util/List;" +
+        "Lnet/fabricmc/fabric/api/client/renderer/v1/mesh/Mesh;[IIIILcom/mojang/blaze3d/vertex/PoseStack\$Pose;)V"
+    private val buildGroupDesc = "(Lnet/minecraft/client/renderer/feature/FeatureFrameContext;Ljava/util/List;)V"
+
     private fun renderer(
         name: String = "buildGroup",
+        desc: String = buildGroupDesc,
+        access: Int = Opcodes.ACC_PROTECTED,
         owner: String = cache,
         call: String = prepare,
         opcode: Int = Opcodes.INVOKEVIRTUAL,
+        cast: String? = submitType,
     ): ClassNode {
         val node = ClassNode()
-        val method = MethodNode(Opcodes.ACC_PROTECTED, name, "()V", null, null)
+        val method = MethodNode(access, name, desc, null, null)
+        if (cast != null) {
+            method.instructions.add(TypeInsnNode(Opcodes.CHECKCAST, cast))
+        }
         method.instructions.add(MethodInsnNode(opcode, owner, "prepare", call, false))
         node.methods.add(method)
+        return node
+    }
+
+    private fun submitRecord(desc: String = submitInit, access: Int = Opcodes.ACC_FINAL or Opcodes.ACC_SUPER): ClassNode {
+        val node = ClassNode()
+        node.access = access
+        node.methods.add(MethodNode(Opcodes.ACC_PUBLIC, "<init>", desc, null, null))
         return node
     }
 
@@ -69,5 +90,121 @@ class IrisCompatMixinPluginTest {
         assertFalse(IrisCompatMixinPlugin.supportsBuildGroup(renderer(owner = "other/Cache"), cache))
         assertFalse(IrisCompatMixinPlugin.supportsBuildGroup(renderer(call = "()V"), cache))
         assertFalse(IrisCompatMixinPlugin.supportsBuildGroup(renderer(opcode = Opcodes.INVOKESTATIC), cache))
+        assertFalse(IrisCompatMixinPlugin.supportsBuildGroup(renderer(desc = "()V"), cache))
+        assertFalse(IrisCompatMixinPlugin.supportsBuildGroup(renderer(access = Opcodes.ACC_PROTECTED or Opcodes.ACC_STATIC), cache))
+        assertFalse(IrisCompatMixinPlugin.supportsBuildGroup(renderer(cast = null), cache))
+        assertFalse(IrisCompatMixinPlugin.supportsBuildGroup(renderer(cast = "other/Submit"), cache))
     }
+
+    private fun mixins(submit: Boolean, indigo: Boolean, sodium: Boolean) = mapOf(
+        "ExtendedBlockModelSubmitMixin" to submit,
+        "IndigoBlockModelBuildMixin" to indigo,
+        "SodiumBlockModelBuildMixin" to sodium,
+    )
+
+    @Test
+    fun `the capture and the backends are only enabled together`() {
+        assertEquals(mixins(true, true, true), IrisCompatMixinPlugin.blockModelMixins(true, true, true))
+        assertEquals(mixins(true, true, false), IrisCompatMixinPlugin.blockModelMixins(true, true, false))
+        assertEquals(mixins(true, false, true), IrisCompatMixinPlugin.blockModelMixins(true, false, true))
+        // A backend without the capture, or the capture without any backend, enables nothing
+        assertEquals(mixins(false, false, false), IrisCompatMixinPlugin.blockModelMixins(false, true, true))
+        assertEquals(mixins(false, false, false), IrisCompatMixinPlugin.blockModelMixins(true, false, false))
+        assertEquals(mixins(false, false, false), IrisCompatMixinPlugin.blockModelMixins(false, false, false))
+    }
+
+    @Test
+    fun `the known submit record is supported and a changed one disables the capture`() {
+        assertTrue(IrisCompatMixinPlugin.supportsSubmitCapture(submitRecord()))
+        assertFalse(IrisCompatMixinPlugin.supportsSubmitCapture(ClassNode()))
+        assertFalse(IrisCompatMixinPlugin.supportsSubmitCapture(submitRecord(desc = "()V")))
+        assertFalse(IrisCompatMixinPlugin.supportsSubmitCapture(submitRecord(desc = submitInit.replace("[IIII", "[III"))))
+        assertFalse(IrisCompatMixinPlugin.supportsSubmitCapture(submitRecord(access = Opcodes.ACC_INTERFACE or Opcodes.ACC_ABSTRACT)))
+    }
+
+    private val submit = "net/minecraft/client/renderer/feature/MovingBlockFeatureRenderer\$Submit"
+    private val buildGroup = "(Lnet/minecraft/client/renderer/feature/FeatureFrameContext;Ljava/util/List;)V"
+    private val movingBlockState = "()Lnet/minecraft/client/renderer/block/MovingBlockRenderState;"
+    private val vertexBuilder = "(Lnet/minecraft/client/renderer/rendertype/RenderType;)Lcom/mojang/blaze3d/vertex/VertexConsumer;"
+
+    private fun movingBlockRenderer(
+        name: String = "buildGroup",
+        desc: String = buildGroup,
+        owner: String = submit,
+        call: String = movingBlockState,
+        opcode: Int = Opcodes.INVOKEVIRTUAL,
+    ): ClassNode {
+        val node = ClassNode()
+        val method = MethodNode(Opcodes.ACC_PROTECTED, name, desc, null, null)
+        method.instructions.add(MethodInsnNode(opcode, owner, "movingBlockRenderState", call, false))
+        node.methods.add(method)
+        return node
+    }
+
+    private fun vertexBuilderOwner(
+        name: String = "getVertexBuilder",
+        desc: String = vertexBuilder,
+        access: Int = Opcodes.ACC_PROTECTED or
+            Opcodes.ACC_FINAL,
+    ): ClassNode {
+        val node = ClassNode()
+        node.methods.add(MethodNode(access, name, desc, null, null))
+        return node
+    }
+
+    @Test
+    fun `the known moving block renderer and vertex builder owner are supported`() {
+        assertTrue(IrisCompatMixinPlugin.supportsMovingBlockRenderer(movingBlockRenderer()))
+        assertTrue(IrisCompatMixinPlugin.supportsVertexBuilder(vertexBuilderOwner()))
+    }
+
+    @Test
+    fun `a changed moving block renderer disables the moving block hooks`() {
+        assertFalse(IrisCompatMixinPlugin.supportsMovingBlockRenderer(ClassNode()))
+        assertFalse(IrisCompatMixinPlugin.supportsMovingBlockRenderer(movingBlockRenderer(name = "buildAll")))
+        assertFalse(IrisCompatMixinPlugin.supportsMovingBlockRenderer(movingBlockRenderer(desc = "()V")))
+        assertFalse(IrisCompatMixinPlugin.supportsMovingBlockRenderer(movingBlockRenderer(owner = "other/Submit")))
+        assertFalse(IrisCompatMixinPlugin.supportsMovingBlockRenderer(movingBlockRenderer(call = "()V")))
+        assertFalse(IrisCompatMixinPlugin.supportsMovingBlockRenderer(movingBlockRenderer(opcode = Opcodes.INVOKESTATIC)))
+        assertFalse(IrisCompatMixinPlugin.supportsVertexBuilder(ClassNode()))
+        assertFalse(IrisCompatMixinPlugin.supportsVertexBuilder(vertexBuilderOwner(name = "vertexBuilder")))
+        assertFalse(IrisCompatMixinPlugin.supportsVertexBuilder(vertexBuilderOwner(desc = "()V")))
+        assertFalse(IrisCompatMixinPlugin.supportsVertexBuilder(vertexBuilderOwner(access = Opcodes.ACC_PRIVATE)))
+        assertFalse(IrisCompatMixinPlugin.supportsVertexBuilder(vertexBuilderOwner(access = Opcodes.ACC_PROTECTED or Opcodes.ACC_STATIC)))
+    }
+
+    @Test
+    fun `the classes of the current Fabric API are supported by the block model hooks`() {
+        // Read from the class resources: a changed Fabric API fails here instead of silently disabling the hooks.
+        assertTrue(
+            IrisCompatMixinPlugin.supportsSubmitCapture(
+                readClass("net/fabricmc/fabric/api/client/renderer/v1/render/submit/ExtendedBlockModelSubmit"),
+            ),
+        )
+        assertTrue(
+            IrisCompatMixinPlugin.supportsBuildGroup(
+                readClass("net/fabricmc/fabric/impl/client/indigo/renderer/render/ExtendedBlockModelFeatureRenderer"),
+                "net/fabricmc/fabric/impl/client/indigo/renderer/render/ExtendedBlockModelFeatureRenderer\$BufferCache",
+            ),
+        )
+    }
+
+    @Test
+    fun `the vanilla classes of the current Minecraft are supported by the moving block hooks`() {
+        // Read from the class resources: a changed Minecraft fails here instead of silently disabling the hooks.
+        assertTrue(
+            IrisCompatMixinPlugin.supportsMovingBlockRenderer(
+                readClass("net/minecraft/client/renderer/feature/MovingBlockFeatureRenderer"),
+            ),
+        )
+        assertTrue(
+            IrisCompatMixinPlugin.supportsVertexBuilder(
+                readClass("net/minecraft/client/renderer/feature/RenderTypeFeatureRenderer"),
+            ),
+        )
+    }
+
+    private fun readClass(name: String): ClassNode = javaClass.classLoader.getResourceAsStream("$name.class")?.use { input ->
+        ClassNode().also { ClassReader(input).accept(it, 0) }
+    } ?: error("Missing Minecraft class $name")
 }

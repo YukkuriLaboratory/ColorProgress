@@ -43,7 +43,9 @@ void main() {
 #endif
     if (color.a < 0.1) discard;
 #ifdef COLORPROGRESS_SOURCE_BLOCK_ENTITY
-    int id = colorprogressId >= 0 ? colorprogressId : blockEntityId;
+    // Only a block id of a moving block (falling and piston blocks) is explicit; anything else is no block id
+    // and the block entity id applies as before.
+    int id = (colorprogressId == COLORPROGRESS_ALTAR_ID || colorprogressIsColorId(colorprogressId)) ? colorprogressId : blockEntityId;
 #elif defined(COLORPROGRESS_SOURCE_ITEM)
     int id = colorprogressId >= 0 ? colorprogressId : currentRenderedItemId;
 #else

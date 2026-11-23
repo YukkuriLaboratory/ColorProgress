@@ -10,26 +10,22 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Fabric's block model submit is built later than it is submitted, but Iris never re-applies the entity id it
- * captured for it while Indigo builds the vertices. The dye-owned id is remembered here so the build can set it.
+ * Fabric's block model submit is built later than it is submitted, but Iris never re-applies the entity, block
+ * entity and item ids it captured for it while Indigo or Sodium builds the vertices. They are remembered here so
+ * the build can set them again.
  */
 @Mixin(ExtendedBlockModelSubmit.class)
 public abstract class ExtendedBlockModelSubmitMixin implements DyeEntityIdHolder {
 	@Unique
-	private int colorprogress$dyeEntityId;
+	private IrisEntityColorCompat.IdSnapshot colorprogress$idSnapshot;
 
 	@Override
-	public int colorprogress$dyeEntityId() {
-		return colorprogress$dyeEntityId;
-	}
-
-	@Override
-	public void colorprogress$setDyeEntityId(int id) {
-		colorprogress$dyeEntityId = id;
+	public IrisEntityColorCompat.IdSnapshot colorprogress$idSnapshot() {
+		return colorprogress$idSnapshot;
 	}
 
 	@Inject(method = "<init>", at = @At("RETURN"), require = 0)
-	private void colorprogress$captureDyeEntityId(CallbackInfo ci) {
-		colorprogress$dyeEntityId = IrisEntityColorCompat.currentDyeEntityId();
+	private void colorprogress$captureIds(CallbackInfo ci) {
+		colorprogress$idSnapshot = IrisEntityColorCompat.captureIds();
 	}
 }
