@@ -63,6 +63,7 @@ class IssueOneColorAssignmentsTest {
             add(Assignment("wall_torch", DyeColor.BROWN, curated = true))
             add(Assignment("soul_torch", DyeColor.LIGHT_BLUE, curated = true))
             add(Assignment("soul_wall_torch", DyeColor.LIGHT_BLUE, curated = true))
+            add(Assignment("soul_fire", DyeColor.LIGHT_BLUE, curated = true))
             add(Assignment("copper_torch", DyeColor.LIME, curated = true))
             add(Assignment("copper_wall_torch", DyeColor.LIME, curated = true))
             add(Assignment("redstone_torch", DyeColor.RED, curated = true))

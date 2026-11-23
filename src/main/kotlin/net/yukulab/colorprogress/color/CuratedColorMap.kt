@@ -206,7 +206,7 @@ object CuratedColorMap {
         curated(DyeColor.BLUE, "cornflower")
         curated(DyeColor.BLUE, "bubble_column")
 
-        // warped flora, glow ink, soul fire
+        // warped flora, glow ink
         curated(DyeColor.CYAN, "warped_nylium")
         curated(DyeColor.CYAN, "warped_roots")
         curated(DyeColor.CYAN, "warped_fungus")
@@ -219,7 +219,6 @@ object CuratedColorMap {
         curated(DyeColor.CYAN, "twisting_vines_plant")
         curated(DyeColor.CYAN, "pitcher_crop")
         curated(DyeColor.CYAN, "glow_ink_sac")
-        curated(DyeColor.CYAN, "soul_fire")
 
         // plants, sea pickle, turtle gear, totem
         curated(DyeColor.GREEN, "sea_pickle")
@@ -240,10 +239,11 @@ object CuratedColorMap {
 
         curated(DyeColor.GRAY, "pale_oak_leaves")
 
-        // ice
+        // ice, soul flames
         curated(DyeColor.LIGHT_BLUE, "ice")
         curated(DyeColor.LIGHT_BLUE, "soul_torch")
         curated(DyeColor.LIGHT_BLUE, "soul_wall_torch")
+        curated(DyeColor.LIGHT_BLUE, "soul_fire")
 
         // chainmail, heavy iron plate
         curated(DyeColor.LIGHT_GRAY, "chainmail_chestplate")
