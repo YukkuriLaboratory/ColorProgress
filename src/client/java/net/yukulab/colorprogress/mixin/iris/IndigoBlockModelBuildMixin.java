@@ -35,7 +35,9 @@ public abstract class IndigoBlockModelBuildMixin {
 		),
 		require = 0
 	)
-	private void colorprogress$applyDyeEntityId(CallbackInfo ci, @Local ExtendedBlockModelSubmit submit) {
-		IrisEntityColorCompat.applyForBuild(((DyeEntityIdHolder) (Object) submit).colorprogress$dyeEntityId());
+	private void colorprogress$applyCapturedIds(CallbackInfo ci, @Local ExtendedBlockModelSubmit submit) {
+		IrisEntityColorCompat.applyForBuild(
+			(Object) submit instanceof DyeEntityIdHolder holder ? holder.colorprogress$idSnapshot() : null
+		);
 	}
 }

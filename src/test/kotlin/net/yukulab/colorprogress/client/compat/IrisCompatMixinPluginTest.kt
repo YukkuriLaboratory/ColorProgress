@@ -3,6 +3,7 @@ package net.yukulab.colorprogress.client.compat
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.objectweb.asm.ClassReader
 import org.objectweb.asm.Opcodes
 import org.objectweb.asm.tree.ClassNode
 import org.objectweb.asm.tree.MethodInsnNode
@@ -70,4 +71,74 @@ class IrisCompatMixinPluginTest {
         assertFalse(IrisCompatMixinPlugin.supportsBuildGroup(renderer(call = "()V"), cache))
         assertFalse(IrisCompatMixinPlugin.supportsBuildGroup(renderer(opcode = Opcodes.INVOKESTATIC), cache))
     }
+
+    private val submit = "net/minecraft/client/renderer/feature/MovingBlockFeatureRenderer\$Submit"
+    private val buildGroup = "(Lnet/minecraft/client/renderer/feature/FeatureFrameContext;Ljava/util/List;)V"
+    private val movingBlockState = "()Lnet/minecraft/client/renderer/block/MovingBlockRenderState;"
+    private val vertexBuilder = "(Lnet/minecraft/client/renderer/rendertype/RenderType;)Lcom/mojang/blaze3d/vertex/VertexConsumer;"
+
+    private fun movingBlockRenderer(
+        name: String = "buildGroup",
+        desc: String = buildGroup,
+        owner: String = submit,
+        call: String = movingBlockState,
+        opcode: Int = Opcodes.INVOKEVIRTUAL,
+    ): ClassNode {
+        val node = ClassNode()
+        val method = MethodNode(Opcodes.ACC_PROTECTED, name, desc, null, null)
+        method.instructions.add(MethodInsnNode(opcode, owner, "movingBlockRenderState", call, false))
+        node.methods.add(method)
+        return node
+    }
+
+    private fun vertexBuilderOwner(
+        name: String = "getVertexBuilder",
+        desc: String = vertexBuilder,
+        access: Int = Opcodes.ACC_PROTECTED or
+            Opcodes.ACC_FINAL,
+    ): ClassNode {
+        val node = ClassNode()
+        node.methods.add(MethodNode(access, name, desc, null, null))
+        return node
+    }
+
+    @Test
+    fun `the known moving block renderer and vertex builder owner are supported`() {
+        assertTrue(IrisCompatMixinPlugin.supportsMovingBlockRenderer(movingBlockRenderer()))
+        assertTrue(IrisCompatMixinPlugin.supportsVertexBuilder(vertexBuilderOwner()))
+    }
+
+    @Test
+    fun `a changed moving block renderer disables the moving block hooks`() {
+        assertFalse(IrisCompatMixinPlugin.supportsMovingBlockRenderer(ClassNode()))
+        assertFalse(IrisCompatMixinPlugin.supportsMovingBlockRenderer(movingBlockRenderer(name = "buildAll")))
+        assertFalse(IrisCompatMixinPlugin.supportsMovingBlockRenderer(movingBlockRenderer(desc = "()V")))
+        assertFalse(IrisCompatMixinPlugin.supportsMovingBlockRenderer(movingBlockRenderer(owner = "other/Submit")))
+        assertFalse(IrisCompatMixinPlugin.supportsMovingBlockRenderer(movingBlockRenderer(call = "()V")))
+        assertFalse(IrisCompatMixinPlugin.supportsMovingBlockRenderer(movingBlockRenderer(opcode = Opcodes.INVOKESTATIC)))
+        assertFalse(IrisCompatMixinPlugin.supportsVertexBuilder(ClassNode()))
+        assertFalse(IrisCompatMixinPlugin.supportsVertexBuilder(vertexBuilderOwner(name = "vertexBuilder")))
+        assertFalse(IrisCompatMixinPlugin.supportsVertexBuilder(vertexBuilderOwner(desc = "()V")))
+        assertFalse(IrisCompatMixinPlugin.supportsVertexBuilder(vertexBuilderOwner(access = Opcodes.ACC_PRIVATE)))
+        assertFalse(IrisCompatMixinPlugin.supportsVertexBuilder(vertexBuilderOwner(access = Opcodes.ACC_PROTECTED or Opcodes.ACC_STATIC)))
+    }
+
+    @Test
+    fun `the vanilla classes of the current Minecraft are supported by the moving block hooks`() {
+        // Read from the class resources: a changed Minecraft fails here instead of silently disabling the hooks.
+        assertTrue(
+            IrisCompatMixinPlugin.supportsMovingBlockRenderer(
+                readClass("net/minecraft/client/renderer/feature/MovingBlockFeatureRenderer"),
+            ),
+        )
+        assertTrue(
+            IrisCompatMixinPlugin.supportsVertexBuilder(
+                readClass("net/minecraft/client/renderer/feature/RenderTypeFeatureRenderer"),
+            ),
+        )
+    }
+
+    private fun readClass(name: String): ClassNode = javaClass.classLoader.getResourceAsStream("$name.class")?.use { input ->
+        ClassNode().also { ClassReader(input).accept(it, 0) }
+    } ?: error("Missing Minecraft class $name")
 }

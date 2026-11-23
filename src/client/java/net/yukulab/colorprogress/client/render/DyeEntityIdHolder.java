@@ -1,8 +1,11 @@
 package net.yukulab.colorprogress.client.render;
 
-/** A submit that remembers the dye-owned Iris entity id that was current when it was submitted ({@code 0} for none). */
-public interface DyeEntityIdHolder {
-	int colorprogress$dyeEntityId();
+import net.yukulab.colorprogress.client.compat.IrisEntityColorCompat;
 
-	void colorprogress$setDyeEntityId(int id);
+/**
+ * A submit that remembers the Iris ids that were current when it was submitted, or {@code null} when nothing was
+ * captured (another shader pack, or Iris unavailable): ids that were captured but are not colors are kept as they are.
+ */
+public interface DyeEntityIdHolder {
+	IrisEntityColorCompat.IdSnapshot colorprogress$idSnapshot();
 }

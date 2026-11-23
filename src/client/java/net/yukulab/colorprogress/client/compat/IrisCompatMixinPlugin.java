@@ -28,6 +28,10 @@ public final class IrisCompatMixinPlugin implements IMixinConfigPlugin {
 	private static final String INDIGO_CACHE = "net/fabricmc/fabric/impl/client/indigo/renderer/render/ExtendedBlockModelFeatureRenderer$BufferCache";
 	private static final String SODIUM_CACHE = "net/caffeinemc/mods/sodium/client/render/frapi/render/ExtendedBlockModelFeatureRenderer$BufferCache";
 	private static final String PREPARE = "(Ljava/util/function/Function;Lcom/mojang/blaze3d/vertex/PoseStack$Pose;)V";
+	private static final String MOVING_BLOCK_SUBMIT = "net/minecraft/client/renderer/feature/MovingBlockFeatureRenderer$Submit";
+	private static final String BUILD_GROUP = "(Lnet/minecraft/client/renderer/feature/FeatureFrameContext;Ljava/util/List;)V";
+	private static final String MOVING_BLOCK_STATE = "()Lnet/minecraft/client/renderer/block/MovingBlockRenderState;";
+	private static final String GET_VERTEX_BUILDER = "(Lnet/minecraft/client/renderer/rendertype/RenderType;)Lcom/mojang/blaze3d/vertex/VertexConsumer;";
 	private final Map<String, Boolean> enabled = new HashMap<>();
 
 	@Override
@@ -37,6 +41,14 @@ public final class IrisCompatMixinPlugin implements IMixinConfigPlugin {
 		}
 		enabled.put("ShaderCreatorLeashMixin", check("net.irisshaders.iris.pipeline.programs.ShaderCreator",
 			IrisCompatMixinPlugin::supportsLeash, "the leash keeps the HSV guess"));
+		enabled.put("ShaderCreatorMovingBlockMixin", check("net.irisshaders.iris.pipeline.programs.ShaderCreator",
+			IrisCompatMixinPlugin::supportsLeash, "translucent moving blocks keep the HSV guess"));
+		boolean movingBlocks = check("net.minecraft.client.renderer.feature.MovingBlockFeatureRenderer",
+			IrisCompatMixinPlugin::supportsMovingBlockRenderer, "moving blocks keep the HSV guess")
+			&& check("net.minecraft.client.renderer.feature.RenderTypeFeatureRenderer",
+			IrisCompatMixinPlugin::supportsVertexBuilder, "moving blocks keep the HSV guess");
+		enabled.put("MovingBlockColorIdMixin", movingBlocks);
+		enabled.put("RenderTypeFeatureRendererIdMixin", movingBlocks);
 		boolean indigo = check("net.fabricmc.fabric.impl.client.indigo.renderer.render.ExtendedBlockModelFeatureRenderer",
 			IrisCompatMixinPlugin::supportsBuildGroup, "item frames keep the HSV guess", INDIGO_CACHE);
 		boolean sodium = check("net.caffeinemc.mods.sodium.client.render.frapi.render.ExtendedBlockModelFeatureRenderer",
@@ -82,6 +94,26 @@ public final class IrisCompatMixinPlugin implements IMixinConfigPlugin {
 	public static boolean supportsBuildGroup(ClassNode target, String cache) {
 		for (MethodNode method : target.methods) {
 			if (method.name.equals("buildGroup") && hasCall(method, Opcodes.INVOKEVIRTUAL, cache, "prepare", PREPARE)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	public static boolean supportsMovingBlockRenderer(ClassNode target) {
+		for (MethodNode method : target.methods) {
+			if (method.name.equals("buildGroup") && method.desc.equals(BUILD_GROUP)
+				&& hasCall(method, Opcodes.INVOKEVIRTUAL, MOVING_BLOCK_SUBMIT, "movingBlockRenderState", MOVING_BLOCK_STATE)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	public static boolean supportsVertexBuilder(ClassNode target) {
+		for (MethodNode method : target.methods) {
+			if (method.name.equals("getVertexBuilder") && method.desc.equals(GET_VERTEX_BUILDER)
+				&& (method.access & (Opcodes.ACC_STATIC | Opcodes.ACC_PRIVATE)) == 0) {
 				return true;
 			}
 		}
