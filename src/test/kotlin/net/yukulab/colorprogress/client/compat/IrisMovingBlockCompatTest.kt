@@ -330,6 +330,22 @@ class IrisMovingBlockCompatTest {
     }
 
     @Test
+    fun `one continuing failure to clear logs one warning although every cleanup attempt fails again`() {
+        // Given
+        val first = Builder()
+        val second = Builder()
+        val group = group()
+        quad(first, sand)
+        iris.failEnd = true
+        // When: the next builder ends the first mark (fails), the cleanup right after (fails), the end of the group (fails)
+        quad(second, red)
+        IrisMovingBlockCompat.endGroup(group)
+        // Then
+        assertEquals(1, IrisMovingBlockCompat.warnings())
+        assertEquals(listOf("begin 20007", "end", "end", "end"), iris.calls)
+    }
+
+    @Test
     fun `a block without a color id takes the mark of the previous block off at its selection`() {
         // Given
         val builder = Builder()

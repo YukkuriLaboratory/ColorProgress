@@ -220,6 +220,20 @@ class IrisEntityColorCompatTest {
     }
 
     @Test
+    fun `one continuing failure logs one warning although every restore attempt fails again`() {
+        // Given: the entity id cannot be written at all
+        iris.failOnSet = setOf("entity")
+        val scope = IrisEntityColorCompat.beginBuild()
+        // When: the apply fails, then the end of the scope tries to hand the ids back
+        IrisEntityColorCompat.applyForBuild(snapshot(41, 1, 20007))
+        IrisEntityColorCompat.endBuild(scope)
+        // Then: the restore still tried every id (the failing one included), and the fault was reported once
+        assertEquals(listOf("entity=41", "entity=-1", "blockEntity=3", "item=5"), iris.writes)
+        assertEquals(Triple(-1, 3, 5), iris.ids)
+        assertEquals(1, IrisEntityColorCompat.warnings())
+    }
+
+    @Test
     fun `the ids that were saved are handed back through the access that saved them`() {
         val scope = IrisEntityColorCompat.beginBuild()
         IrisEntityColorCompat.applyForBuild(snapshot(-1, 1, 20007))

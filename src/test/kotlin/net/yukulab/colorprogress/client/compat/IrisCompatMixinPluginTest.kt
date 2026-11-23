@@ -1,5 +1,6 @@
 package net.yukulab.colorprogress.client.compat
 
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -93,6 +94,23 @@ class IrisCompatMixinPluginTest {
         assertFalse(IrisCompatMixinPlugin.supportsBuildGroup(renderer(access = Opcodes.ACC_PROTECTED or Opcodes.ACC_STATIC), cache))
         assertFalse(IrisCompatMixinPlugin.supportsBuildGroup(renderer(cast = null), cache))
         assertFalse(IrisCompatMixinPlugin.supportsBuildGroup(renderer(cast = "other/Submit"), cache))
+    }
+
+    private fun mixins(submit: Boolean, indigo: Boolean, sodium: Boolean) = mapOf(
+        "ExtendedBlockModelSubmitMixin" to submit,
+        "IndigoBlockModelBuildMixin" to indigo,
+        "SodiumBlockModelBuildMixin" to sodium,
+    )
+
+    @Test
+    fun `the capture and the backends are only enabled together`() {
+        assertEquals(mixins(true, true, true), IrisCompatMixinPlugin.blockModelMixins(true, true, true))
+        assertEquals(mixins(true, true, false), IrisCompatMixinPlugin.blockModelMixins(true, true, false))
+        assertEquals(mixins(true, false, true), IrisCompatMixinPlugin.blockModelMixins(true, false, true))
+        // A backend without the capture, or the capture without any backend, enables nothing
+        assertEquals(mixins(false, false, false), IrisCompatMixinPlugin.blockModelMixins(false, true, true))
+        assertEquals(mixins(false, false, false), IrisCompatMixinPlugin.blockModelMixins(true, false, false))
+        assertEquals(mixins(false, false, false), IrisCompatMixinPlugin.blockModelMixins(false, false, false))
     }
 
     @Test

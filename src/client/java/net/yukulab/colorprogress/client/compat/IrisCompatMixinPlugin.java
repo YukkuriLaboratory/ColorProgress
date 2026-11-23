@@ -60,9 +60,21 @@ public final class IrisCompatMixinPlugin implements IMixinConfigPlugin {
 			IrisCompatMixinPlugin::supportsBuildGroup, "block models keep the HSV guess", INDIGO_CACHE);
 		boolean sodium = capture && check("net.caffeinemc.mods.sodium.client.render.frapi.render.ExtendedBlockModelFeatureRenderer",
 			IrisCompatMixinPlugin::supportsBuildGroup, "block models keep the HSV guess", SODIUM_CACHE);
-		enabled.put("ExtendedBlockModelSubmitMixin", indigo || sodium);
-		enabled.put("IndigoBlockModelBuildMixin", indigo);
-		enabled.put("SodiumBlockModelBuildMixin", sodium);
+		enabled.putAll(blockModelMixins(capture, indigo, sodium));
+	}
+
+	/**
+	 * The block model hooks are a pair: the capture mixin needs a backend that sets the ids, and a backend mixin
+	 * needs the capture. Whatever a backend's own shape result, nothing is enabled without the capture.
+	 */
+	static Map<String, Boolean> blockModelMixins(boolean capture, boolean indigoBackend, boolean sodiumBackend) {
+		boolean indigo = capture && indigoBackend;
+		boolean sodium = capture && sodiumBackend;
+		return Map.of(
+			"ExtendedBlockModelSubmitMixin", indigo || sodium,
+			"IndigoBlockModelBuildMixin", indigo,
+			"SodiumBlockModelBuildMixin", sodium
+		);
 	}
 
 	private static boolean check(String className, java.util.function.BiPredicate<ClassNode, String> shape, String fallback, String cache) {

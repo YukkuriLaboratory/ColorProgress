@@ -28,6 +28,7 @@ public final class IrisMovingBlockCompat {
 	private static boolean stopped = !FabricLoader.getInstance().isModLoaded("iris");
 	private static Access access;
 	private static Group current;
+	private static int warnings;
 
 	private IrisMovingBlockCompat() { }
 
@@ -70,6 +71,7 @@ public final class IrisMovingBlockCompat {
 		access = replacement;
 		stopped = replacement == null && !FabricLoader.getInstance().isModLoaded("iris");
 		current = null;
+		warnings = 0;
 	}
 
 	/** Adapts Iris's block state id table; a block state without an entry reads as {@link #NO_ID}. */
@@ -175,8 +177,8 @@ public final class IrisMovingBlockCompat {
 			group.origin.end(marked);
 			group.builder = null;
 		} catch (Throwable throwable) {
-			LOGGER.warn("Unable to clear the id of a moving block vertex builder; moving blocks fall back to the HSV guess", throwable);
-			stopped = true;
+			// The reference stays for the next attempt; the diagnostic is the one-time stop message.
+			stop("Unable to clear the id of a moving block vertex builder", throwable);
 		}
 	}
 
@@ -196,9 +198,15 @@ public final class IrisMovingBlockCompat {
 
 	private static void stop(String message, Throwable throwable) {
 		if (!stopped) {
+			warnings++;
 			LOGGER.warn("{}; moving blocks fall back to the HSV guess", message, throwable);
 		}
 		stopped = true;
+	}
+
+	/** How many warnings were logged since the access was last replaced (tests pin that a failure logs once). */
+	static int warnings() {
+		return warnings;
 	}
 
 	private static final class ReflectiveAccess implements Access {

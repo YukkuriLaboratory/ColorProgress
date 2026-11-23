@@ -24,6 +24,7 @@ public final class IrisEntityColorCompat {
 	private static boolean unavailable = !FabricLoader.getInstance().isModLoaded("iris");
 	private static IrisAccess access;
 	private static Saved buildScope;
+	private static int warnings;
 
 	private IrisEntityColorCompat() { }
 
@@ -78,6 +79,7 @@ public final class IrisEntityColorCompat {
 		access = replacement;
 		unavailable = replacement == null && !FabricLoader.getInstance().isModLoaded("iris");
 		buildScope = null;
+		warnings = 0;
 	}
 
 	public static Saved begin(Item bodyItem) {
@@ -207,9 +209,13 @@ public final class IrisEntityColorCompat {
 		// Dirty until every id is back: the end of the scope tries again, however the compat is doing.
 		saved.changed = failure != null;
 		if (failure != null) {
-			LOGGER.warn("Unable to restore the Iris ids; block models fall back to the HSV guess", failure);
-			unavailable = true;
+			disable("Unable to restore the Iris ids", failure);
 		}
+	}
+
+	/** How many warnings were logged since the access was last replaced (tests pin that a failure logs once). */
+	static int warnings() {
+		return warnings;
 	}
 
 	private static Throwable add(Throwable first, Throwable next) {
@@ -254,6 +260,7 @@ public final class IrisEntityColorCompat {
 		if (!first) {
 			return;
 		}
+		warnings++;
 		LOGGER.warn("{}; block models, armor stand and item frame bodies fall back to the HSV guess", message, throwable);
 	}
 
