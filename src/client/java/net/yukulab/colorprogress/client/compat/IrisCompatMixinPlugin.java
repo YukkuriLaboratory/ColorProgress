@@ -9,6 +9,7 @@ import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
+import org.objectweb.asm.tree.TypeInsnNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
@@ -28,6 +29,9 @@ public final class IrisCompatMixinPlugin implements IMixinConfigPlugin {
 	private static final String INDIGO_CACHE = "net/fabricmc/fabric/impl/client/indigo/renderer/render/ExtendedBlockModelFeatureRenderer$BufferCache";
 	private static final String SODIUM_CACHE = "net/caffeinemc/mods/sodium/client/render/frapi/render/ExtendedBlockModelFeatureRenderer$BufferCache";
 	private static final String PREPARE = "(Ljava/util/function/Function;Lcom/mojang/blaze3d/vertex/PoseStack$Pose;)V";
+	private static final String BLOCK_MODEL_SUBMIT = "net/fabricmc/fabric/api/client/renderer/v1/render/submit/ExtendedBlockModelSubmit";
+	private static final String BLOCK_MODEL_SUBMIT_INIT = "(Lcom/mojang/blaze3d/vertex/PoseStack$Pose;Ljava/util/function/Function;"
+		+ "Ljava/util/List;Lnet/fabricmc/fabric/api/client/renderer/v1/mesh/Mesh;[IIIILcom/mojang/blaze3d/vertex/PoseStack$Pose;)V";
 	private static final String MOVING_BLOCK_SUBMIT = "net/minecraft/client/renderer/feature/MovingBlockFeatureRenderer$Submit";
 	private static final String BUILD_GROUP = "(Lnet/minecraft/client/renderer/feature/FeatureFrameContext;Ljava/util/List;)V";
 	private static final String MOVING_BLOCK_STATE = "()Lnet/minecraft/client/renderer/block/MovingBlockRenderState;";
@@ -49,10 +53,13 @@ public final class IrisCompatMixinPlugin implements IMixinConfigPlugin {
 			IrisCompatMixinPlugin::supportsVertexBuilder, "moving blocks keep the HSV guess");
 		enabled.put("MovingBlockColorIdMixin", movingBlocks);
 		enabled.put("RenderTypeFeatureRendererIdMixin", movingBlocks);
-		boolean indigo = check("net.fabricmc.fabric.impl.client.indigo.renderer.render.ExtendedBlockModelFeatureRenderer",
-			IrisCompatMixinPlugin::supportsBuildGroup, "item frames keep the HSV guess", INDIGO_CACHE);
-		boolean sodium = check("net.caffeinemc.mods.sodium.client.render.frapi.render.ExtendedBlockModelFeatureRenderer",
-			IrisCompatMixinPlugin::supportsBuildGroup, "item frames keep the HSV guess", SODIUM_CACHE);
+		// The capture at submit and the set at build only work as a pair: neither is applied without the other.
+		boolean capture = check("net.fabricmc.fabric.api.client.renderer.v1.render.submit.ExtendedBlockModelSubmit",
+			IrisCompatMixinPlugin::supportsSubmitCapture, "block models keep the HSV guess");
+		boolean indigo = capture && check("net.fabricmc.fabric.impl.client.indigo.renderer.render.ExtendedBlockModelFeatureRenderer",
+			IrisCompatMixinPlugin::supportsBuildGroup, "block models keep the HSV guess", INDIGO_CACHE);
+		boolean sodium = capture && check("net.caffeinemc.mods.sodium.client.render.frapi.render.ExtendedBlockModelFeatureRenderer",
+			IrisCompatMixinPlugin::supportsBuildGroup, "block models keep the HSV guess", SODIUM_CACHE);
 		enabled.put("ExtendedBlockModelSubmitMixin", indigo || sodium);
 		enabled.put("IndigoBlockModelBuildMixin", indigo);
 		enabled.put("SodiumBlockModelBuildMixin", sodium);
@@ -91,9 +98,28 @@ public final class IrisCompatMixinPlugin implements IMixinConfigPlugin {
 		return false;
 	}
 
+	/** The submit record whose constructor the ids are captured in, and the descriptor that constructor has. */
+	public static boolean supportsSubmitCapture(ClassNode target) {
+		if ((target.access & Opcodes.ACC_INTERFACE) != 0) {
+			return false;
+		}
+		for (MethodNode method : target.methods) {
+			if (method.name.equals("<init>") && method.desc.equals(BLOCK_MODEL_SUBMIT_INIT)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * A backend's {@code buildGroup} that iterates the submits (the {@code @Local} the apply hook reads is cast
+	 * to the submit type) and prepares the buffers of each one, the point the captured ids are set at.
+	 */
 	public static boolean supportsBuildGroup(ClassNode target, String cache) {
 		for (MethodNode method : target.methods) {
-			if (method.name.equals("buildGroup") && hasCall(method, Opcodes.INVOKEVIRTUAL, cache, "prepare", PREPARE)) {
+			if (method.name.equals("buildGroup") && method.desc.equals(BUILD_GROUP) && (method.access & Opcodes.ACC_STATIC) == 0
+				&& hasCast(method, BLOCK_MODEL_SUBMIT)
+				&& hasCall(method, Opcodes.INVOKEVIRTUAL, cache, "prepare", PREPARE)) {
 				return true;
 			}
 		}
@@ -114,6 +140,15 @@ public final class IrisCompatMixinPlugin implements IMixinConfigPlugin {
 		for (MethodNode method : target.methods) {
 			if (method.name.equals("getVertexBuilder") && method.desc.equals(GET_VERTEX_BUILDER)
 				&& (method.access & (Opcodes.ACC_STATIC | Opcodes.ACC_PRIVATE)) == 0) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static boolean hasCast(MethodNode method, String type) {
+		for (var instruction : method.instructions) {
+			if (instruction instanceof TypeInsnNode cast && cast.getOpcode() == Opcodes.CHECKCAST && cast.desc.equals(type)) {
 				return true;
 			}
 		}

@@ -8,6 +8,7 @@ import org.objectweb.asm.Opcodes
 import org.objectweb.asm.tree.ClassNode
 import org.objectweb.asm.tree.MethodInsnNode
 import org.objectweb.asm.tree.MethodNode
+import org.objectweb.asm.tree.TypeInsnNode
 
 class IrisCompatMixinPluginTest {
     private val patchVanilla = "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;" +
@@ -30,16 +31,34 @@ class IrisCompatMixinPluginTest {
         return node
     }
 
+    private val submitType = "net/fabricmc/fabric/api/client/renderer/v1/render/submit/ExtendedBlockModelSubmit"
+    private val submitInit = "(Lcom/mojang/blaze3d/vertex/PoseStack\$Pose;Ljava/util/function/Function;Ljava/util/List;" +
+        "Lnet/fabricmc/fabric/api/client/renderer/v1/mesh/Mesh;[IIIILcom/mojang/blaze3d/vertex/PoseStack\$Pose;)V"
+    private val buildGroupDesc = "(Lnet/minecraft/client/renderer/feature/FeatureFrameContext;Ljava/util/List;)V"
+
     private fun renderer(
         name: String = "buildGroup",
+        desc: String = buildGroupDesc,
+        access: Int = Opcodes.ACC_PROTECTED,
         owner: String = cache,
         call: String = prepare,
         opcode: Int = Opcodes.INVOKEVIRTUAL,
+        cast: String? = submitType,
     ): ClassNode {
         val node = ClassNode()
-        val method = MethodNode(Opcodes.ACC_PROTECTED, name, "()V", null, null)
+        val method = MethodNode(access, name, desc, null, null)
+        if (cast != null) {
+            method.instructions.add(TypeInsnNode(Opcodes.CHECKCAST, cast))
+        }
         method.instructions.add(MethodInsnNode(opcode, owner, "prepare", call, false))
         node.methods.add(method)
+        return node
+    }
+
+    private fun submitRecord(desc: String = submitInit, access: Int = Opcodes.ACC_FINAL or Opcodes.ACC_SUPER): ClassNode {
+        val node = ClassNode()
+        node.access = access
+        node.methods.add(MethodNode(Opcodes.ACC_PUBLIC, "<init>", desc, null, null))
         return node
     }
 
@@ -70,6 +89,19 @@ class IrisCompatMixinPluginTest {
         assertFalse(IrisCompatMixinPlugin.supportsBuildGroup(renderer(owner = "other/Cache"), cache))
         assertFalse(IrisCompatMixinPlugin.supportsBuildGroup(renderer(call = "()V"), cache))
         assertFalse(IrisCompatMixinPlugin.supportsBuildGroup(renderer(opcode = Opcodes.INVOKESTATIC), cache))
+        assertFalse(IrisCompatMixinPlugin.supportsBuildGroup(renderer(desc = "()V"), cache))
+        assertFalse(IrisCompatMixinPlugin.supportsBuildGroup(renderer(access = Opcodes.ACC_PROTECTED or Opcodes.ACC_STATIC), cache))
+        assertFalse(IrisCompatMixinPlugin.supportsBuildGroup(renderer(cast = null), cache))
+        assertFalse(IrisCompatMixinPlugin.supportsBuildGroup(renderer(cast = "other/Submit"), cache))
+    }
+
+    @Test
+    fun `the known submit record is supported and a changed one disables the capture`() {
+        assertTrue(IrisCompatMixinPlugin.supportsSubmitCapture(submitRecord()))
+        assertFalse(IrisCompatMixinPlugin.supportsSubmitCapture(ClassNode()))
+        assertFalse(IrisCompatMixinPlugin.supportsSubmitCapture(submitRecord(desc = "()V")))
+        assertFalse(IrisCompatMixinPlugin.supportsSubmitCapture(submitRecord(desc = submitInit.replace("[IIII", "[III"))))
+        assertFalse(IrisCompatMixinPlugin.supportsSubmitCapture(submitRecord(access = Opcodes.ACC_INTERFACE or Opcodes.ACC_ABSTRACT)))
     }
 
     private val submit = "net/minecraft/client/renderer/feature/MovingBlockFeatureRenderer\$Submit"
@@ -121,6 +153,22 @@ class IrisCompatMixinPluginTest {
         assertFalse(IrisCompatMixinPlugin.supportsVertexBuilder(vertexBuilderOwner(desc = "()V")))
         assertFalse(IrisCompatMixinPlugin.supportsVertexBuilder(vertexBuilderOwner(access = Opcodes.ACC_PRIVATE)))
         assertFalse(IrisCompatMixinPlugin.supportsVertexBuilder(vertexBuilderOwner(access = Opcodes.ACC_PROTECTED or Opcodes.ACC_STATIC)))
+    }
+
+    @Test
+    fun `the classes of the current Fabric API are supported by the block model hooks`() {
+        // Read from the class resources: a changed Fabric API fails here instead of silently disabling the hooks.
+        assertTrue(
+            IrisCompatMixinPlugin.supportsSubmitCapture(
+                readClass("net/fabricmc/fabric/api/client/renderer/v1/render/submit/ExtendedBlockModelSubmit"),
+            ),
+        )
+        assertTrue(
+            IrisCompatMixinPlugin.supportsBuildGroup(
+                readClass("net/fabricmc/fabric/impl/client/indigo/renderer/render/ExtendedBlockModelFeatureRenderer"),
+                "net/fabricmc/fabric/impl/client/indigo/renderer/render/ExtendedBlockModelFeatureRenderer\$BufferCache",
+            ),
+        )
     }
 
     @Test

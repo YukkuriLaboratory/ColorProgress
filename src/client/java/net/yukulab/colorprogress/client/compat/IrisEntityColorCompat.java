@@ -204,9 +204,11 @@ public final class IrisEntityColorCompat {
 		} catch (Throwable throwable) {
 			failure = add(failure, throwable);
 		}
-		saved.changed = false;
+		// Dirty until every id is back: the end of the scope tries again, however the compat is doing.
+		saved.changed = failure != null;
 		if (failure != null) {
-			disable("Unable to restore the Iris entity id", failure);
+			LOGGER.warn("Unable to restore the Iris ids; block models fall back to the HSV guess", failure);
+			unavailable = true;
 		}
 	}
 
@@ -247,7 +249,11 @@ public final class IrisEntityColorCompat {
 	}
 
 	private static void disable(String message, Throwable throwable) {
+		boolean first = !unavailable;
 		unavailable = true;
+		if (!first) {
+			return;
+		}
 		LOGGER.warn("{}; block models, armor stand and item frame bodies fall back to the HSV guess", message, throwable);
 	}
 

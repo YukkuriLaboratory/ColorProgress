@@ -121,6 +121,10 @@ public final class IrisMovingBlockCompat {
 			group.currentId = NO_ID;
 			stop("Unable to read the Iris block ids", throwable);
 		}
+		if (group.currentId == NO_ID) {
+			// The previous submit's quads are complete: a block without id must not inherit its mark.
+			release(group);
+		}
 	}
 
 	/** Marks the builder just handed out by {@code owner} with the id of the selected block. */
@@ -130,20 +134,22 @@ public final class IrisMovingBlockCompat {
 			return;
 		}
 		try {
+			// The builder reference is only dropped once its mark is known to be gone, so a failure keeps it
+			// for the cleanup below and at the end of the group.
 			if (group.builder != null && group.builder != builder) {
-				Object previous = group.builder;
+				group.origin.end(group.builder);
 				group.builder = null;
-				group.origin.end(previous);
 			}
 			if (group.currentId != NO_ID) {
 				group.builder = builder;
 				group.origin.begin(builder, group.currentId);
 			} else if (group.builder == builder) {
-				group.builder = null;
 				group.origin.end(builder);
+				group.builder = null;
 			}
 		} catch (Throwable throwable) {
 			stop("Unable to mark a moving block vertex builder", throwable);
+			release(group);
 		}
 	}
 
@@ -152,16 +158,25 @@ public final class IrisMovingBlockCompat {
 		if (group == null) {
 			return;
 		}
-		Object last = group.builder;
-		group.builder = null;
 		current = group.outer;
-		if (last == null) {
+		release(group);
+	}
+
+	/**
+	 * Takes the mark off the builder the group still holds, through the access that marked it, also after the
+	 * compat stopped. The reference is kept while that fails; a failure is reported every time.
+	 */
+	private static void release(Group group) {
+		Object marked = group.builder;
+		if (marked == null) {
 			return;
 		}
 		try {
-			group.origin.end(last);
+			group.origin.end(marked);
+			group.builder = null;
 		} catch (Throwable throwable) {
-			stop("Unable to clear a moving block vertex builder", throwable);
+			LOGGER.warn("Unable to clear the id of a moving block vertex builder; moving blocks fall back to the HSV guess", throwable);
+			stopped = true;
 		}
 	}
 

@@ -57,8 +57,8 @@ import java.util.function.Predicate
  * object when a scene shows several. A part with `dye == null` has no id color (the shader keeps judging it by
  * HSV) and must behave exactly as it does alone.
  *
- * The block entities and the special-model minecart only measure what they do today: they are not moving blocks,
- * and their result is reported rather than judged.
+ * The block entities and the special-model minecart are not moving blocks and are not changed by the fix; they
+ * follow the id of their block today (measured before the fix too), and are judged here so that stays so.
  */
 class EntityBlockColorClientGameTest : FabricClientGameTest {
     private class Part(val label: String, val dye: DyeColor?)
@@ -91,6 +91,7 @@ class EntityBlockColorClientGameTest : FabricClientGameTest {
     override fun runTest(context: ClientGameTestContext) {
         val failures = mutableListOf<String>()
         val installed = ColorOverrides.entries()
+        val original = context.computeOnClient(FailableFunction { client -> ClientSettings.capture(client) })
         context.worldBuilder().create().use { world ->
             world.server.runOnServer(
                 FailableConsumer { server ->
@@ -111,22 +112,23 @@ class EntityBlockColorClientGameTest : FabricClientGameTest {
                     world.connection.serverPlayer.teleportTo(level, 0.5, 65.0, -3.0, emptySet(), 0f, 0f, false)
                 },
             )
-            context.runOnClient(
-                FailableConsumer { client ->
-                    client.options.fov().set(60)
-                    client.options.bobView().set(false)
-                    client.options.renderDistance().set(4)
-                    client.options.entityShadows().set(false)
-                    if (!client.gui.hud.isHidden) client.gui.hud.toggle()
-                },
-            )
-            context.waitTick()
-            world.connection.waitForClientboundPackets()
-            context.input.lookAt(BlockPos(0, 65, 0))
-            world.connection.waitForChunksRender()
-            setShaderState(context, ALL_UNLOCKED)
-            waitForSceneCompiledAndVisible(context, BlockPos(0, 65, 0))
             try {
+                context.runOnClient(
+                    FailableConsumer { client ->
+                        client.options.fov().set(60)
+                        client.options.bobView().set(false)
+                        client.options.renderDistance().set(4)
+                        client.options.entityShadows().set(false)
+                        if (!client.gui.hud.isHidden) client.gui.hud.toggle()
+                    },
+                )
+                context.waitTick()
+                world.connection.waitForClientboundPackets()
+                context.input.lookAt(BlockPos(0, 65, 0))
+                world.connection.waitForChunksRender()
+                setShaderState(context, ALL_UNLOCKED)
+                waitForSceneCompiledAndVisible(context, BlockPos(0, 65, 0))
+                probeTranslucentWithoutId(context)
                 for (phase in PHASES) {
                     println("EntityBlockColor: ===== phase ${phase.name} =====")
                     setOverrides(context, world, phase.overrides, installed)
@@ -143,15 +145,14 @@ class EntityBlockColorClientGameTest : FabricClientGameTest {
                     }
                 }
             } finally {
-                applyMask(context, 0)
-                setOverrides(context, world, emptyMap(), installed)
-                context.runOnClient(
-                    FailableConsumer { client ->
-                        if (client.gui.hud.isHidden) client.gui.hud.toggle()
-                        client.options.fov().set(70)
-                        client.options.entityShadows().set(true)
-                    },
-                )
+                // Everything the test changed goes back to what it was before; one failing step never skips the rest.
+                failures += restore("unlock mask") { applyMask(context, original.mask) }
+                failures += restore("color overrides") { setOverrides(context, world, emptyMap(), installed) }
+                failures += restore("client options") {
+                    context.runOnClient(FailableConsumer { client -> original.restoreOptions(client) })
+                }
+                failures += restore("block id table") { context.runOnClient(FailableConsumer { restoreIds() }) }
+                failures += restore("scene entities and blocks") { cleanup(context, world) }
             }
         }
         println("EntityBlockColor: ===== OBSERVATIONS (measured, not judged) =====")
@@ -160,6 +161,68 @@ class EntityBlockColorClientGameTest : FabricClientGameTest {
         failures.forEach { println("EntityBlockColor: FAIL $it") }
         check(failures.isEmpty()) { "Entity block color failures (${failures.size}):\n${failures.joinToString("\n")}" }
         context.waitForScreen(TitleScreen::class.java)
+    }
+
+    /** Lists the blocks that render translucent as moving blocks and have no id in Iris's table (fixtures for the HSV fallback). */
+    private fun probeTranslucentWithoutId(context: ClientGameTestContext) {
+        val found = context.computeOnClient(
+            FailableFunction<Minecraft, List<String>, RuntimeException> { client ->
+                val ids = IrisMovingBlockCompat.adapt(checkNotNull(irisIdTable()) { "Iris has no block id table" })
+                val models = client.modelManager.blockStateModelSet
+                BuiltInRegistries.BLOCK.filter { block ->
+                    val state = block.defaultBlockState()
+                    models.get(state).hasMaterialFlag(1) && IrisMovingBlockCompat.normalize(ids.rawId(state)) == IrisMovingBlockCompat.NO_ID
+                }.map { BuiltInRegistries.BLOCK.getKey(it).toString() }
+            },
+        )
+        println("EntityBlockColor: TRANSLUCENT-WITHOUT-ID $found")
+    }
+
+    private fun restore(step: String, action: () -> Unit): List<String> = try {
+        action()
+        emptyList()
+    } catch (e: Throwable) {
+        println("EntityBlockColor: restoring $step failed: $e")
+        listOf("restoring $step failed: $e")
+    }
+
+    /** The client settings the test changes (everything it writes to Options, the HUD and the unlock mask). */
+    private class ClientSettings(
+        val mask: Int,
+        val fov: Int,
+        val bobView: Boolean,
+        val renderDistance: Int,
+        val entityShadows: Boolean,
+        val hudHidden: Boolean,
+    ) {
+        /** Each option is set on its own: a failing one does not keep the others from being restored. */
+        fun restoreOptions(client: Minecraft) {
+            val failures = mutableListOf<Throwable>()
+            fun attempt(set: () -> Unit) = try {
+                set()
+            } catch (e: Throwable) {
+                failures += e
+            }
+            attempt { client.options.fov().set(fov) }
+            attempt { client.options.bobView().set(bobView) }
+            attempt { client.options.renderDistance().set(renderDistance) }
+            attempt { client.options.entityShadows().set(entityShadows) }
+            attempt { if (client.gui.hud.isHidden != hudHidden) client.gui.hud.toggle() }
+            if (failures.isNotEmpty()) {
+                throw IllegalStateException("client options not restored: $failures", failures.first())
+            }
+        }
+
+        companion object {
+            fun capture(client: Minecraft) = ClientSettings(
+                mask = ClientUnlockState.unlockedMask,
+                fov = client.options.fov().get(),
+                bobView = client.options.bobView().get(),
+                renderDistance = client.options.renderDistance().get(),
+                entityShadows = client.options.entityShadows().get(),
+                hudHidden = client.gui.hud.isHidden,
+            )
+        }
     }
 
     private fun runSpec(context: ClientGameTestContext, world: TestSingleplayerContext, spec: Spec): List<String> {
@@ -300,13 +363,7 @@ class EntityBlockColorClientGameTest : FabricClientGameTest {
         val entries = blockPropertyEntries()
         val report = context.computeOnClient(
             FailableFunction<Minecraft, String, RuntimeException> {
-                val settings = Class.forName("net.irisshaders.iris.shaderpack.materialmap.WorldRenderingSettings")
-                val instance = settings.getField("INSTANCE").get(null)
-
-                @Suppress("UNCHECKED_CAST")
-                val table =
-                    settings.getMethod("getBlockStateIds").invoke(instance) as it.unimi.dsi.fastutil.objects.Object2IntMap<BlockState>?
-                        ?: return@FailableFunction "NO TABLE"
+                val table = irisIdTable() ?: return@FailableFunction "NO TABLE"
                 val ids = IrisMovingBlockCompat.adapt(table)
                 var states = 0
                 var colored = 0
@@ -367,6 +424,7 @@ class EntityBlockColorClientGameTest : FabricClientGameTest {
                     }
                 }
                 clearTransientBlocks(client)
+                restoreIds()
             },
         )
         context.waitTicks(2)
@@ -426,6 +484,40 @@ class EntityBlockColorClientGameTest : FabricClientGameTest {
         val AIR: BlockState = Blocks.AIR.defaultBlockState()
 
         fun bit(dye: DyeColor) = 1 shl dye.ordinal
+
+        /** The block state id table Iris draws placed blocks with ({@code null} before a pack is loaded). */
+        @Suppress("UNCHECKED_CAST")
+        fun irisIdTable(): it.unimi.dsi.fastutil.objects.Object2IntMap<BlockState>? {
+            val settings = Class.forName("net.irisshaders.iris.shaderpack.materialmap.WorldRenderingSettings")
+            val instance = settings.getField("INSTANCE").get(null)
+            return settings.getMethod("getBlockStateIds").invoke(instance) as it.unimi.dsi.fastutil.objects.Object2IntMap<BlockState>?
+        }
+
+        /** The ids this test took out of the table, to hand back. */
+        val removedIds = mutableMapOf<BlockState, Int>()
+
+        /**
+         * Takes every state of [block] out of the real table, so that block has no id in what Iris itself holds
+         * while its textures are untouched (no vanilla translucent block is without an id and has a color). The
+         * product's classification and its properties are not changed; a shader reload brings the table back.
+         */
+        fun removeIds(block: Block) {
+            val table = checkNotNull(irisIdTable()) { "Iris has no block id table" }
+            for (state in block.stateDefinition.possibleStates) {
+                if (table.containsKey(state)) removedIds.putIfAbsent(state, table.getInt(state))
+                table.removeInt(state)
+            }
+            val remaining = IrisMovingBlockCompat.normalize(IrisMovingBlockCompat.adapt(table).rawId(block.defaultBlockState()))
+            check(remaining == IrisMovingBlockCompat.NO_ID) { "$block still has the id $remaining" }
+        }
+
+        fun restoreIds() {
+            val table = irisIdTable() ?: return
+            removedIds.forEach { (state, raw) -> table.put(state, raw) }
+            removedIds.clear()
+        }
+
+        fun orangeGlass() = Blocks.STAINED_GLASS.orange().defaultBlockState()
 
         fun id(path: String): Identifier = Identifier.parse("minecraft:$path")
 
@@ -665,25 +757,46 @@ class EntityBlockColorClientGameTest : FabricClientGameTest {
                             place(level, Blocks.CHEST, slotX(2, 3))
                         },
                         Spec(
+                            "translucent_without_id_solo_hsv",
+                            listOf(Part("orange_stained_glass_without_id", null)),
+                            chromaThreshold = 14,
+                            minPixels = 100,
+                            maskDyes = listOf(DyeColor.ORANGE, BLUE, PURPLE),
+                            clientSetup = { removeIds(Blocks.STAINED_GLASS.orange()) },
+                            repeatClientSetup = true,
+                        ) { _, level -> falling(level, orangeGlass()) },
+                        Spec(
+                            "multi_translucent_with_and_without_id_and_chest",
+                            listOf(Part("orange_stained_glass_without_id", null), Part("red_stained_glass", BLUE), Part("chest", PURPLE)),
+                            chromaThreshold = 14,
+                            minPixels = 100,
+                            hsvReference = "translucent_without_id_solo_hsv",
+                            clientSetup = { removeIds(Blocks.STAINED_GLASS.orange()) },
+                            repeatClientSetup = true,
+                        ) { _, level ->
+                            falling(level, orangeGlass(), slotX(0, 3))
+                            falling(level, glass(), slotX(1, 3))
+                            place(level, Blocks.CHEST, slotX(2, 3))
+                        },
+                        Spec(
                             "chest_block_entity",
                             listOf(Part("chest", PURPLE)),
-                            observeOnly = true,
                         ) { _, level -> place(level, Blocks.CHEST) },
-                        Spec("bed_block_entity", listOf(Part("red_bed", PURPLE)), observeOnly = true) { _, level ->
+                        Spec("bed_block_entity", listOf(Part("red_bed", PURPLE))) { _, level ->
                             val foot = Blocks.BED.red().defaultBlockState().setValue(BedBlock.FACING, Direction.SOUTH)
                             level.setBlockAndUpdate(BlockPos(0, 65, 0), foot.setValue(BedBlock.PART, BedPart.FOOT))
                             level.setBlockAndUpdate(BlockPos(0, 65, 1), foot.setValue(BedBlock.PART, BedPart.HEAD))
                         },
-                        Spec("shulker_box_block_entity", listOf(Part("red_shulker_box", PURPLE)), observeOnly = true) { _, level ->
+                        Spec("shulker_box_block_entity", listOf(Part("red_shulker_box", PURPLE))) { _, level ->
                             place(level, Blocks.DYED_SHULKER_BOX.red())
                         },
-                        Spec("banner_block_entity", listOf(Part("red_banner", PURPLE)), observeOnly = true) { _, level ->
+                        Spec("banner_block_entity", listOf(Part("red_banner", PURPLE))) { _, level ->
                             place(level, Blocks.BANNER.red())
                         },
-                        Spec("sign_block_entity", listOf(Part("oak_sign", PURPLE)), observeOnly = true) { _, level ->
+                        Spec("sign_block_entity", listOf(Part("oak_sign", PURPLE))) { _, level ->
                             place(level, Blocks.OAK_SIGN)
                         },
-                        Spec("chest_minecart_special_model", listOf(Part("chest", PURPLE)), observeOnly = true) { _, level ->
+                        Spec("chest_minecart_special_model", listOf(Part("chest", PURPLE))) { _, level ->
                             level.addFreshEntity(spawn(level, EntityTypes.CHEST_MINECART, 0.5, 65.1))
                         },
                     ),

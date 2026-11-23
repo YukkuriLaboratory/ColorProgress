@@ -311,6 +311,41 @@ class IrisMovingBlockCompatTest {
     }
 
     @Test
+    fun `a clear that fails midway keeps the builder, and the end of the group clears it although the compat stopped`() {
+        // Given
+        val first = Builder()
+        val second = Builder()
+        val group = group()
+        quad(first, sand)
+        iris.failEnd = true
+        // When: the next quad's builder differs, so the first builder's mark has to go and cannot
+        quad(second, red)
+        assertEquals(20007, first.id)
+        iris.failEnd = false
+        IrisMovingBlockCompat.endGroup(group)
+        // Then
+        assertEquals(-1, first.id)
+        assertEquals(-1, second.id)
+        assertNull(group())
+    }
+
+    @Test
+    fun `a block without a color id takes the mark of the previous block off at its selection`() {
+        // Given
+        val builder = Builder()
+        val group = group()
+        quad(builder, sand)
+        assertEquals(20007, builder.id)
+        // When
+        IrisMovingBlockCompat.select(piston)
+        // Then: before any quad of the unclassified block is written
+        assertEquals(-1, builder.id)
+        IrisMovingBlockCompat.stamp(owner, builder, false)
+        assertEquals(-1, builder.id)
+        IrisMovingBlockCompat.endGroup(group)
+    }
+
+    @Test
     fun `a failing table read stops the compat`() {
         iris.table = IrisMovingBlockCompat.BlockIds { error("no table") }
         val group = group()

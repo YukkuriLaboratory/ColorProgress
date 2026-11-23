@@ -204,6 +204,22 @@ class IrisEntityColorCompatTest {
     }
 
     @Test
+    fun `a restore that fails midway is tried again at the end of the scope, although the compat stopped`() {
+        // Given
+        val scope = IrisEntityColorCompat.beginBuild()
+        IrisEntityColorCompat.applyForBuild(snapshot(41, 1, 20007))
+        iris.failOnSet = setOf("entity")
+        // When: the restore of a submit without capture fails, which stops the compat
+        IrisEntityColorCompat.applyForBuild(null)
+        assertEquals(Triple(41, 3, 5), iris.ids)
+        iris.failOnSet = emptySet()
+        IrisEntityColorCompat.endBuild(scope)
+        // Then
+        assertEquals(Triple(-1, 3, 5), iris.ids)
+        assertNull(IrisEntityColorCompat.captureIds())
+    }
+
+    @Test
     fun `the ids that were saved are handed back through the access that saved them`() {
         val scope = IrisEntityColorCompat.beginBuild()
         IrisEntityColorCompat.applyForBuild(snapshot(-1, 1, 20007))
