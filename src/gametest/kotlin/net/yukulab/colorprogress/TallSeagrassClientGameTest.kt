@@ -90,11 +90,11 @@ class TallSeagrassClientGameTest : FabricClientGameTest {
                 val locked = capture("locked")
                 applyMask(context, 1 shl DyeColor.BLUE.ordinal)
                 val blue = capture("blue-unlocked")
-                applyMask(context, 1 shl DyeColor.GREEN.ordinal)
-                val green = capture("green-unlocked")
-                applyMask(context, (1 shl DyeColor.BLUE.ordinal) or (1 shl DyeColor.GREEN.ordinal))
-                val greenAndBlue = capture("green-blue-unlocked")
-                evaluate(baseline, locked, blue, green, greenAndBlue)
+                applyMask(context, 1 shl DyeColor.LIME.ordinal)
+                val lime = capture("lime-unlocked")
+                applyMask(context, (1 shl DyeColor.BLUE.ordinal) or (1 shl DyeColor.LIME.ordinal))
+                val limeAndBlue = capture("lime-blue-unlocked")
+                evaluate(baseline, locked, blue, lime, limeAndBlue)
                 applyMask(context, 0)
             }
         }
@@ -104,10 +104,10 @@ class TallSeagrassClientGameTest : FabricClientGameTest {
         baseline: BufferedImage,
         locked: BufferedImage,
         blue: BufferedImage,
-        green: BufferedImage,
-        greenAndBlue: BufferedImage,
+        lime: BufferedImage,
+        limeAndBlue: BufferedImage,
     ) {
-        check(listOf(locked, blue, green, greenAndBlue).all { it.width == baseline.width && it.height == baseline.height })
+        check(listOf(locked, blue, lime, limeAndBlue).all { it.width == baseline.width && it.height == baseline.height })
         val cx = baseline.width / 2
         val cy = baseline.height / 2
         // The fixed camera separates the tall plant halves at the horizontal glass bar.
@@ -123,7 +123,7 @@ class TallSeagrassClientGameTest : FabricClientGameTest {
                     val off = Rgb.fromArgb(baseline.getRGB(x, y))
                     val before = Rgb.fromArgb(locked.getRGB(x, y))
                     val blueOnly = Rgb.fromArgb(blue.getRGB(x, y))
-                    val own = Rgb.fromArgb(greenAndBlue.getRGB(x, y))
+                    val own = Rgb.fromArgb(limeAndBlue.getRGB(x, y))
                     if (own.green - blueOnly.green >= 5 && blueOnly.blue - own.blue >= 5 &&
                         own.green - own.red >= 25 && own.blue - own.green <= 15
                     ) {
@@ -135,7 +135,7 @@ class TallSeagrassClientGameTest : FabricClientGameTest {
             for (y in region.top until region.bottom step 2) {
                 for (x in region.left until region.right step 2) {
                     val before = Rgb.fromArgb(locked.getRGB(x, y))
-                    val own = Rgb.fromArgb(green.getRGB(x, y))
+                    val own = Rgb.fromArgb(lime.getRGB(x, y))
                     if (before.channelSpread <= 8 && own.green - maxOf(own.red, own.blue) >= 10) greenOnly++
                 }
             }
@@ -149,7 +149,7 @@ class TallSeagrassClientGameTest : FabricClientGameTest {
                 transitions.size >= region.minimum && greenOnly >= region.minimum &&
                     gray >= transitions.size * 9 / 10 && vanillaGreen >= transitions.size * 2 / 3,
             ) {
-                "${region.name} must turn green with GREEN while water remains BLUE: " +
+                "${region.name} must turn green with LIME while water remains BLUE: " +
                     "transitions=${transitions.size}, greenOnly=$greenOnly, gray=$gray, vanillaGreen=$vanillaGreen"
             }
         }
@@ -157,5 +157,5 @@ class TallSeagrassClientGameTest : FabricClientGameTest {
 
     private data class Region(val name: String, val left: Int, val top: Int, val right: Int, val bottom: Int, val minimum: Int)
 
-    private data class Pixel(val x: Int, val y: Int, val baseline: Rgb, val locked: Rgb, val blue: Rgb, val greenAndBlue: Rgb)
+    private data class Pixel(val x: Int, val y: Int, val baseline: Rgb, val locked: Rgb, val blue: Rgb, val limeAndBlue: Rgb)
 }

@@ -1,22 +1,20 @@
 package net.yukulab.colorprogress.color
 
 import com.mojang.brigadier.CommandDispatcher
+import com.mojang.brigadier.exceptions.CommandSyntaxException
 import net.minecraft.SharedConstants
-import net.minecraft.commands.CommandBuildContext
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.commands.Commands
-import net.minecraft.core.HolderLookup
-import net.minecraft.core.registries.BuiltInRegistries
+import net.minecraft.resources.Identifier
 import net.minecraft.server.Bootstrap
-import net.minecraft.world.flag.FeatureFlags
 import net.minecraft.world.item.DyeColor
 import net.yukulab.colorprogress.command.AltarCommands
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
-import java.util.stream.Stream
 
 class ColorCommandsTest {
     companion object {
@@ -28,26 +26,30 @@ class ColorCommandsTest {
         }
     }
 
-    private fun dispatcher(): CommandDispatcher<CommandSourceStack> {
-        val provider = HolderLookup.Provider.create(Stream.of(BuiltInRegistries.ITEM))
-        val context = CommandBuildContext.simple(provider, FeatureFlags.VANILLA_SET)
-        return CommandDispatcher<CommandSourceStack>().apply {
-            register(Commands.literal("colorprogress").then(AltarCommands.colorCommands(context)))
-        }
+    private fun dispatcher(): CommandDispatcher<CommandSourceStack> = CommandDispatcher<CommandSourceStack>().apply {
+        register(Commands.literal("colorprogress").then(AltarCommands.colorCommands()))
     }
 
     @Test
-    fun `registry argument accepts namespaced items rejects unknown items and completes namespace`() {
+    fun `target argument accepts item and block-only ids rejects unknown ids and completes both registries`() {
         val dispatcher = dispatcher()
-        val valid = dispatcher.parse("colorprogress color query minecraft:diamond_sword", null)
-        assertTrue(valid.exceptions.isEmpty())
-        assertFalse(valid.reader.canRead())
-        val invalid = dispatcher.parse("colorprogress color query minecraft:not_a_real_item", null)
-        assertFalse(invalid.exceptions.isEmpty())
-        val suggestions = dispatcher.getCompletionSuggestions(
+        for (id in listOf("minecraft:diamond_sword", "minecraft:tall_seagrass", "minecraft:cave_vines_plant")) {
+            val valid = dispatcher.parse("colorprogress color query $id", null)
+            assertTrue(valid.exceptions.isEmpty(), id)
+            assertFalse(valid.reader.canRead(), id)
+            assertEquals(Identifier.parse(id), AltarCommands.requireKnownTarget(Identifier.parse(id)))
+        }
+        assertThrows(CommandSyntaxException::class.java) {
+            AltarCommands.requireKnownTarget(Identifier.parse("minecraft:not_a_real_item"))
+        }
+        val items = dispatcher.getCompletionSuggestions(
             dispatcher.parse("colorprogress color query minecraft:diamond", null),
         ).join().list.map { it.text }
-        assertTrue("minecraft:diamond_sword" in suggestions)
+        assertTrue("minecraft:diamond_sword" in items)
+        val blocks = dispatcher.getCompletionSuggestions(
+            dispatcher.parse("colorprogress color remove minecraft:tall_sea", null),
+        ).join().list.map { it.text }
+        assertTrue("minecraft:tall_seagrass" in blocks)
     }
 
     @Test

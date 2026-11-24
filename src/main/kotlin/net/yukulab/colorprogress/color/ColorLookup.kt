@@ -13,7 +13,7 @@ import kotlin.math.pow
 import kotlin.math.sqrt
 
 /**
- * Resolves colors from overrides, curated colors, potion contents, then ID classification and gray default.
+ * Resolves colors from overrides, curated colors (per block state first), potion contents, then ID classification and gray default.
  */
 object ColorLookup {
     // Measured potion contents permit 0.0968 < threshold <= 0.2387.
@@ -38,6 +38,7 @@ object ColorLookup {
     fun colorOf(state: BlockState): DyeColor {
         val block = state.block
         val id = BuiltInRegistries.BLOCK.getKey(block)
+        if (ColorOverrides.colorFor(id) == null) CuratedStateColors[id, state]?.let { return it }
         return blockCache.computeIfAbsent(id) {
             resolveSource(id).color
         }

@@ -28,8 +28,10 @@ import net.yukulab.colorprogress.client.compat.IrisMovingBlockCompat
 import net.yukulab.colorprogress.color.ColorLookup
 import net.yukulab.colorprogress.color.ColorOverrides
 import net.yukulab.colorprogress.color.ColorSource
+import net.yukulab.colorprogress.color.CuratedStateColors
 import net.yukulab.colorprogress.iris.ALTAR_ID
 import net.yukulab.colorprogress.iris.blockPropertyEntries
+import net.yukulab.colorprogress.iris.blockStatePropertyEntries
 import net.yukulab.colorprogress.iris.colorId
 import net.yukulab.colorprogress.network.ColorAssignmentSync
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.Rgb
@@ -361,6 +363,7 @@ class EntityBlockColorClientGameTest : FabricClientGameTest {
     /** The table Iris draws placed blocks with must hold the id of the generated block.properties for every state. */
     private fun verifyIdTable(context: ClientGameTestContext, when_: String): List<String> {
         val entries = blockPropertyEntries()
+        val stateSplit = blockStatePropertyEntries().keys
         val report = context.computeOnClient(
             FailableFunction<Minecraft, String, RuntimeException> {
                 val table = irisIdTable() ?: return@FailableFunction "NO TABLE"
@@ -377,9 +380,12 @@ class EntityBlockColorClientGameTest : FabricClientGameTest {
                     }
                     for (state in block.stateDefinition.possibleStates) {
                         states++
+                        val expectedForState = if (key in stateSplit) colorId(CuratedStateColors[key, state]!!) else expected
                         val actual = IrisMovingBlockCompat.normalize(ids.rawId(state))
                         if (actual != IrisMovingBlockCompat.NO_ID) colored++
-                        if (actual != expected && mismatches.size < 10) mismatches += "$state expected=$expected actual=$actual"
+                        if (actual != expectedForState && mismatches.size < 10) {
+                            mismatches += "$state expected=$expectedForState actual=$actual"
+                        }
                     }
                 }
                 "states=$states withId=$colored mismatches=${mismatches.size} $mismatches"

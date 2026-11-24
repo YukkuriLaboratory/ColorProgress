@@ -44,6 +44,7 @@ class WallMountAndPlantColorClientGameTest : FabricClientGameTest {
                             server.commands.performPrefixedCommand(source, "gamerule minecraft:advance_time false")
                             server.commands.performPrefixedCommand(source, "gamerule minecraft:random_tick_speed 0")
                             buildScene(server.overworld(), scene)
+                            server.commands.performPrefixedCommand(source, "kill @e[type=minecraft:item]")
                             val player = singleplayer.connection.serverPlayer
                             player.setGameMode(GameType.SPECTATOR)
                             player.teleportTo(server.overworld(), 0.5, 64.88, -3.5, emptySet(), 0f, 0f, false)
@@ -80,7 +81,7 @@ class WallMountAndPlantColorClientGameTest : FabricClientGameTest {
                         }
                         applyMask(context, ownMask)
                         val own = capture("${scene.color.getName()}")
-                        val wrongColor = if (scene.color == DyeColor.BROWN) DyeColor.ORANGE else DyeColor.BROWN
+                        val wrongColor = scene.wrongColor ?: if (scene.color == DyeColor.BROWN) DyeColor.ORANGE else DyeColor.BROWN
                         applyMask(context, 1 shl wrongColor.ordinal)
                         val wrong = capture("wrong-${wrongColor.getName()}")
                         scene.ids.forEachIndexed { index, id ->
@@ -124,11 +125,10 @@ class WallMountAndPlantColorClientGameTest : FabricClientGameTest {
                         }
                     }
                 }
-                val downward = scene.name == "weeping_vines" || scene.name == "cave_vines"
-                if (downward) {
-                    level.setBlockAndUpdate(BlockPos(x, 67, 2), state(scene.ids[1]))
-                    level.setBlockAndUpdate(BlockPos(x, 66, 2), state(scene.ids[1]))
-                    level.setBlockAndUpdate(BlockPos(x, 65, 2), state(scene.ids[0]))
+                if (scene.downward) {
+                    level.setBlockAndUpdate(BlockPos(x, 67, 2), scene.stateOf(scene.ids[1]))
+                    level.setBlockAndUpdate(BlockPos(x, 66, 2), scene.stateOf(scene.ids[1]))
+                    level.setBlockAndUpdate(BlockPos(x, 65, 2), scene.stateOf(scene.ids[0]))
                 } else {
                     level.setBlockAndUpdate(BlockPos(x, 64, 2), Blocks.CLAY.defaultBlockState())
                     level.setBlockAndUpdate(BlockPos(x, 65, 2), state(scene.ids[1]))
@@ -171,7 +171,7 @@ class WallMountAndPlantColorClientGameTest : FabricClientGameTest {
     ): String? {
         check(listOf(locked, own, wrong).all { it.width == sanity.width && it.height == sanity.height })
         val upper = if (scene.plant) {
-            (index == 0) == (scene.name != "weeping_vines" && scene.name != "cave_vines")
+            (index == 0) == !scene.downward
         } else {
             index >= 2
         }
@@ -255,13 +255,39 @@ class WallMountAndPlantColorClientGameTest : FabricClientGameTest {
             "weeping_vines" to DyeColor.RED,
             "cave_vines" to DyeColor.LIME,
             "twisting_vines" to DyeColor.CYAN,
-            "big_dripleaf" to DyeColor.GREEN,
+            "big_dripleaf" to DyeColor.LIME,
         )) {
             add(Scene(plant, color, listOf(plant, "${plant}_${if (plant == "big_dripleaf") "stem" else "plant"}"), plant = true))
         }
+        // Fruiting glow-berry vines take the orange of glow berries, while bare ones (above) stay lime:
+        // unlocking LIME alone must leave the fruiting vine gray.
+        add(
+            Scene(
+                "cave_vines_berries",
+                DyeColor.ORANGE,
+                listOf("cave_vines", "cave_vines_plant"),
+                plant = true,
+                berries = true,
+                wrongColor = DyeColor.LIME,
+            ),
+        )
     }
 
-    private data class Scene(val name: String, val color: DyeColor, val ids: List<String>, val plant: Boolean = false)
+    private data class Scene(
+        val name: String,
+        val color: DyeColor,
+        val ids: List<String>,
+        val plant: Boolean = false,
+        val berries: Boolean = false,
+        val wrongColor: DyeColor? = null,
+    ) {
+        val downward: Boolean get() = ids[0] == "weeping_vines" || ids[0] == "cave_vines"
+
+        fun stateOf(id: String): BlockState {
+            val state = BuiltInRegistries.BLOCK.getValue(Identifier.withDefaultNamespace(id)).defaultBlockState()
+            return if (state.hasProperty(BlockStateProperties.BERRIES)) state.setValue(BlockStateProperties.BERRIES, berries) else state
+        }
+    }
 
     companion object {
         private const val SAMPLE_STEP = 8

@@ -78,18 +78,18 @@ class WaterloggedBigDripleafClientGameTest : FabricClientGameTest {
                 { value -> world.server.runOnServer(FailableConsumer { it.tickRateManager().setFrozen(value) }) },
                 block,
             )
-            val (baseline, locked, blue, blueAndGreen) = frozen {
+            val (baseline, locked, blue, blueAndLime) = frozen {
                 setShaderState(context, 0, enableShaders = false)
                 val baseline = capture("baseline")
                 setShaderState(context, 0)
                 val locked = capture("locked")
                 applyMask(context, 1 shl DyeColor.BLUE.ordinal)
                 val blue = capture("blue-unlocked")
-                applyMask(context, (1 shl DyeColor.BLUE.ordinal) or (1 shl DyeColor.GREEN.ordinal))
-                val blueAndGreen = capture("blue-green-unlocked")
-                listOf(baseline, locked, blue, blueAndGreen)
+                applyMask(context, (1 shl DyeColor.BLUE.ordinal) or (1 shl DyeColor.LIME.ordinal))
+                val blueAndLime = capture("blue-lime-unlocked")
+                listOf(baseline, locked, blue, blueAndLime)
             }
-            evaluate(baseline, locked, blue, blueAndGreen)
+            evaluate(baseline, locked, blue, blueAndLime)
             world.server.runOnServer(
                 FailableConsumer { server ->
                     val level = server.overworld()
@@ -112,8 +112,8 @@ class WaterloggedBigDripleafClientGameTest : FabricClientGameTest {
                 val submergedLocked = capture("submerged-locked")
                 applyMask(context, 1 shl DyeColor.BLUE.ordinal)
                 val submergedBlue = capture("submerged-blue-unlocked")
-                applyMask(context, (1 shl DyeColor.BLUE.ordinal) or (1 shl DyeColor.GREEN.ordinal))
-                val submergedBoth = capture("submerged-blue-green-unlocked")
+                applyMask(context, (1 shl DyeColor.BLUE.ordinal) or (1 shl DyeColor.LIME.ordinal))
+                val submergedBoth = capture("submerged-blue-lime-unlocked")
                 listOf(submergedBaseline, submergedLocked, submergedBlue, submergedBoth)
             }
             evaluateSubmerged(baseline, submergedBaseline, submergedLocked, submergedBlue, submergedBoth)
@@ -160,8 +160,8 @@ class WaterloggedBigDripleafClientGameTest : FabricClientGameTest {
                 val naturalLocked = capture("natural-locked")
                 applyMask(context, 1 shl DyeColor.BLUE.ordinal)
                 val naturalBlue = capture("natural-blue-unlocked")
-                applyMask(context, (1 shl DyeColor.BLUE.ordinal) or (1 shl DyeColor.GREEN.ordinal))
-                val naturalBoth = capture("natural-blue-green-unlocked")
+                applyMask(context, (1 shl DyeColor.BLUE.ordinal) or (1 shl DyeColor.LIME.ordinal))
+                val naturalBoth = capture("natural-blue-lime-unlocked")
                 listOf(naturalBaseline, naturalLocked, naturalBlue, naturalBoth)
             }
             evaluateNatural("big", naturalBaseline, naturalLocked, naturalBlue, naturalBoth)
@@ -200,8 +200,8 @@ class WaterloggedBigDripleafClientGameTest : FabricClientGameTest {
                 val smallLocked = capture("natural-small-locked")
                 applyMask(context, 1 shl DyeColor.BLUE.ordinal)
                 val smallBlue = capture("natural-small-blue-unlocked")
-                applyMask(context, (1 shl DyeColor.BLUE.ordinal) or (1 shl DyeColor.GREEN.ordinal))
-                val smallBoth = capture("natural-small-blue-green-unlocked")
+                applyMask(context, (1 shl DyeColor.BLUE.ordinal) or (1 shl DyeColor.LIME.ordinal))
+                val smallBoth = capture("natural-small-blue-lime-unlocked")
                 listOf(smallBaseline, smallLocked, smallBlue, smallBoth)
             }
             evaluateNatural("small", smallBaseline, smallLocked, smallBlue, smallBoth)
@@ -210,30 +210,30 @@ class WaterloggedBigDripleafClientGameTest : FabricClientGameTest {
         context.waitForScreen(TitleScreen::class.java)
     }
 
-    private fun evaluate(baseline: BufferedImage, locked: BufferedImage, blue: BufferedImage, blueAndGreen: BufferedImage) {
-        check(listOf(locked, blue, blueAndGreen).all { it.width == baseline.width && it.height == baseline.height })
+    private fun evaluate(baseline: BufferedImage, locked: BufferedImage, blue: BufferedImage, blueAndLime: BufferedImage) {
+        check(listOf(locked, blue, blueAndLime).all { it.width == baseline.width && it.height == baseline.height })
         val cx = baseline.width / 2
         val cy = baseline.height / 2
         val water = mutableListOf<Pixel>()
         val leaf = mutableListOf<Pixel>()
         for (y in cy + 30 until cy + 120 step 4) {
             for (x in cx - 130 until cx + 130 step 4) {
-                val pixel = pixel(x, y, baseline, locked, blue, blueAndGreen)
+                val pixel = pixel(x, y, baseline, locked, blue, blueAndLime)
                 if (pixel.baseline.blue - maxOf(pixel.baseline.red, pixel.baseline.green) >= 20) water += pixel
             }
         }
         for (y in cy - 65 until cy + 15 step 2) {
             for (x in cx - 55 until cx + 55 step 2) {
-                val pixel = pixel(x, y, baseline, locked, blue, blueAndGreen)
+                val pixel = pixel(x, y, baseline, locked, blue, blueAndLime)
                 if (pixel.baseline.green - maxOf(pixel.baseline.red, pixel.baseline.blue) >= 20) leaf += pixel
             }
         }
         val waterLocked = water.count { it.locked.channelSpread <= 8 }
         val waterBlue = water.count { it.blue.blue - maxOf(it.blue.red, it.blue.green) >= 20 }
-        val waterBoth = water.count { it.blueAndGreen.blue - maxOf(it.blueAndGreen.red, it.blueAndGreen.green) >= 20 }
+        val waterBoth = water.count { it.blueAndLime.blue - maxOf(it.blueAndLime.red, it.blueAndLime.green) >= 20 }
         val leafLocked = leaf.count { it.locked.channelSpread <= 8 }
         val leafBlueOnly = leaf.count { it.blue.channelSpread <= 8 }
-        val leafBoth = leaf.count { it.blueAndGreen.green - maxOf(it.blueAndGreen.red, it.blueAndGreen.blue) >= 20 }
+        val leafBoth = leaf.count { it.blueAndLime.green - maxOf(it.blueAndLime.red, it.blueAndLime.blue) >= 20 }
         val waterExamples = water.take(3)
         val leafExamples = leaf.take(3)
         println(
@@ -247,7 +247,7 @@ class WaterloggedBigDripleafClientGameTest : FabricClientGameTest {
             "Water around the waterlogged leaf must match vanilla visibility and unlock with BLUE"
         }
         check(leaf.size >= 50 && leafLocked >= leaf.size * 9 / 10 && leafBlueOnly >= leaf.size * 9 / 10 && leafBoth >= leaf.size * 9 / 10) {
-            "The leaf surface must remain visible above the water and unlock with GREEN"
+            "The leaf surface must remain visible above the water and unlock with LIME"
         }
     }
 
@@ -256,9 +256,9 @@ class WaterloggedBigDripleafClientGameTest : FabricClientGameTest {
         baseline: BufferedImage,
         locked: BufferedImage,
         blue: BufferedImage,
-        blueAndGreen: BufferedImage,
+        blueAndLime: BufferedImage,
     ) {
-        check(listOf(shallowBaseline, locked, blue, blueAndGreen).all { it.width == baseline.width && it.height == baseline.height })
+        check(listOf(shallowBaseline, locked, blue, blueAndLime).all { it.width == baseline.width && it.height == baseline.height })
         val cx = baseline.width / 2
         val cy = baseline.height / 2
         val overLeaf = mutableListOf<Pixel>()
@@ -266,14 +266,14 @@ class WaterloggedBigDripleafClientGameTest : FabricClientGameTest {
             for (x in cx - 47 until cx + 48 step 2) {
                 val shallow = Rgb.fromArgb(shallowBaseline.getRGB(x, y))
                 if (shallow.green - maxOf(shallow.red, shallow.blue) < 20) continue
-                overLeaf += pixel(x, y, baseline, locked, blue, blueAndGreen)
+                overLeaf += pixel(x, y, baseline, locked, blue, blueAndLime)
             }
         }
         val vanillaWater = overLeaf.count { it.baseline.blue - it.baseline.green >= 10 }
         val gray = overLeaf.count { it.locked.channelSpread <= 8 }
         val blueWater = overLeaf.count { it.blue.blue - it.blue.green >= 20 }
-        val leafRestored = overLeaf.count { it.blue.blue - it.blueAndGreen.blue >= 5 }
-        val matchesVanilla = overLeaf.count { it.blueAndGreen.maxChannelDifference(it.baseline) <= 16 }
+        val leafRestored = overLeaf.count { it.blue.blue - it.blueAndLime.blue >= 5 }
+        val matchesVanilla = overLeaf.count { it.blueAndLime.maxChannelDifference(it.baseline) <= 16 }
         println(
             "ColorProgress issue17 submerged leaf samples=${overLeaf.size}, vanillaWater=$vanillaWater, " +
                 "gray=$gray, blueWater=$blueWater, leafRestored=$leafRestored, matchesVanilla=$matchesVanilla, " +
@@ -283,7 +283,7 @@ class WaterloggedBigDripleafClientGameTest : FabricClientGameTest {
             overLeaf.size >= 100 && vanillaWater >= overLeaf.size * 9 / 10 && gray >= overLeaf.size * 9 / 10 &&
                 blueWater >= overLeaf.size * 9 / 10 && leafRestored >= overLeaf.size * 9 / 10 &&
                 matchesVanilla >= overLeaf.size * 4 / 5,
-        ) { "Submerged waterlogged dripleaf must show vanilla water over the leaf and restore both BLUE and GREEN" }
+        ) { "Submerged waterlogged dripleaf must show vanilla water over the leaf and restore both BLUE and LIME" }
     }
 
     private fun evaluateNatural(
@@ -291,29 +291,29 @@ class WaterloggedBigDripleafClientGameTest : FabricClientGameTest {
         baseline: BufferedImage,
         locked: BufferedImage,
         blue: BufferedImage,
-        blueAndGreen: BufferedImage,
+        blueAndLime: BufferedImage,
     ) {
-        check(listOf(locked, blue, blueAndGreen).all { it.width == baseline.width && it.height == baseline.height })
+        check(listOf(locked, blue, blueAndLime).all { it.width == baseline.width && it.height == baseline.height })
         val cx = baseline.width / 2
         val cy = baseline.height / 2
         val water = mutableListOf<Pixel>()
         val leaf = mutableListOf<Pixel>()
         for (y in cy - 110 until cy + 130 step 3) {
             for (x in cx - 140 until cx + 140 step 3) {
-                val sample = pixel(x, y, baseline, locked, blue, blueAndGreen)
+                val sample = pixel(x, y, baseline, locked, blue, blueAndLime)
                 if (sample.baseline.blue - maxOf(sample.baseline.red, sample.baseline.green) >= 20) water += sample
                 if (sample.baseline.green - maxOf(sample.baseline.red, sample.baseline.blue) >= 20) leaf += sample
             }
         }
         val waterLocked = water.count { it.locked.channelSpread <= 8 }
         val waterBlue = water.count { it.blue.blue - maxOf(it.blue.red, it.blue.green) >= 20 }
-        val waterBoth = water.count { it.blueAndGreen.maxChannelDifference(it.baseline) <= 16 }
+        val waterBoth = water.count { it.blueAndLime.maxChannelDifference(it.baseline) <= 16 }
         val waterShape = water.count { kotlin.math.abs(it.locked.red - luminance(it.baseline)) <= 8 }
         val leafLocked = leaf.count { it.locked.channelSpread <= 8 }
         val leafShape = leaf.count { kotlin.math.abs(it.locked.red - luminance(it.baseline)) <= 5 }
         val leafBlueOnly = leaf.count { it.blue.channelSpread <= 8 }
-        val leafBoth = leaf.count { it.blueAndGreen.green - maxOf(it.blueAndGreen.red, it.blueAndGreen.blue) >= 20 }
-        val leafMatchesVanilla = leaf.count { it.blueAndGreen.maxChannelDifference(it.baseline) <= 16 }
+        val leafBoth = leaf.count { it.blueAndLime.green - maxOf(it.blueAndLime.red, it.blueAndLime.blue) >= 20 }
+        val leafMatchesVanilla = leaf.count { it.blueAndLime.maxChannelDifference(it.baseline) <= 16 }
         println(
             "ColorProgress issue43 natural $name dripleaf water=${water.size} locked=$waterLocked blue=$waterBlue " +
                 "matchesVanilla=$waterBoth shape=$waterShape RGB=${water.take(3)}; leaf=${leaf.size} locked=$leafLocked " +
@@ -327,7 +327,7 @@ class WaterloggedBigDripleafClientGameTest : FabricClientGameTest {
             leaf.size >= 50 && leafLocked >= leaf.size * 9 / 10 && leafShape >= leaf.size * 9 / 10 &&
                 leafBlueOnly >= leaf.size * 9 / 10 &&
                 leafBoth >= leaf.size * 9 / 10 && leafMatchesVanilla >= leaf.size * 4 / 5,
-        ) { "Naturally shaped dripleaf foliage must match vanilla visibility and unlock with GREEN" }
+        ) { "Naturally shaped dripleaf foliage must match vanilla visibility and unlock with LIME" }
     }
 
     private fun luminance(rgb: Rgb): Double = 0.2126 * rgb.red + 0.7152 * rgb.green + 0.0722 * rgb.blue
@@ -337,5 +337,5 @@ class WaterloggedBigDripleafClientGameTest : FabricClientGameTest {
         return Pixel(x, y, colors[0], colors[1], colors[2], colors[3])
     }
 
-    private data class Pixel(val x: Int, val y: Int, val baseline: Rgb, val locked: Rgb, val blue: Rgb, val blueAndGreen: Rgb)
+    private data class Pixel(val x: Int, val y: Int, val baseline: Rgb, val locked: Rgb, val blue: Rgb, val blueAndLime: Rgb)
 }

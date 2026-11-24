@@ -2,18 +2,18 @@ package net.yukulab.colorprogress.command
 
 import com.mojang.brigadier.arguments.StringArgumentType
 import com.mojang.brigadier.context.CommandContext
+import com.mojang.brigadier.exceptions.DynamicCommandExceptionType
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback
-import net.minecraft.commands.CommandBuildContext
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.commands.Commands
 import net.minecraft.commands.SharedSuggestionProvider
-import net.minecraft.commands.arguments.ResourceArgument
+import net.minecraft.commands.arguments.IdentifierArgument
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.core.registries.BuiltInRegistries
-import net.minecraft.core.registries.Registries
 import net.minecraft.network.chat.Component
+import net.minecraft.resources.Identifier
 import net.minecraft.world.item.DyeColor
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.phys.BlockHitResult
@@ -23,6 +23,7 @@ import net.yukulab.colorprogress.boss.BossFightController
 import net.yukulab.colorprogress.boss.BossFightState
 import net.yukulab.colorprogress.color.ColorLookup
 import net.yukulab.colorprogress.color.ColorOverrides
+import net.yukulab.colorprogress.color.CuratedStateColors
 import net.yukulab.colorprogress.network.ColorAssignmentSync
 import net.yukulab.colorprogress.network.UnlockSync
 import net.yukulab.colorprogress.registry.ModBlocks
@@ -37,11 +38,11 @@ object AltarCommands {
     private val facings = Direction.Plane.HORIZONTAL.associateBy(Direction::getSerializedName)
 
     fun register() {
-        CommandRegistrationCallback.EVENT.register { dispatcher, buildContext, _ ->
+        CommandRegistrationCallback.EVENT.register { dispatcher, _, _ ->
             dispatcher.register(
                 Commands.literal("colorprogress")
                     .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
-                    .then(colorCommands(buildContext))
+                    .then(colorCommands())
                     .then(
                         Commands.literal("grayscale")
                             .then(Commands.literal("on").executes { setGrayscale(it.source, true) })
@@ -162,10 +163,10 @@ object AltarCommands {
         return 1
     }
 
-    internal fun colorCommands(buildContext: CommandBuildContext) = Commands.literal("color")
+    internal fun colorCommands() = Commands.literal("color")
         .then(
             Commands.literal("override").then(
-                itemArgument(buildContext).then(
+                targetArgument().then(
                     Commands.argument("color", StringArgumentType.word())
                         .suggests { _, builder -> SharedSuggestionProvider.suggest(colors.keys, builder) }
                         .executes { context -> editColor(context, false) },
@@ -174,27 +175,43 @@ object AltarCommands {
         )
         .then(
             Commands.literal("remove").then(
-                itemArgument(buildContext)
+                targetArgument()
                     .executes { context -> editColor(context, true) },
             ),
         )
         .then(
             Commands.literal("query").then(
-                itemArgument(buildContext)
+                targetArgument()
                     .executes { context ->
-                        val item = ResourceArgument.getResource(context, "item", Registries.ITEM)
-                        val (color, source) = ColorLookup.resolveSource(item.key().identifier())
+                        val id = targetId(context)
+                        val (color, source) = ColorLookup.resolveSource(id)
                         context.source.sendSuccess(
                             {
                                 Component.translatable(
                                     "commands.colorprogress.color.query",
-                                    item.key().identifier().toString(),
+                                    id.toString(),
                                     color.getName(),
                                     source.label,
                                 )
                             },
                             false,
                         )
+                        if (ColorOverrides.colorFor(id) == null) {
+                            CuratedStateColors.variants[id].orEmpty().forEach { variant ->
+                                context.source.sendSuccess(
+                                    {
+                                        Component.translatable(
+                                            "commands.colorprogress.color.query.state",
+                                            id.toString(),
+                                            variant.property,
+                                            variant.value,
+                                            variant.color.getName(),
+                                        )
+                                    },
+                                    false,
+                                )
+                            }
+                        }
                         1
                     },
             ),
@@ -215,12 +232,27 @@ object AltarCommands {
             },
         )
 
-    private fun itemArgument(buildContext: CommandBuildContext) =
-        Commands.argument("item", ResourceArgument.resource(buildContext, Registries.ITEM))
-            .suggests { _, builder -> SharedSuggestionProvider.suggestResource(BuiltInRegistries.ITEM.keySet(), builder) }
+    private val unknownTarget = DynamicCommandExceptionType { id ->
+        Component.translatableEscape("commands.colorprogress.color.unknown_id", id)
+    }
+
+    /** Overrides key on item or block identifiers, so block-only plants such as tall seagrass are assignable too. */
+    private fun targetArgument() = Commands.argument("id", IdentifierArgument.id())
+        .suggests { _, builder ->
+            SharedSuggestionProvider.suggestResource(BuiltInRegistries.ITEM.keySet() + BuiltInRegistries.BLOCK.keySet(), builder)
+        }
+
+    internal fun requireKnownTarget(id: Identifier): Identifier = if (ColorOverrides.isKnown(id)) {
+        id
+    } else {
+        throw unknownTarget.create(id.toString())
+    }
+
+    private fun targetId(context: CommandContext<CommandSourceStack>): Identifier =
+        requireKnownTarget(IdentifierArgument.getId(context, "id"))
 
     private fun editColor(context: CommandContext<CommandSourceStack>, remove: Boolean): Int {
-        val id = ResourceArgument.getResource(context, "item", Registries.ITEM).key().identifier()
+        val id = targetId(context)
         try {
             if (remove) {
                 if (!ColorOverrides.remove(id)) {

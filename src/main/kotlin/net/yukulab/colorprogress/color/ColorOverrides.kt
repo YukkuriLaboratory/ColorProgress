@@ -23,7 +23,13 @@ object ColorOverrides {
     private var overrides: Map<Identifier, DyeColor> = emptyMap()
     private var localOverrides: Map<Identifier, DyeColor> = emptyMap()
 
-    fun load() = load(defaultPath, BuiltInRegistries.ITEM::containsKey)
+    fun load() = load(defaultPath, ::isKnown)
+
+    /**
+     * Blocks without an item of their own (tall seagrass, dripleaf stems, cave vines) are only reachable by their
+     * block identifier, so an assignment may name either registry.
+     */
+    internal fun isKnown(id: Identifier): Boolean = BuiltInRegistries.ITEM.containsKey(id) || BuiltInRegistries.BLOCK.containsKey(id)
 
     @Synchronized
     internal fun load(path: Path, isKnown: (Identifier) -> Boolean) {
@@ -111,7 +117,8 @@ object ColorOverrides {
         val header = """
             # ColorProgress color assignments (overrides).
             # Entries override curated colors and automatic color classification.
-            # Use quoted item identifiers and one of the 16 lowercase dye color names.
+            # Use quoted item or block identifiers and one of the 16 lowercase dye color names.
+            # Blocks without an item (e.g. "minecraft:tall_seagrass") are assigned by their block identifier.
             # Edit while the game is stopped; commands persist changes immediately.
             # Example entry inside [overrides]:
             # "minecraft:diamond_sword" = "blue"

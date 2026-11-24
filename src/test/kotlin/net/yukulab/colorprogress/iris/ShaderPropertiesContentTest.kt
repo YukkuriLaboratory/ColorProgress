@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
 import java.nio.file.Path
 
 class ShaderPropertiesContentTest {
@@ -53,7 +54,9 @@ class ShaderPropertiesContentTest {
     @Test
     fun `block file partitions identifiers when rendered from the registry`() {
         // Given
-        val expected = expectedBlockEntries().keys.map(Identifier::toString).toSet() +
+        val vines = listOf("cave_vines", "cave_vines_plant").map(Identifier::withDefaultNamespace).toSet()
+        val expected = (expectedBlockEntries().keys - vines).map(Identifier::toString).toSet() +
+            vines.flatMap { listOf("$it:berries=true", "$it:berries=false") } +
             "colorprogress:altar"
         // When
         val content = renderBlockPropertiesFile()
@@ -109,6 +112,50 @@ class ShaderPropertiesContentTest {
             )
         } finally {
             ColorOverrides.remove(soulCampfire, directory.resolve("overrides.toml"))
+            ColorOverrides.applySynced(emptyMap())
+            ColorLookup.invalidateCache()
+        }
+    }
+
+    @Test
+    fun `glow berry vines are split by berries state in the block file`() {
+        // Given
+        assertTrue(ColorOverrides.entries().isEmpty())
+        // When
+        val lines = renderBlockPropertiesFile().lines()
+
+        // Then
+        fun lineOf(entry: String) = lines.single { it.startsWith("block.") && entry in it.substringAfter('=').split(' ') }
+        for (vine in listOf("minecraft:cave_vines", "minecraft:cave_vines_plant")) {
+            assertTrue(lineOf("$vine:berries=true").startsWith("block.${colorId(DyeColor.ORANGE)}="), vine)
+            assertTrue(lineOf("$vine:berries=false").startsWith("block.${colorId(DyeColor.LIME)}="), vine)
+            assertTrue(lines.none { vine in it.substringAfter('=').split(' ') }, "$vine has no plain entry")
+        }
+    }
+
+    @Test
+    fun `block-only identifiers are assignable and an override replaces the berries split`() {
+        // Given
+        val path = directory.resolve("overrides.toml")
+        val vinesPlant = Identifier.withDefaultNamespace("cave_vines_plant")
+        val tallSeagrass = Identifier.withDefaultNamespace("tall_seagrass")
+        Files.writeString(
+            path,
+            "[overrides]\n\"$vinesPlant\" = \"purple\"\n\"$tallSeagrass\" = \"red\"\n",
+        )
+        try {
+            // When
+            ColorOverrides.load(path, ColorOverrides::isKnown)
+            val lines = renderBlockPropertiesFile().lines()
+            fun onLine(color: DyeColor, entry: String) =
+                lines.any { it.startsWith("block.${colorId(color)}=") && entry in it.substringAfter('=').split(' ') }
+            // Then
+            assertEquals(mapOf(vinesPlant to DyeColor.PURPLE, tallSeagrass to DyeColor.RED), ColorOverrides.entries())
+            assertTrue(onLine(DyeColor.PURPLE, "$vinesPlant"))
+            assertTrue(lines.none { "$vinesPlant:berries" in it })
+            assertTrue(onLine(DyeColor.RED, "$tallSeagrass"))
+            assertTrue(onLine(DyeColor.ORANGE, "minecraft:cave_vines:berries=true"))
+        } finally {
             ColorOverrides.applySynced(emptyMap())
             ColorLookup.invalidateCache()
         }

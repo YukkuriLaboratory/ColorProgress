@@ -127,8 +127,8 @@ class WorldgenDripleafClientGameTest : FabricClientGameTest {
                     val locked = capture("locked")
                     applyMask(context, 1 shl DyeColor.BLUE.ordinal)
                     val blue = capture("blue-unlocked")
-                    applyMask(context, (1 shl DyeColor.BLUE.ordinal) or (1 shl DyeColor.GREEN.ordinal))
-                    val both = capture("blue-green-unlocked")
+                    applyMask(context, (1 shl DyeColor.BLUE.ordinal) or (1 shl DyeColor.LIME.ordinal))
+                    val both = capture("blue-lime-unlocked")
                     evaluate("${target.name}-$light", baseline, locked, blue, both)
                 }
             }
@@ -210,7 +210,7 @@ class WorldgenDripleafClientGameTest : FabricClientGameTest {
         check(
             leaf.size >= 50 && leafLocked >= leaf.size * 9 / 10 && leafBlueOnly >= leaf.size * 9 / 10 &&
                 leafShape >= leaf.size * 9 / 10 && leafRestored >= leaf.size * 9 / 10 && leafBoth >= leaf.size * 4 / 5,
-        ) { "World-generated waterlogged dripleaf must preserve vanilla leaf shape and restore its surface with GREEN" }
+        ) { "World-generated waterlogged dripleaf must preserve vanilla leaf shape and restore its surface with LIME" }
     }
 
     private fun luminance(rgb: Rgb): Double = 0.2126 * rgb.red + 0.7152 * rgb.green + 0.0722 * rgb.blue

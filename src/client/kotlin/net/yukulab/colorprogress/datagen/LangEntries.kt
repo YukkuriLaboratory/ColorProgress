@@ -13,6 +13,12 @@ internal val langEntries = listOf(
     LangEntry("commands.colorprogress.color.remove.missing", "No color override exists for %s.", "%s の色の上書きはありません。"),
     LangEntry("commands.colorprogress.color.invalid", "Unknown dye color: %s", "不明な染料の色名です: %s"),
     LangEntry("commands.colorprogress.color.query", "%s = %s (source: %s)", "%s = %s (判定元: %s)"),
+    LangEntry("commands.colorprogress.color.query.state", "%s[%s=%s] = %s", "%s[%s=%s] = %s"),
+    LangEntry(
+        "commands.colorprogress.color.unknown_id",
+        "Unknown item or block: %s",
+        "不明なアイテムまたはブロックです: %s",
+    ),
     LangEntry("commands.colorprogress.color.list.entry", "%s = %s", "%s = %s"),
     LangEntry("commands.colorprogress.color.list.empty", "No color overrides are configured.", "色の上書きは設定されていません。"),
     LangEntry(

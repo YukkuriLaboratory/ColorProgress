@@ -2,6 +2,7 @@ package net.yukulab.colorprogress.color
 
 import net.minecraft.resources.Identifier
 import net.minecraft.world.item.DyeColor
+import net.minecraft.world.level.block.state.BlockState
 
 object CuratedColorMap {
 
@@ -223,9 +224,6 @@ object CuratedColorMap {
         // plants, sea pickle, turtle gear, totem
         curated(DyeColor.GREEN, "sea_pickle")
         curated(DyeColor.GREEN, "lily_pad")
-        curated(DyeColor.GREEN, "big_dripleaf")
-        curated(DyeColor.GREEN, "big_dripleaf_stem")
-        curated(DyeColor.GREEN, "small_dripleaf")
         curated(DyeColor.GREEN, "fern")
         curated(DyeColor.GREEN, "large_fern")
         curated(DyeColor.GREEN, "azalea")
@@ -256,8 +254,15 @@ object CuratedColorMap {
         curated(DyeColor.LIME, "copper_wall_torch")
         curated(DyeColor.LIME, "kelp")
         curated(DyeColor.LIME, "kelp_plant")
+        // Bare glow-berry vines; fruiting ones take the orange of glow berries through CuratedStateColors.
         curated(DyeColor.LIME, "cave_vines")
         curated(DyeColor.LIME, "cave_vines_plant")
+        // Seagrass and dripleaves read as the bright green of kelp, not the dark green of ferns.
+        curated(DyeColor.LIME, "seagrass")
+        curated(DyeColor.LIME, "tall_seagrass")
+        curated(DyeColor.LIME, "big_dripleaf")
+        curated(DyeColor.LIME, "big_dripleaf_stem")
+        curated(DyeColor.LIME, "small_dripleaf")
 
         // lilac
         curated(DyeColor.MAGENTA, "lilac")
@@ -466,4 +471,31 @@ object CuratedColorMap {
     }
 
     private fun minecraftId(path: String): Identifier = Identifier.fromNamespaceAndPath("minecraft", path)
+}
+
+/**
+ * Curated colors that depend on a block state property, consulted before the block's plain curated color.
+ * A fruiting glow-berry vine shows mostly berries and takes their orange, while a bare vine keeps the plant's lime.
+ * An override of the block identifier replaces every state, and items never reach this table.
+ */
+object CuratedStateColors {
+    data class Variant(val property: String, val value: String, val color: DyeColor)
+
+    private val glowBerryVines = listOf(
+        Variant("berries", "true", DyeColor.ORANGE),
+        Variant("berries", "false", DyeColor.LIME),
+    )
+
+    val variants: Map<Identifier, List<Variant>> = mapOf(
+        Identifier.fromNamespaceAndPath("minecraft", "cave_vines") to glowBerryVines,
+        Identifier.fromNamespaceAndPath("minecraft", "cave_vines_plant") to glowBerryVines,
+    )
+
+    operator fun get(id: Identifier, state: BlockState): DyeColor? {
+        val variants = variants[id] ?: return null
+        val values = state.values.toList()
+        return variants.firstOrNull { variant ->
+            values.any { it.property().name == variant.property && it.valueName() == variant.value }
+        }?.color
+    }
 }

@@ -5,7 +5,9 @@ import net.minecraft.resources.Identifier
 import net.minecraft.world.item.BoatItem
 import net.minecraft.world.item.DyeColor
 import net.yukulab.colorprogress.color.ColorLookup
+import net.yukulab.colorprogress.color.ColorOverrides
 import net.yukulab.colorprogress.color.ColorSource
+import net.yukulab.colorprogress.color.CuratedStateColors
 import net.yukulab.colorprogress.color.EntityColorBindings
 
 /**
@@ -31,7 +33,18 @@ fun boatEntityPropertyEntries(): Map<Identifier, DyeColor> = BuiltInRegistries.I
 fun entityPropertyEntries(): Map<Identifier, DyeColor> = boatEntityPropertyEntries() +
     EntityColorBindings.wholeEntity.mapValues { (_, item) -> ColorLookup.resolveSource(item).color }
 
-fun renderBlockPropertiesFile(): String = renderBlockProperties(blockPropertyEntries())
+/**
+ * Blocks whose curated color depends on a state property, as Iris block-state entries keyed by their block.
+ * An override of the block identifier colors every state alike, so such a block stays a plain entry.
+ */
+fun blockStatePropertyEntries(): Map<Identifier, Map<String, DyeColor>> = CuratedStateColors.variants
+    .filterKeys { BuiltInRegistries.BLOCK.containsKey(it) && ColorOverrides.colorFor(it) == null }
+    .mapValues { (id, variants) -> variants.associate { "$id:${it.property}=${it.value}" to it.color } }
+
+fun renderBlockPropertiesFile(): String {
+    val states = blockStatePropertyEntries()
+    return renderBlockProperties(blockPropertyEntries() - states.keys, states.values.flatMap { it.entries }.associate { it.toPair() })
+}
 
 fun renderItemPropertiesFile(): String = renderItemProperties(itemPropertyEntries())
 

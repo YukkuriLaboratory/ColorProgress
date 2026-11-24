@@ -15,32 +15,35 @@ fun dyeColorOf(id: Int): DyeColor? = if (id in COLOR_ID_BASE until COLOR_ID_BASE
     null
 }
 
-fun renderBlockProperties(entries: Map<Identifier, DyeColor>): String =
-    renderProperties(entries, "block.", "block.$ALTAR_ID=colorprogress:altar\nlayer.cutout=colorprogress:altar\n")
+/**
+ * [stateEntries] are Iris block-state entries (`namespace:block:property=value`); their block must not also appear
+ * in [entries], or the plain entry would compete with the states for the same block.
+ */
+fun renderBlockProperties(entries: Map<Identifier, DyeColor>, stateEntries: Map<String, DyeColor> = emptyMap()): String = renderProperties(
+    entries.mapKeys { it.key.toString() } + stateEntries,
+    "block.",
+    "block.$ALTAR_ID=colorprogress:altar\nlayer.cutout=colorprogress:altar\n",
+)
 
-fun renderItemProperties(entries: Map<Identifier, DyeColor>): String = renderProperties(entries, "item.", "")
+fun renderItemProperties(entries: Map<Identifier, DyeColor>): String = renderProperties(entries.mapKeys { it.key.toString() }, "item.", "")
 
-private fun renderProperties(
-    entries: Map<Identifier, DyeColor>,
-    prefix: String,
-    header: String,
-    idOf: (DyeColor) -> Int = ::colorId,
-): String = buildString {
-    append(header)
-    DyeColor.entries.forEach { color ->
-        val identifiers = entries
-            .filterValues { it == color }
-            .keys
-            .sortedBy(Identifier::toString)
-        if (identifiers.isNotEmpty()) {
-            append(prefix)
-            append(idOf(color))
-            append('=')
-            append(identifiers.joinToString(" "))
-            append('\n')
+private fun renderProperties(entries: Map<String, DyeColor>, prefix: String, header: String, idOf: (DyeColor) -> Int = ::colorId): String =
+    buildString {
+        append(header)
+        DyeColor.entries.forEach { color ->
+            val identifiers = entries
+                .filterValues { it == color }
+                .keys
+                .sorted()
+            if (identifiers.isNotEmpty()) {
+                append(prefix)
+                append(idOf(color))
+                append('=')
+                append(identifiers.joinToString(" "))
+                append('\n')
+            }
         }
     }
-}
 
 /** Entity shader IDs live apart from block/item IDs: 30001-30003 are farm animal species, 40000-40015 are dye-owned entities. */
 const val ENTITY_COLOR_ID_BASE = 40000
@@ -62,4 +65,4 @@ entity.30003=minecraft:chicken
  * end crystals), so a placed entity follows the same classification and override as its item. IDs are [entityColorId].
  */
 fun renderEntityProperties(dyeOwnedEntities: Map<Identifier, DyeColor>): String =
-    renderProperties(dyeOwnedEntities, "entity.", ENTITY_PROPERTIES_HEADER, ::entityColorId)
+    renderProperties(dyeOwnedEntities.mapKeys { it.key.toString() }, "entity.", ENTITY_PROPERTIES_HEADER, ::entityColorId)

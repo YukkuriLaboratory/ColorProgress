@@ -78,8 +78,11 @@ class IssueOneColorAssignmentsTest {
             plant("cave_vines", DyeColor.LIME)
             plant("weeping_vines", DyeColor.RED)
             plant("twisting_vines", DyeColor.CYAN)
-            add(Assignment("big_dripleaf", DyeColor.GREEN, curated = false))
-            add(Assignment("big_dripleaf_stem", DyeColor.GREEN, curated = true))
+            add(Assignment("seagrass", DyeColor.LIME, curated = true))
+            add(Assignment("tall_seagrass", DyeColor.LIME, curated = true))
+            add(Assignment("big_dripleaf", DyeColor.LIME, curated = true))
+            add(Assignment("big_dripleaf_stem", DyeColor.LIME, curated = true))
+            add(Assignment("small_dripleaf", DyeColor.LIME, curated = true))
         }
 
         @BeforeAll

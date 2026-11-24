@@ -13,6 +13,7 @@ import net.minecraft.world.item.Items
 import net.minecraft.world.item.alchemy.PotionContents
 import net.minecraft.world.item.alchemy.Potions
 import net.minecraft.world.level.block.Blocks
+import net.minecraft.world.level.block.CaveVines
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -70,6 +71,37 @@ class ColorLookupTest {
         assertEquals(ColorSource(DyeColor.LIGHT_BLUE, ColorSource.Kind.CLASSIFIER), source("diamond_sword"))
         assertEquals(ColorSource(DyeColor.GRAY, ColorSource.Kind.CLASSIFIER), source("gray_thing"))
         assertEquals(ColorSource(DyeColor.GRAY, ColorSource.Kind.DEFAULT), source("unrecognized_thing"))
+    }
+
+    @Test
+    fun `glow berry vines take orange only while bearing berries unless overridden`() {
+        val path = directory.resolve("color-assignments.toml")
+        ColorOverrides.load(path) { true }
+        try {
+            for (block in listOf(Blocks.CAVE_VINES, Blocks.CAVE_VINES_PLANT)) {
+                val bare = block.defaultBlockState().setValue(CaveVines.BERRIES, false)
+                val fruiting = block.defaultBlockState().setValue(CaveVines.BERRIES, true)
+                assertEquals(DyeColor.LIME, ColorLookup.colorOf(bare), "$block bare")
+                assertEquals(DyeColor.ORANGE, ColorLookup.colorOf(fruiting), "$block fruiting")
+                ColorOverrides.set(BuiltInRegistries.BLOCK.getKey(block), DyeColor.PURPLE, path)
+                ColorLookup.invalidateCache()
+                assertEquals(DyeColor.PURPLE, ColorLookup.colorOf(bare), "$block bare override")
+                assertEquals(DyeColor.PURPLE, ColorLookup.colorOf(fruiting), "$block fruiting override")
+            }
+            assertEquals(DyeColor.ORANGE, ColorLookup.colorOf(Items.GLOW_BERRIES))
+        } finally {
+            Files.writeString(path, "[overrides]\n")
+            ColorOverrides.load(path) { true }
+        }
+    }
+
+    @Test
+    fun `overrides accept block-only identifiers and still reject unknown ones`() {
+        assertTrue(ColorOverrides.isKnown(Identifier.withDefaultNamespace("tall_seagrass")))
+        assertTrue(ColorOverrides.isKnown(Identifier.withDefaultNamespace("big_dripleaf_stem")))
+        assertTrue(ColorOverrides.isKnown(Identifier.withDefaultNamespace("cave_vines_plant")))
+        assertTrue(ColorOverrides.isKnown(Identifier.withDefaultNamespace("seagrass")))
+        assertFalse(ColorOverrides.isKnown(Identifier.withDefaultNamespace("missing_block")))
     }
 
     companion object {
