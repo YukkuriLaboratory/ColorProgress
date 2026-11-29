@@ -70,6 +70,8 @@
 			"net.yukulab.colorprogress.DurabilityBarClientGameTest",
 			"net.yukulab.colorprogress.ConfigLangClientGameTest",
 			"net.yukulab.colorprogress.TranslucentColorClientGameTest",
+			"net.yukulab.colorprogress.PurpleUnlockedMagentaGlassClientGameTest",
+			"net.yukulab.colorprogress.HeldMagentaGlassPaneClientGameTest",
 			"net.yukulab.colorprogress.SkinColorClientGameTest",
 			"net.yukulab.colorprogress.GrayscaleShaderClientGameTest",
 			"net.yukulab.colorprogress.GrayscaleGuiClientGameTest",

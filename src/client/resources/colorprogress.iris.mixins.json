@@ -10,7 +10,8 @@
 		"SodiumBlockModelBuildMixin",
 		"MovingBlockColorIdMixin",
 		"RenderTypeFeatureRendererIdMixin",
-		"ShaderCreatorMovingBlockMixin"
+		"ShaderCreatorMovingBlockMixin",
+		"TranslucentItemSubmitCaptureMixin"
 	],
 	"injectors": {
 		"defaultRequire": 0

@@ -26,6 +26,9 @@ public final class IrisItemColorCompat {
 	private static MethodHandle setCurrentRenderedItem;
 	private static MethodHandle getCurrentPackName;
 	private static MethodHandle isPackInUseQuick;
+	private static boolean captureUnavailable = !FabricLoader.getInstance().isModLoaded("iris");
+	private static Class<?> modelStorage;
+	private static MethodHandle captureIds;
 
 	private IrisItemColorCompat() { }
 
@@ -44,6 +47,40 @@ public final class IrisItemColorCompat {
 			setCurrentRenderedItem.invokeExact(colorId);
 		} catch (Throwable throwable) {
 			disable("Unable to set the Iris rendered item id", throwable);
+		}
+	}
+
+	/**
+	 * Iris records the entity, block entity and item ids of an item submit when it is queued and sets them again when
+	 * the vertices are built, but only hooks the plain phase. Submits queued in the translucent phase (glass panes and
+	 * other translucent block items, held, dropped or framed) would be built with all ids 0, so the compat takes the
+	 * same capture for them. It runs after {@link #applyCurrentRenderedItem}, so the item's own color is what is kept.
+	 * Not a failure of the item id handling above: a missing hook only leaves those items to Iris.
+	 */
+	public static void captureTranslucentItemSubmit(Object submit) {
+		if (captureUnavailable || !isColorProgressPackActive() || !resolveCapture() || !modelStorage.isInstance(submit)) {
+			return;
+		}
+		try {
+			captureIds.invoke(submit);
+		} catch (Throwable throwable) {
+			captureUnavailable = true;
+			LOGGER.warn("Unable to capture the Iris ids of a translucent item; translucent held items fall back to Iris", throwable);
+		}
+	}
+
+	private static boolean resolveCapture() {
+		if (captureIds != null) {
+			return true;
+		}
+		try {
+			modelStorage = Class.forName("net.irisshaders.iris.mixinterface.ModelStorage");
+			captureIds = MethodHandles.publicLookup().findVirtual(modelStorage, "iris$capture", MethodType.methodType(void.class));
+			return true;
+		} catch (Throwable throwable) {
+			captureUnavailable = true;
+			LOGGER.warn("Iris item submit capture is unavailable; translucent held items fall back to Iris", throwable);
+			return false;
 		}
 	}
 
