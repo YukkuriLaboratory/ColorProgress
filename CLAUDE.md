@@ -27,7 +27,7 @@ Fabric Minecraft Mod (Minecraft 26.3, year-based versioning since 2026) using Ko
 
 - **ユニットテスト**: JUnit 5 + `fabric-loader-junit`。Minecraft環境を必要とするテストでは `Bootstrap.bootStrap()` でブートストラップする。26.3 でも ItemStack 生成に component の bind が必要なため、テストセットアップで `bindComponents` を呼ぶ。
 - **サーバーゲームテスト**: Fabric Game Test API（`net.fabricmc.fabric.api.gametest.v1.GameTest` アノテーション）。`fabric-gametest` エントリポイントの素のクラスに `@GameTest` 付きメソッド（引数は `GameTestHelper`）を定義し、ゲーム内ワールドでブロックやエンティティの検証を行う。`runGameTest` は `check` タスクにも連携されている。
-- **クライアントゲームテスト**: クライアントサイドのゲームテスト。`runClientGameTest` で実行する。
+- **クライアントゲームテスト**: クライアントサイドのゲームテスト。`runClientGameTest` で実行する。特定のテストだけ流すには `-Pcolorprogress.clientTests=HeldMagentaGlassPane,PurpleUnlockedMagentaGlass` のようにカンマ区切りで指定する（各名前はエントリポイントの FQCN への部分一致で、単純名・FQCN・前方一致のいずれも可。一致しない名前があると失敗する）。未指定なら全テストを実行する。`src/gametest/resources/fabric.mod.json` は編集不要で、`build/resources/gametest` 側の生成物だけが絞り込まれる。
 
 テスト用ソースセットは `build.gradle.kts` の `fabricApi.configureTests` で自動生成される。ゲームテストは独自の `fabric.mod.json`（`src/gametest/resources/`）を持ち、テスト用Mod ID は `colorprogress-test`。`eula = true` により、テスト実行時のMinecraft EULA同意は自動化されている。
 
