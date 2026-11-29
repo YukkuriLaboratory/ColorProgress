@@ -91,6 +91,16 @@ The source defines have the `COLORPROGRESS_` prefix in GLSL. Framed block items 
 
 All three shared gbuffer fragments classify before compositing: IDs take precedence, and fragments without IDs use `lib/colorprogress_hsv_classify.glsl`. The HSV anchors and weights, including muted/warm red and blonde skin anchors, are unchanged. `final.fsh` only presents the composed color; it never classifies a mixture. `colortex1.r` retains the altar flag and `.g` records processed fragments, but final color no longer depends on blended flags. No third flag or extra render target is required. The flag buffer remains cleared to zero each frame.
 
+### End portal and end gateway starfield
+
+With a shader pack Iris draws an end portal / end gateway as one `end_portal.png` quad, not vanilla's layered starfield, so no texture or HSV rule can tell what it should look like. The block entity programs therefore recompute it in `lib/colorprogress_end_surface.glsl` (a port of 26.3's `rendertype_end_portal.fsh`): the end sky texture times `COLORS[0]` plus one `end_portal.png` layer per color (15 for the portal, 16 for the gateway), each projected from the screen position and sampled with `texelFetch` + `fract`. The result is then judged like any other color ID, and it is composed before the grayscale-disabled shortcut so the surface is the vanilla starfield in both modes.
+
+- **IDs**: `block.properties` writes the two blocks on ranges of their own, `50000 + DyeColor.ordinal` (end portal) and `50100 + DyeColor.ordinal` (end gateway), with the color they resolve to (override → curated BLACK). The shader maps them back to `20000 + ordinal` for the unlock test. They are read from `blockEntityId` only: `mc_Entity` is a signed 16 bit attribute and a moving block never carries them (`IrisMovingBlockCompat.normalize` keeps returning no ID for them).
+- **End sky**: `shaders.properties` binds `minecraft:textures/environment/end_sky.png` to the `noisetex` sampler (`texture.gbuffers.noisetex`). Iris only binds a custom texture to a sampler name it already knows, and the pack has no other use for `noisetex`.
+- **Locked**: the same starfield in the grayscale of its luminance (about as bright as the vanilla starfield).
+- **Not reproduced**: the fog term of the vanilla shader, and the vanilla animation phase (it runs on the world time, the pack's on `frameTimeCounter / 1200`: the same speed, its own phase).
+- **Not covered**: the end sky, the gateway beam and the portal/gateway particles (they keep the HSV guess), and any renderer other than Iris 1.11.6 (Iris 1.11.7 and ImmediatelyFast are untested).
+
 See [translucent pixel evidence](../../translucent-compositing-report.md) for RED-to-GREEN water/glass sky cases and classified-object regression coverage.
 
 GUI item icons (inventory, hotbar, containers) do not go through this ID classification; they use a separate metadata path. See `../../gui-item-metadata.md`.

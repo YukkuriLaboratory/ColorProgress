@@ -38,6 +38,42 @@ class ShaderIdMapTest {
     }
 
     @Test
+    fun `end surfaces get an id range of their own after the color ids`() {
+        val portal = Identifier.withDefaultNamespace("end_portal")
+        val gateway = Identifier.withDefaultNamespace("end_gateway")
+        val entries = mapOf(Identifier.withDefaultNamespace("obsidian") to DyeColor.BLACK)
+
+        assertEquals(50015, endSurfaceId(portal, DyeColor.BLACK))
+        assertEquals(50115, endSurfaceId(gateway, DyeColor.BLACK))
+        assertEquals(50000, endSurfaceId(portal, DyeColor.WHITE))
+        assertEquals(
+            "block.10001=colorprogress:altar\n" +
+                "layer.cutout=colorprogress:altar\n" +
+                "block.20015=minecraft:obsidian\n" +
+                "block.50003=minecraft:end_portal\n" +
+                "block.50115=minecraft:end_gateway\n",
+            renderBlockProperties(entries, endSurfaces = mapOf(gateway to DyeColor.BLACK, portal to DyeColor.LIGHT_BLUE)),
+        )
+        assertEquals(setOf(portal, gateway), END_SURFACE_BLOCK_IDS)
+    }
+
+    @Test
+    fun `end surface ids do not collide with the other id ranges`() {
+        val ids = DyeColor.entries.flatMap {
+            listOf(
+                endSurfaceId(Identifier.withDefaultNamespace("end_portal"), it),
+                endSurfaceId(Identifier.withDefaultNamespace("end_gateway"), it),
+            )
+        }
+        val others = DyeColor.entries.flatMap { listOf(colorId(it), entityColorId(it)) } + ALTAR_ID + listOf(30001, 30002, 30003, 65535, -1)
+
+        assertEquals(2 * COLOR_COUNT, ids.distinct().size)
+        assertTrue(ids.none { it in others })
+        assertTrue(ids.all { it in 50000..50015 || it in 50100..50115 })
+        assertNull(dyeColorOf(endSurfaceId(Identifier.withDefaultNamespace("end_portal"), DyeColor.BLACK)))
+    }
+
+    @Test
     fun `item properties omit altar`() {
         val entries = mapOf(
             Identifier.fromNamespaceAndPath("minecraft", "copper_block") to DyeColor.ORANGE,
