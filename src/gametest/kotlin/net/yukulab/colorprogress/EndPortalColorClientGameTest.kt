@@ -18,6 +18,7 @@ import net.yukulab.colorprogress.support.ClientShaderTestSupport.takeScreenshot
 import org.apache.commons.lang3.function.FailableConsumer
 import java.awt.image.BufferedImage
 import kotlin.math.abs
+import kotlin.math.sqrt
 
 /**
  * The starfield of an end portal / end gateway is assigned BLACK, so it must follow the BLACK unlock bit alone and,
@@ -27,7 +28,8 @@ import kotlin.math.abs
  * The thresholds below were fixed before the first run against the unfixed pack and are not tuned afterwards except
  * for the measured spread between two vanilla (shaders off) captures. The vanilla animation is driven by the game
  * time and the pack's by the wall clock, so frames never align; the metrics are means over [FRAMES] frames
- * [FRAME_INTERVAL_TICKS] ticks apart instead.
+ * [FRAME_INTERVAL_TICKS] ticks apart instead. Locked, the surface must have a channel spread of exactly 0 and keep
+ * the contrast of the star pattern (a uniform gray would pass the spread check alone).
  */
 class EndPortalColorClientGameTest : FabricClientGameTest {
     override fun runTest(context: ClientGameTestContext) {
@@ -82,14 +84,19 @@ class EndPortalColorClientGameTest : FabricClientGameTest {
             context.input.lookAt(BlockPos(0, portalY, 0))
             world.connection.waitForChunksRender()
             // A gateway shoots its beam for its first 200 ticks and again for 40 ticks every 2400 ticks. Every batch of
-            // frames therefore starts with a freshly placed gateway that has finished its first beam.
+            // frames therefore starts with all 25 gateways of the fixture freshly placed in the same tick and finished
+            // with their first beam.
             fun settleGateway() {
                 if (!gateway) return
                 world.server.runOnServer(
                     FailableConsumer { server ->
                         val level = server.overworld()
-                        level.setBlock(BlockPos(0, portalY, 0), Blocks.AIR.defaultBlockState(), 2)
-                        level.setBlock(BlockPos(0, portalY, 0), portal.defaultBlockState(), 2)
+                        for (x in -2..2) {
+                            for (z in -2..2) level.setBlock(BlockPos(x, portalY, z), Blocks.AIR.defaultBlockState(), 2)
+                        }
+                        for (x in -2..2) {
+                            for (z in -2..2) level.setBlock(BlockPos(x, portalY, z), portal.defaultBlockState(), 2)
+                        }
                     },
                 )
                 context.waitTick()
@@ -151,10 +158,17 @@ class EndPortalColorClientGameTest : FabricClientGameTest {
         val luminance: Double,
         val blueStarShare: Double,
         val transitions: Double,
+        val maxSpread: Int,
+        val luminanceDeviation: Double,
     ) {
-        override fun toString() =
-            "RGB=(%.1f,%.1f,%.1f) spread=%.2f spread>8=%.4f spread>12=%.4f lum=%.2f blueStar=%.5f transitions/row=%.2f"
-                .format(red, green, blue, spread, spreadShare, coloredShare, luminance, blueStarShare, transitions)
+        override fun toString(): String {
+            val format = "RGB=(%.1f,%.1f,%.1f) spread=%.2f spread>8=%.4f spread>12=%.4f lum=%.2f blueStar=%.5f " +
+                "transitions/row=%.2f maxSpread=%d lumStd=%.2f"
+            return format.format(
+                red, green, blue, spread, spreadShare, coloredShare, luminance, blueStarShare, transitions, maxSpread,
+                luminanceDeviation,
+            )
+        }
 
         companion object {
             fun of(image: BufferedImage): Stats {
@@ -168,6 +182,8 @@ class EndPortalColorClientGameTest : FabricClientGameTest {
                 var spread8 = 0
                 var spread12 = 0
                 var luminance = 0.0
+                var luminanceSquares = 0.0
+                var maxSpread = 0
                 var stars = 0
                 for (y in cy - 96..cy + 96 step 2) {
                     for (x in cx - 160..cx + 160 step 2) {
@@ -179,7 +195,10 @@ class EndPortalColorClientGameTest : FabricClientGameTest {
                         spread += rgb.channelSpread
                         if (rgb.channelSpread > 8) spread8++
                         if (rgb.channelSpread > GRAYSCALE_TOLERANCE) spread12++
-                        luminance += 0.2126 * rgb.red + 0.7152 * rgb.green + 0.0722 * rgb.blue
+                        val lum = 0.2126 * rgb.red + 0.7152 * rgb.green + 0.0722 * rgb.blue
+                        luminance += lum
+                        luminanceSquares += lum * lum
+                        maxSpread = maxOf(maxSpread, rgb.channelSpread)
                         if (rgb.blue >= 90 && rgb.blue - rgb.green >= 40) stars++
                     }
                 }
@@ -198,6 +217,7 @@ class EndPortalColorClientGameTest : FabricClientGameTest {
                 return Stats(
                     red / count, green / count, blue / count, spread / count, spread8.toDouble() / count,
                     spread12.toDouble() / count, luminance / count, stars.toDouble() / count, changes.toDouble() / rows,
+                    maxSpread, sqrt(maxOf(0.0, luminanceSquares / count - (luminance / count) * (luminance / count))),
                 )
             }
 
@@ -205,6 +225,7 @@ class EndPortalColorClientGameTest : FabricClientGameTest {
                 all.map { it.red }.average(), all.map { it.green }.average(), all.map { it.blue }.average(),
                 all.map { it.spread }.average(), all.map { it.spreadShare }.average(), all.map { it.coloredShare }.average(),
                 all.map { it.luminance }.average(), all.map { it.blueStarShare }.average(), all.map { it.transitions }.average(),
+                all.maxOf { it.maxSpread }, all.map { it.luminanceDeviation }.average(),
             )
         }
     }
@@ -219,6 +240,12 @@ class EndPortalColorClientGameTest : FabricClientGameTest {
     ) {
         println("ColorProgress $label evidence: baseline $baseline")
         println("ColorProgress $label evidence: baseline-repeat $baselineRepeat")
+        println(
+            "ColorProgress $label evidence: baseline lumStd spread: %.2f vs %.2f".format(
+                baseline.luminanceDeviation,
+                baselineRepeat.luminanceDeviation,
+            ),
+        )
         fun fail(message: String) {
             failures += "$label $message"
         }
@@ -276,11 +303,15 @@ class EndPortalColorClientGameTest : FabricClientGameTest {
                     fail("${case.name} transitions/row=%.2f is %.2fx vanilla %.2f".format(s.transitions, ratio, baseline.transitions))
                 }
             } else {
-                if (s.coloredShare >
-                    GRAY_COLORED_SHARE_MAX
-                ) {
-                    fail("${case.name} spread>$GRAYSCALE_TOLERANCE=%.4f; expected grayscale".format(s.coloredShare))
-                }
+                if (s.maxSpread != 0) fail("${case.name} maxSpread=${s.maxSpread}; expected a surface with spread 0")
+                // A uniform gray would pass the spread check; the star pattern must keep its contrast.
+                within(
+                    "lumStd",
+                    s.luminanceDeviation,
+                    blackOnly.luminanceDeviation,
+                    LUMINANCE_DEVIATION_RELATIVE,
+                    tag = "${case.name} (vs black_only)",
+                )
                 within("luminance", s.luminance, blackOnly.luminance, LUMINANCE_RELATIVE, tag = "${case.name} (vs black_only)")
                 within("luminance", s.luminance, baseline.luminance, LUMINANCE_RELATIVE, tag = "${case.name} (vs vanilla)")
             }
@@ -296,9 +327,9 @@ class EndPortalColorClientGameTest : FabricClientGameTest {
         const val LUMINANCE_RELATIVE = 0.15
         const val SPREAD_MIN = 0.7
         const val SPREAD_SHARE_MIN = 0.8
-        const val GRAY_COLORED_SHARE_MAX = 0.01
-        const val PORTAL_BLUE_STAR_MAX = 0.0015
-        val GATEWAY_BLUE_STAR_RANGE = 0.0015..0.02
+        const val LUMINANCE_DEVIATION_RELATIVE = 0.25
+        const val PORTAL_BLUE_STAR_MAX = 0.0003
+        val GATEWAY_BLUE_STAR_RANGE = 0.004..0.010
         val TRANSITION_RATIO = 0.82..1.23
     }
 }
