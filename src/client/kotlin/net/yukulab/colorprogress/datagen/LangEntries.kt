@@ -39,6 +39,8 @@ internal val langEntries = listOf(
     LangEntry("commands.colorprogress.boss.start.already_active", "The boss fight is already active.", "ボス戦はすでに開始されています。"),
     LangEntry("commands.colorprogress.boss.start.unavailable", "The boss arena is unavailable.", "ボスアリーナを利用できません。"),
     LangEntry("commands.colorprogress.boss.start.success", "Boss fight started.", "ボス戦を開始しました。"),
+    LangEntry("commands.colorprogress.boss.stop.not_active", "The boss fight is not active.", "ボス戦は開始されていません。"),
+    LangEntry("commands.colorprogress.boss.stop.success", "Boss fight stopped.", "ボス戦を停止しました。"),
     LangEntry(
         "commands.colorprogress.dev.boss.start.success",
         "All colors and boss content unlocked. Switched to Survival and entered the arena. Gontaro fight started at phase %s (%s).",

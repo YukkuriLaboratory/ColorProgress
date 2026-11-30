@@ -18,6 +18,9 @@ import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.item.ItemEntity
 import net.minecraft.world.entity.monster.cubemob.Slime
+import net.minecraft.world.entity.player.Player
+import net.minecraft.world.entity.projectile.Projectile
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.GameType
 import net.minecraft.world.phys.Vec3
@@ -74,6 +77,55 @@ object BossFightController {
         boss.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH)?.baseValue = maxHealth.toDouble()
         boss.health = maxHealth.toFloat()
         enterPhase(arena, state, boss)
+    }
+
+    /**
+     * Returns the encounter to its pre-start state until [start] is issued again.
+     * Unlock/defeat flags and portal positions are deliberately left untouched.
+     */
+    fun stop(server: MinecraftServer): Boolean {
+        val state = BossFightState.get(server)
+        if (!state.fightActive) return false
+        val arena = server.getLevel(ModBossDimension.KEY)
+        if (arena != null) clearSummons(arena, state)
+        state.summonAliveIds = emptySet()
+        state.fightActive = false
+        state.awaitingReentry = false
+        // Before the first victory the idle phase is 1; afterwards BossPhaseSync publishes the stored phase, which stays BLACK.
+        state.currentPhase = if (state.defeatedOnce) BossPhase.BLACK.number else 1
+        state.phaseCumulativeDamage = 0f
+        state.phaseStartTick = 0L
+        state.transitionStage = 0
+        state.transitionStartTick = 0L
+        state.tntWavesSpawned = 0
+        if (arena != null) {
+            // Projectiles fired by the boss or its summons, and breath clouds, are not tracked as summons yet would hit
+            // anyone who re-enters. Player-owned and pick-up-able arrows (including those of offline players) are left alone.
+            arena.allEntities.filter(::clearedByStop).toList().forEach { it.discard() }
+            val boss = boss(arena)
+            if (state.defeatedOnce) {
+                // After the first victory there is no idle boss before a start.
+                boss?.discard()
+                brush(arena)?.discard()
+            } else if (boss != null) {
+                val config = AutoConfig.getConfigHolder(ModConfig::class.java).config
+                val maxHealth = config.gontaro.maxHealth.coerceAtLeast(1)
+                boss.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH)?.baseValue = maxHealth.toDouble()
+                boss.health = maxHealth.toFloat()
+                boss.setPhase(BossPhase.BLACK.number)
+                boss.setBarrierActive(false)
+                boss.bossEvent?.removeAllPlayers()
+                brush(arena)?.clearBreathInterruption()
+            }
+        }
+        return true
+    }
+
+    private fun clearedByStop(entity: Entity): Boolean {
+        if (entity is GontaroBreathCloud) return true
+        if (entity !is Projectile || entity.owner is Player) return false
+        // Mob arrows stay DISALLOWED; only a player owner makes them pickable, even if that owner is offline now.
+        return !(entity is AbstractArrow && entity.pickup != AbstractArrow.Pickup.DISALLOWED)
     }
 
     fun tick(server: MinecraftServer) {

@@ -160,7 +160,12 @@ class GontaroEntity(type: EntityType<out GontaroEntity>, level: Level) : Mob(typ
     private fun updateBossEvent(level: ServerLevel) {
         val event = bossEvent ?: return
         event.progress = (health / maxHealth).coerceIn(0f, 1f)
-        val nearby = level.players().filter { !it.isRemoved && distanceToSqr(it) <= 128.0 * 128.0 }.toSet()
+        // The bar belongs to an active fight only; before start, after stop and after defeat nobody sees it.
+        val nearby = if (BossFightState.get(level.server).fightActive) {
+            level.players().filter { !it.isRemoved && distanceToSqr(it) <= 128.0 * 128.0 }.toSet()
+        } else {
+            emptySet()
+        }
         event.players.toList().filter { it !in nearby }.forEach(event::removePlayer)
         nearby.forEach(event::addPlayer)
     }

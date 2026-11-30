@@ -14,6 +14,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes
 import net.minecraft.world.level.GameType
 import net.minecraft.world.level.storage.TagValueInput
 import net.minecraft.world.level.storage.TagValueOutput
+import net.yukulab.colorprogress.boss.BossFightState
 import net.yukulab.colorprogress.boss.GontaroEntity
 import net.yukulab.colorprogress.registry.ModEntities
 import kotlin.math.abs
@@ -100,20 +101,36 @@ class GontaroGameTest {
     @GameTest
     fun bossBarTracksRangeAndCleansUpOnDeath(helper: GameTestHelper) {
         val boss = helper.spawn(ModEntities.GONTARO, BlockPos(1, 3, 1))
+        val state = BossFightState.get(helper.level.server)
+        val wasActive = state.fightActive
 
         @Suppress("DEPRECATION")
         val player = helper.makeMockServerPlayerInLevel()
-        player.setPos(boss.x + 10, boss.y, boss.z)
-        boss.tick()
-        check(player in boss.bossEvent!!.players)
-        player.setPos(boss.x + 129, boss.y, boss.z)
-        boss.tick()
-        check(player !in boss.bossEvent!!.players)
-        player.setPos(boss.x + 10, boss.y, boss.z)
-        boss.tick()
-        check(player in boss.bossEvent!!.players)
-        boss.hurtServer(helper.level, boss.damageSources().genericKill(), 1000f)
-        check(!boss.isAlive && boss.bossEvent!!.players.isEmpty())
+        try {
+            player.setPos(boss.x + 10, boss.y, boss.z)
+            state.fightActive = false
+            boss.tick()
+            check(player !in boss.bossEvent!!.players) { "The bar must stay hidden outside an active fight" }
+            state.fightActive = true
+            boss.tick()
+            check(player in boss.bossEvent!!.players)
+            player.setPos(boss.x + 129, boss.y, boss.z)
+            boss.tick()
+            check(player !in boss.bossEvent!!.players)
+            player.setPos(boss.x + 10, boss.y, boss.z)
+            boss.tick()
+            check(player in boss.bossEvent!!.players)
+            state.fightActive = false
+            boss.tick()
+            check(player !in boss.bossEvent!!.players) { "Leaving the active fight must unsubscribe everyone" }
+            state.fightActive = true
+            boss.tick()
+            check(player in boss.bossEvent!!.players)
+            boss.hurtServer(helper.level, boss.damageSources().genericKill(), 1000f)
+            check(!boss.isAlive && boss.bossEvent!!.players.isEmpty())
+        } finally {
+            state.fightActive = wasActive
+        }
         helper.succeed()
     }
 }

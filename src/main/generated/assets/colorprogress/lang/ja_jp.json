@@ -12,6 +12,8 @@
   "commands.colorprogress.boss.start.locked": "ボスコンテンツはまだ解放されていません。",
   "commands.colorprogress.boss.start.success": "ボス戦を開始しました。",
   "commands.colorprogress.boss.start.unavailable": "ボスアリーナを利用できません。",
+  "commands.colorprogress.boss.stop.not_active": "ボス戦は開始されていません。",
+  "commands.colorprogress.boss.stop.success": "ボス戦を停止しました。",
   "commands.colorprogress.boss.unlock.already_unlocked": "ボスコンテンツはすでに解放されています。",
   "commands.colorprogress.boss.unlock.incomplete": "先に全16色を解放してください。",
   "commands.colorprogress.boss.unlock.success": "ボスコンテンツを解放しました。",

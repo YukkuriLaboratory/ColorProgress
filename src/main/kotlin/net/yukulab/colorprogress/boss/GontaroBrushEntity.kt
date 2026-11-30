@@ -40,6 +40,11 @@ class GontaroBrushEntity(type: EntityType<out GontaroBrushEntity>, level: Level)
     private var breathPauseTicks = 0
     private var breathStopCooldownTicks = 0
 
+    fun clearBreathInterruption() {
+        breathPauseTicks = 0
+        breathStopCooldownTicks = 0
+    }
+
     private fun setColorState(color: Int) {
         if (entityData.get(COLOR_STATE) != color) entityData.set(COLOR_STATE, color)
     }

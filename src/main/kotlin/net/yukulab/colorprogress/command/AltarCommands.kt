@@ -51,7 +51,8 @@ object AltarCommands {
                     .then(
                         Commands.literal("boss")
                             .then(Commands.literal("unlock").executes { unlockBoss(it.source) })
-                            .then(Commands.literal("start").executes { startBoss(it.source) }),
+                            .then(Commands.literal("start").executes { startBoss(it.source) })
+                            .then(Commands.literal("stop").executes { stopBoss(it.source) }),
                     )
                     .then(
                         Commands.literal("altar")
@@ -160,6 +161,15 @@ object AltarCommands {
             return 0
         }
         source.sendSuccess({ Component.translatable("commands.colorprogress.boss.start.success") }, true)
+        return 1
+    }
+
+    private fun stopBoss(source: CommandSourceStack): Int {
+        if (!BossFightController.stop(source.server)) {
+            source.sendFailure(Component.translatable("commands.colorprogress.boss.stop.not_active"))
+            return 0
+        }
+        source.sendSuccess({ Component.translatable("commands.colorprogress.boss.stop.success") }, true)
         return 1
     }
 
