@@ -34,12 +34,12 @@ class ModConfig : ConfigData {
     var requiredTypesPerColor: RequiredTypesPerColor = RequiredTypesPerColor()
     var bossColors: MutableList<String> =
         mutableListOf(
-            "minecraft:wither=black",
-            "minecraft:ender_dragon=purple",
             "minecraft:evoker=gray",
             "minecraft:piglin_brute=yellow",
             "minecraft:elder_guardian=cyan",
             "minecraft:warden=green",
+            "minecraft:wither=black",
+            "minecraft:ender_dragon=purple",
         )
     var craftingExemptRecipes: MutableList<String> = mutableListOf()
 
@@ -70,22 +70,22 @@ class ModConfig : ConfigData {
     }
 
     data class RequiredTypesPerColor(
-        var white: Int = 16,
-        var orange: Int = 16,
-        var magenta: Int = 16,
-        var light_blue: Int = 16,
-        var yellow: Int = 16,
-        var lime: Int = 16,
-        var pink: Int = 16,
-        var gray: Int = 16,
-        var light_gray: Int = 16,
-        var cyan: Int = 16,
-        var purple: Int = 16,
-        var blue: Int = 16,
-        var brown: Int = 16,
-        var green: Int = 16,
-        var red: Int = 16,
-        var black: Int = 16,
+        var white: Int = 25,
+        var orange: Int = 45,
+        var magenta: Int = 18,
+        var light_blue: Int = 15,
+        var yellow: Int = 40,
+        var lime: Int = 20,
+        var pink: Int = 25,
+        var gray: Int = 25,
+        var light_gray: Int = 15,
+        var cyan: Int = 20,
+        var purple: Int = 15,
+        var blue: Int = 10,
+        var brown: Int = 25,
+        var green: Int = 40,
+        var red: Int = 35,
+        var black: Int = 25,
     ) {
         fun set(color: DyeColor, value: Int) {
             when (color) {
@@ -154,27 +154,27 @@ class ModConfig : ConfigData {
 
         /**
          * フェーズ(色)別の召喚数倍率。赤(TNT)フェーズは召喚数設定に依存しないため項目を持たない。
-         * 種別倍率・除数・ガーディアン倍率を適用した結果にさらに掛けて端数を切り捨てる。既定値 1.0 では従来と同じ召喚数になる。
+         * 種別倍率・除数・ガーディアン倍率を適用した結果にさらに掛けて端数を切り捨てる。既定値は 4.0。1.0 にすると倍率を掛けない召喚数になる。
          */
         @ConfigEntry.Gui.CollapsibleObject
         var phaseSummonMultipliers: PhaseSummonMultipliers = PhaseSummonMultipliers()
 
         class PhaseSummonMultipliers(
-            var white: Double = 1.0,
-            var orange: Double = 1.0,
-            var magenta: Double = 1.0,
-            var light_blue: Double = 1.0,
-            var yellow: Double = 1.0,
-            var lime: Double = 1.0,
-            var pink: Double = 1.0,
-            var gray: Double = 1.0,
-            var light_gray: Double = 1.0,
-            var cyan: Double = 1.0,
-            var purple: Double = 1.0,
-            var blue: Double = 1.0,
-            var brown: Double = 1.0,
-            var green: Double = 1.0,
-            var black: Double = 1.0,
+            var white: Double = 4.0,
+            var orange: Double = 4.0,
+            var magenta: Double = 4.0,
+            var light_blue: Double = 4.0,
+            var yellow: Double = 4.0,
+            var lime: Double = 4.0,
+            var pink: Double = 4.0,
+            var gray: Double = 4.0,
+            var light_gray: Double = 4.0,
+            var cyan: Double = 4.0,
+            var purple: Double = 4.0,
+            var blue: Double = 4.0,
+            var brown: Double = 4.0,
+            var green: Double = 4.0,
+            var black: Double = 4.0,
         ) {
             /** 赤(TNT)は常に 1.0。不正値(非数・無限大)は 1.0、範囲外は 0.1〜10.0 に丸めた値を返す。 */
             fun multiplierFor(color: DyeColor): Double = effectivePhaseSummonMultiplier(
@@ -235,9 +235,9 @@ class ModConfig : ConfigData {
         var bossDamage: Boolean = true
 
         /** 黄緑が未解放の間は、エンドポータルフレームにエンダーアイをはめられなくする。 */
-        var endPortal: Boolean = true
+        var endPortal: Boolean = false
 
         /** 黒が未解放の間は、ネザーポータルを開通できなくする。 */
-        var netherPortal: Boolean = true
+        var netherPortal: Boolean = false
     }
 }

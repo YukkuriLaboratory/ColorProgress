@@ -2,6 +2,7 @@ package net.yukulab.colorprogress
 
 import net.minecraft.world.item.DyeColor
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -13,18 +14,22 @@ class ModConfigDefaultsTest {
         assertEquals(640, config.gontaro.maxHealth)
         assertEquals(4, config.gontaro.summonCount)
         assertEquals(1.0, config.gontaro.guardianSummonMultiplier)
-        DyeColor.entries.forEach { assertEquals(1.0, config.gontaro.phaseSummonMultipliers.multiplierFor(it)) }
+        DyeColor.entries.forEach {
+            assertEquals(if (it == DyeColor.RED) 1.0 else 4.0, config.gontaro.phaseSummonMultipliers.multiplierFor(it), "$it")
+        }
         assertEquals(200, config.gontaro.breathStopTicks)
         assertEquals(200, config.gontaro.breathStopCooldownTicks)
-        DyeColor.entries.forEach { assertEquals(16, config.requiredTypesFor(it)) }
+        DyeColor.entries.zip(listOf(25, 45, 18, 15, 40, 20, 25, 25, 15, 20, 15, 10, 25, 40, 35, 25)).forEach { (color, required) ->
+            assertEquals(required, config.requiredTypesFor(color), "$color")
+        }
         assertEquals(
             listOf(
-                "minecraft:wither=black",
-                "minecraft:ender_dragon=purple",
                 "minecraft:evoker=gray",
                 "minecraft:piglin_brute=yellow",
                 "minecraft:elder_guardian=cyan",
                 "minecraft:warden=green",
+                "minecraft:wither=black",
+                "minecraft:ender_dragon=purple",
             ),
             config.bossColors,
         )
@@ -43,8 +48,8 @@ class ModConfigDefaultsTest {
             assertTrue(trade)
             assertTrue(piglin)
             assertTrue(bossDamage)
-            assertTrue(endPortal)
-            assertTrue(netherPortal)
+            assertFalse(endPortal)
+            assertFalse(netherPortal)
         }
     }
 }
