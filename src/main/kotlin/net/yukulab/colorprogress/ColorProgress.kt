@@ -3,6 +3,7 @@ package net.yukulab.colorprogress
 import me.shedaniel.autoconfig.AutoConfig
 import me.shedaniel.autoconfig.serializer.Toml4jConfigSerializer
 import net.fabricmc.api.ModInitializer
+import net.yukulab.colorprogress.altar.StarterAltar
 import net.yukulab.colorprogress.bossdim.ModBossDimension
 import net.yukulab.colorprogress.color.ColorOverrides
 import net.yukulab.colorprogress.command.AltarCommands
@@ -31,6 +32,7 @@ object ColorProgress : ModInitializer {
         ModMenus.init()
         net.yukulab.colorprogress.boss.BossFightController.init()
         PayloadRegistry.registerAll()
+        StarterAltar.register()
         EventHooks.register()
         RestrictionHooks.registerLifecycle()
         AltarCommands.register()

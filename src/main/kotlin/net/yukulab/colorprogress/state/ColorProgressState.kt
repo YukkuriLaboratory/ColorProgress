@@ -22,6 +22,7 @@ class ColorProgressState private constructor(
     private val offeredTintsState: MutableMap<DyeColor, MutableMap<Identifier, Int>>,
     private var altarPosition: BlockPos?,
     private var grayscaleForcedState: Boolean = false,
+    private var starterAltarGrantedState: Boolean = false,
 ) : SavedData() {
     constructor() : this(EnumSet.noneOf(DyeColor::class.java), mutableMapOf(), mutableMapOf(), mutableMapOf(), null)
 
@@ -38,6 +39,16 @@ class ColorProgressState private constructor(
     fun setGrayscaleForced(forced: Boolean) {
         if (grayscaleForced == forced) return
         grayscaleForced = forced
+        setDirty()
+    }
+
+    /** Whether the world already decided who owns its single starter altar item (see `StarterAltar`). */
+    val starterAltarGranted: Boolean
+        get() = starterAltarGrantedState
+
+    fun markStarterAltarGranted() {
+        if (starterAltarGrantedState) return
+        starterAltarGrantedState = true
         setDirty()
     }
 
@@ -144,6 +155,7 @@ class ColorProgressState private constructor(
                     },
                     BlockPos.CODEC.optionalFieldOf("altar_pos").forGetter { Optional.ofNullable(it.altarPosition) },
                     Codec.BOOL.optionalFieldOf("grayscale_forced", false).forGetter(ColorProgressState::grayscaleForced),
+                    Codec.BOOL.optionalFieldOf("starter_altar_granted", false).forGetter(ColorProgressState::starterAltarGranted),
                 ).apply(instance, ::fromSerialized)
         }
 
@@ -162,6 +174,7 @@ class ColorProgressState private constructor(
             offered: List<OfferedItems>,
             altarPos: Optional<BlockPos>,
             grayscaleForced: Boolean,
+            starterAltarGranted: Boolean,
         ): ColorProgressState = ColorProgressState(
             EnumSet.copyOf(unlocked.ifEmpty { EnumSet.noneOf(DyeColor::class.java) }),
             offered.associateTo(mutableMapOf()) { entry -> entry.color to entry.itemIds.toMutableList() },
@@ -177,6 +190,7 @@ class ColorProgressState private constructor(
             },
             altarPos.orElse(null),
             grayscaleForced,
+            starterAltarGranted,
         )
     }
 }

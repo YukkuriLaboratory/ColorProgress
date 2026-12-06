@@ -14,6 +14,7 @@ import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.block.state.BlockBehaviour
 import net.yukulab.colorprogress.MOD_ID
 import net.yukulab.colorprogress.altar.AltarBlock
+import net.yukulab.colorprogress.altar.AltarBlockItem
 import net.yukulab.colorprogress.portal.ToriiPortalBlock
 
 object ModBlocks {
@@ -24,7 +25,8 @@ object ModBlocks {
     val ALTAR: Block = Blocks.register(
         altarKey,
         ::AltarBlock,
-        // Bedrock-like unbreakable; not craftable/lootable, placed via /colorprogress altar place
+        // Bedrock-like unbreakable; not craftable/lootable. One altar item is handed to the first player (StarterAltar);
+        // /colorprogress altar place remains for administrators.
         BlockBehaviour.Properties.ofLegacyCopy(Blocks.OBSIDIAN)
             .strength(-1.0F, 3600000.0F)
             .noLootTable(),
@@ -33,7 +35,7 @@ object ModBlocks {
     val ALTAR_ITEM: Item = Registry.register(
         BuiltInRegistries.ITEM,
         altarItemKey,
-        BlockItem(ALTAR, Item.Properties().setId(altarItemKey).useBlockDescriptionPrefix()),
+        AltarBlockItem(ALTAR as AltarBlock, Item.Properties().setId(altarItemKey).useBlockDescriptionPrefix()),
     )
 
     private val portalId = Identifier.fromNamespaceAndPath(MOD_ID, "torii_portal")
