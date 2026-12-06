@@ -64,7 +64,7 @@ class BossSummonCountGameTest {
             BossPhase.GREEN,
             count = 5,
             expected = 14,
-            phaseMultipliers = ModConfig.GontaroBoss.PhaseSummonMultipliers(green = 1.5),
+            phaseMultipliers = unitMultipliers(green = 1.5),
         ) { entities ->
             check(entities.count { it.type == EntityTypes.ZOMBIE } == 7)
             check(entities.count { it.type == EntityTypes.BOGGED } == 7)
@@ -74,7 +74,7 @@ class BossSummonCountGameTest {
             BossPhase.WHITE,
             count = 5,
             expected = 10,
-            phaseMultipliers = ModConfig.GontaroBoss.PhaseSummonMultipliers(green = 1.5),
+            phaseMultipliers = unitMultipliers(green = 1.5),
         ) { entities ->
             check(entities.count { it.type == EntityTypes.SKELETON } == 5)
             check(entities.count { it.type == EntityTypes.GHAST } == 5)
@@ -85,7 +85,7 @@ class BossSummonCountGameTest {
             BossPhase.MAGENTA,
             count = 4,
             expected = 12,
-            phaseMultipliers = ModConfig.GontaroBoss.PhaseSummonMultipliers(magenta = 0.5),
+            phaseMultipliers = unitMultipliers(magenta = 0.5),
         ) { entities ->
             check(entities.count { it.type == EntityTypes.SHULKER } == 2)
             check(entities.count { it.type == EntityTypes.ENDERMITE } == 10)
@@ -96,7 +96,7 @@ class BossSummonCountGameTest {
             BossPhase.BROWN,
             count = 4,
             expected = 2,
-            phaseMultipliers = ModConfig.GontaroBoss.PhaseSummonMultipliers(brown = 0.1),
+            phaseMultipliers = unitMultipliers(brown = 0.1),
         ) { entities ->
             check(entities.count { it.type == EntityTypes.RAVAGER } == 1)
             check(entities.count { it.type == EntityTypes.PILLAGER } == 1)
@@ -112,7 +112,7 @@ class BossSummonCountGameTest {
             BossPhase.GRAY,
             count = 5,
             expected = 6,
-            phaseMultipliers = ModConfig.GontaroBoss.PhaseSummonMultipliers(gray = 0.5),
+            phaseMultipliers = unitMultipliers(gray = 0.5),
         ) { entities ->
             val camels = entities.filter { it.type == EntityTypes.CAMEL_HUSK }
             val husks = entities.filter { it.type == EntityTypes.HUSK }
@@ -137,7 +137,7 @@ class BossSummonCountGameTest {
             BossPhase.GRAY,
             count = 5,
             expected = 21,
-            phaseMultipliers = ModConfig.GontaroBoss.PhaseSummonMultipliers(gray = 1.5),
+            phaseMultipliers = unitMultipliers(gray = 1.5),
         ) { entities ->
             check(entities.count { it.type == EntityTypes.CAMEL_HUSK } == 7)
             check(entities.count { it.type == EntityTypes.HUSK } == 7 && entities.count { it.type == EntityTypes.PARCHED } == 7)
@@ -154,7 +154,7 @@ class BossSummonCountGameTest {
             count = 4,
             expected = 39,
             guardianMultiplier = 1.5,
-            phaseMultipliers = ModConfig.GontaroBoss.PhaseSummonMultipliers(orange = 1.5),
+            phaseMultipliers = unitMultipliers(orange = 1.5),
         ) { entities ->
             check(entities.count { it.type == EntityTypes.GUARDIAN } == 9)
             check(entities.count { it.type == EntityTypes.PUFFERFISH } == 30)
@@ -168,7 +168,7 @@ class BossSummonCountGameTest {
 
     @GameTest
     fun tntFloodIgnoresPhaseMultipliers(helper: GameTestHelper) = helper.whenBossArenaReady {
-        val everything = ModConfig.GontaroBoss.PhaseSummonMultipliers(
+        val everything = unitMultipliers(
             white = 10.0, orange = 10.0, magenta = 10.0, light_blue = 10.0, yellow = 10.0, lime = 10.0, pink = 10.0, gray = 10.0,
             light_gray = 10.0, cyan = 10.0, purple = 10.0, blue = 10.0, brown = 10.0, green = 10.0, black = 10.0,
         )
@@ -307,13 +307,34 @@ class BossSummonCountGameTest {
         helper.succeed()
     }
 
+    /** Every phase at 1.0 unless named: these cases state their own multipliers instead of the release default of 4.0. */
+    private fun unitMultipliers(
+        white: Double = 1.0,
+        orange: Double = 1.0,
+        magenta: Double = 1.0,
+        light_blue: Double = 1.0,
+        yellow: Double = 1.0,
+        lime: Double = 1.0,
+        pink: Double = 1.0,
+        gray: Double = 1.0,
+        light_gray: Double = 1.0,
+        cyan: Double = 1.0,
+        purple: Double = 1.0,
+        blue: Double = 1.0,
+        brown: Double = 1.0,
+        green: Double = 1.0,
+        black: Double = 1.0,
+    ) = ModConfig.GontaroBoss.PhaseSummonMultipliers(
+        white, orange, magenta, light_blue, yellow, lime, pink, gray, light_gray, cyan, purple, blue, brown, green, black,
+    )
+
     private fun verifySummons(
         helper: GameTestHelper,
         phase: BossPhase,
         count: Int,
         expected: Int,
         guardianMultiplier: Double = 1.0,
-        phaseMultipliers: ModConfig.GontaroBoss.PhaseSummonMultipliers = ModConfig.GontaroBoss.PhaseSummonMultipliers(),
+        phaseMultipliers: ModConfig.GontaroBoss.PhaseSummonMultipliers = unitMultipliers(),
         verify: (List<Entity>) -> Unit,
     ) {
         val arena = requireNotNull(helper.level.server.getLevel(ModBossDimension.KEY))

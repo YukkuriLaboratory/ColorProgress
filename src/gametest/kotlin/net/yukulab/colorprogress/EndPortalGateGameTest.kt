@@ -25,10 +25,14 @@ class EndPortalGateGameTest {
         val previousUnlocked = state.unlocked.toSet()
         val restrictions = AutoConfig.getConfigHolder(ModConfig::class.java).config.restrictions
         val previousEndPortal = restrictions.endPortal
+        val previousBlockInteraction = restrictions.blockInteraction
         val player = helper.makeMockServerPlayerInLevel()
         player.setGameMode(GameType.SURVIVAL)
         try {
             restrictions.endPortal = true
+            // The eye is a lime item: with block interaction restricted it would be refused by that gate regardless of the
+            // end portal toggle, so only the end portal gate is under test here.
+            restrictions.blockInteraction = false
             state.removeUnlocked(DyeColor.LIME)
 
             val lockedPos = BlockPos(1, 1, 1)
@@ -64,6 +68,7 @@ class EndPortalGateGameTest {
             helper.succeed()
         } finally {
             restrictions.endPortal = previousEndPortal
+            restrictions.blockInteraction = previousBlockInteraction
             DyeColor.entries.forEach(state::removeUnlocked)
             previousUnlocked.forEach(state::unlock)
         }
