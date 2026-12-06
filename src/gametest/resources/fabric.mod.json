@@ -64,6 +64,8 @@
 			"net.yukulab.colorprogress.ConfigScreenClientGameTest",
 			"net.yukulab.colorprogress.GontaroBreathClientGameTest",
 			"net.yukulab.colorprogress.BossSkyClientGameTest",
+			"net.yukulab.colorprogress.SkyColorClientGameTest",
+			"net.yukulab.colorprogress.MobColorClientGameTest",
 			"net.yukulab.colorprogress.BossTransitionClientGameTest",
 			"net.yukulab.colorprogress.LavaColorClientGameTest",
 			"net.yukulab.colorprogress.SoulFireColorClientGameTest",

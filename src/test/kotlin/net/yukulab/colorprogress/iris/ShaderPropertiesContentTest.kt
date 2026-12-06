@@ -54,10 +54,7 @@ class ShaderPropertiesContentTest {
     @Test
     fun `block file partitions identifiers when rendered from the registry`() {
         // Given
-        val vines = listOf("cave_vines", "cave_vines_plant").map(Identifier::withDefaultNamespace).toSet()
-        val expected = (expectedBlockEntries().keys - vines).map(Identifier::toString).toSet() +
-            vines.flatMap { listOf("$it:berries=true", "$it:berries=false") } +
-            "colorprogress:altar"
+        val expected = expectedBlockEntries().keys.map(Identifier::toString).toSet() + "colorprogress:altar"
         // When
         val content = renderBlockPropertiesFile()
         // Then
@@ -88,7 +85,7 @@ class ShaderPropertiesContentTest {
     fun `default block item override is included in both shader property files`() {
         // Given
         val soulCampfire = Identifier.withDefaultNamespace("soul_campfire")
-        assertEquals(DyeColor.GRAY, ColorLookup.resolveSource(soulCampfire).color)
+        assertEquals(DyeColor.LIGHT_BLUE, ColorLookup.resolveSource(soulCampfire).color)
         ColorOverrides.set(soulCampfire, DyeColor.GREEN, directory.resolve("overrides.toml"))
         try {
             // When
@@ -118,7 +115,7 @@ class ShaderPropertiesContentTest {
     }
 
     @Test
-    fun `glow berry vines are split by berries state in the block file`() {
+    fun `glow berry vines are one plain orange entry in the block file`() {
         // Given
         assertTrue(ColorOverrides.entries().isEmpty())
         // When
@@ -127,14 +124,13 @@ class ShaderPropertiesContentTest {
         // Then
         fun lineOf(entry: String) = lines.single { it.startsWith("block.") && entry in it.substringAfter('=').split(' ') }
         for (vine in listOf("minecraft:cave_vines", "minecraft:cave_vines_plant")) {
-            assertTrue(lineOf("$vine:berries=true").startsWith("block.${colorId(DyeColor.ORANGE)}="), vine)
-            assertTrue(lineOf("$vine:berries=false").startsWith("block.${colorId(DyeColor.LIME)}="), vine)
-            assertTrue(lines.none { vine in it.substringAfter('=').split(' ') }, "$vine has no plain entry")
+            assertTrue(lineOf(vine).startsWith("block.${colorId(DyeColor.ORANGE)}="), vine)
+            assertTrue(lines.none { "$vine:berries" in it }, "$vine has no berries split")
         }
     }
 
     @Test
-    fun `block-only identifiers are assignable and an override replaces the berries split`() {
+    fun `block-only identifiers are assignable and an override replaces the curated color`() {
         // Given
         val path = directory.resolve("overrides.toml")
         val vinesPlant = Identifier.withDefaultNamespace("cave_vines_plant")
@@ -154,7 +150,7 @@ class ShaderPropertiesContentTest {
             assertTrue(onLine(DyeColor.PURPLE, "$vinesPlant"))
             assertTrue(lines.none { "$vinesPlant:berries" in it })
             assertTrue(onLine(DyeColor.RED, "$tallSeagrass"))
-            assertTrue(onLine(DyeColor.ORANGE, "minecraft:cave_vines:berries=true"))
+            assertTrue(onLine(DyeColor.ORANGE, "minecraft:cave_vines"))
         } finally {
             ColorOverrides.applySynced(emptyMap())
             ColorLookup.invalidateCache()
@@ -175,11 +171,11 @@ class ShaderPropertiesContentTest {
             assertTrue(BuiltInRegistries.ENTITY_TYPE.containsKey(boat), "$boat is an entity type")
             assertEquals(ColorLookup.colorOf(BuiltInRegistries.ITEM.getValue(boat)), actual[boat], "$boat")
         }
-        assertEquals(DyeColor.BROWN, actual[Identifier.withDefaultNamespace("birch_boat")])
-        assertEquals(DyeColor.GREEN, actual[Identifier.withDefaultNamespace("bamboo_raft")])
+        assertEquals(DyeColor.YELLOW, actual[Identifier.withDefaultNamespace("birch_boat")])
+        assertEquals(DyeColor.YELLOW, actual[Identifier.withDefaultNamespace("bamboo_raft")])
         assertTrue(
             content.lineSequence().any {
-                it.startsWith("entity.${entityColorId(DyeColor.BROWN)}=") && it.contains("minecraft:birch_boat")
+                it.startsWith("entity.${entityColorId(DyeColor.YELLOW)}=") && it.contains("minecraft:birch_boat")
             },
         )
         assertTrue(content.lines().contains("entity.30003=minecraft:chicken"))
@@ -204,7 +200,7 @@ class ShaderPropertiesContentTest {
             assertEquals(ColorLookup.colorOf(BuiltInRegistries.ITEM.getValue(boat)), actual[boat], "$boat")
         }
         val poplarBoat = Identifier.withDefaultNamespace("poplar_boat")
-        assertEquals(ColorSource.Kind.DEFAULT, ColorLookup.resolveSource(poplarBoat).kind)
+        assertEquals(ColorSource.Kind.CURATED, ColorLookup.resolveSource(poplarBoat).kind)
         assertEquals(DyeColor.GRAY, actual[poplarBoat])
         assertTrue(
             content.lineSequence().any {
@@ -214,7 +210,8 @@ class ShaderPropertiesContentTest {
         )
         val identifiers = content.lines().filter { it.startsWith("entity.4") }.flatMap { it.substringAfter('=').split(' ') }
         assertEquals(
-            boatItems.map(Identifier::toString).toSet() + EntityColorBindings.wholeEntity.keys.map(Identifier::toString),
+            boatItems.map(Identifier::toString).toSet() + EntityColorBindings.wholeEntity.keys.map(Identifier::toString) +
+                EntityColorBindings.fixedColorEntities.keys.map(Identifier::toString),
             identifiers.toSet(),
         )
     }
@@ -241,23 +238,23 @@ class ShaderPropertiesContentTest {
     fun `boat entity override follows the boat item override`() {
         // Given
         val birchBoat = Identifier.withDefaultNamespace("birch_boat")
-        assertEquals(DyeColor.BROWN, boatEntityPropertyEntries()[birchBoat])
-        ColorOverrides.set(birchBoat, DyeColor.YELLOW, directory.resolve("overrides.toml"))
+        assertEquals(DyeColor.YELLOW, boatEntityPropertyEntries()[birchBoat])
+        ColorOverrides.set(birchBoat, DyeColor.PURPLE, directory.resolve("overrides.toml"))
         try {
             // When
             val entries = boatEntityPropertyEntries()
             val content = renderEntityPropertiesFile()
             // Then
-            assertEquals(DyeColor.YELLOW, entries[birchBoat])
-            assertEquals(DyeColor.BROWN, entries[Identifier.withDefaultNamespace("birch_chest_boat")])
+            assertEquals(DyeColor.PURPLE, entries[birchBoat])
+            assertEquals(DyeColor.YELLOW, entries[Identifier.withDefaultNamespace("birch_chest_boat")])
             assertTrue(
                 content.lineSequence().any {
-                    it.startsWith("entity.${entityColorId(DyeColor.YELLOW)}=") && it.contains(birchBoat.toString())
+                    it.startsWith("entity.${entityColorId(DyeColor.PURPLE)}=") && it.contains(birchBoat.toString())
                 },
             )
             assertTrue(
                 content.lineSequence().none {
-                    it.startsWith("entity.${entityColorId(DyeColor.BROWN)}=") &&
+                    it.startsWith("entity.${entityColorId(DyeColor.YELLOW)}=") &&
                         it.substringAfter('=').split(' ').contains(birchBoat.toString())
                 },
             )
