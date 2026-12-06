@@ -225,7 +225,7 @@ object BossFightController {
                 state.fightActive = false
                 state.defeatedOnce = true
                 clearSummons(arena, state)
-                if (wasFirstDefeat) rewardFirstVictory(arena, state, boss)
+                rewardVictory(arena, state, firstVictory = wasFirstDefeat)
                 boss.discard()
             } else {
                 state.transitionStartTick = now(arena.server)
@@ -237,8 +237,11 @@ object BossFightController {
         return true
     }
 
-    private fun rewardFirstVictory(arena: ServerLevel, state: BossFightState, boss: GontaroEntity) {
+    /** Every victory leaves a brush; only the first one also opens the return gate, which stays for the rematches. */
+    private fun rewardVictory(arena: ServerLevel, state: BossFightState, firstVictory: Boolean) {
         brush(arena)?.discard()
+        // Rewards that were picked up or burnt since an earlier victory are no longer worth a reference.
+        tracked.entries.removeIf { (_, spawn) -> spawn.reward && spawn.entity.isRemoved }
         // The return gate opens the same way as the entry gate it mirrors; derive that from the live
         // entry structure (fallback NORTH when the entry gate was destroyed or is single-block).
         val entryFacing = state.entryPortalPos?.let { entry ->
@@ -250,6 +253,7 @@ object BossFightController {
         val brushItem = ItemEntity(arena, drop.x, drop.y, drop.z, ItemStack(ModItems.COLOR_BRUSH), 0.0, 0.0, 0.0)
         brushItem.setDefaultPickUpDelay()
         if (arena.addFreshEntity(brushItem)) tracked[brushItem.uuid] = TrackedSpawn(brushItem, now(arena.server), reward = true)
+        if (!firstVictory) return
         val exit = ToriiStructure.RETURN_ANCHOR
         if (ToriiStructure.place(arena, exit, entryFacing)) {
             state.exitPortalPos = exit
