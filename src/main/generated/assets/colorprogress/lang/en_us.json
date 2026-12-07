@@ -36,6 +36,7 @@
   "entity.colorprogress.gontaro_breath": "Gontaro's Breath",
   "entity.colorprogress.gontaro_breath_cloud": "Gontaro's Breath",
   "item.colorprogress.color_brush": "Color Brush",
+  "itemGroup.colorprogress.main": "ColorProgress",
   "message.colorprogress.accepted_potion": "%s offering accepted: %s/%s (%s)",
   "message.colorprogress.accepted_progress": "%s offering accepted: %s/%s",
   "message.colorprogress.already_offered": "This item type has already been offered for %s.",

@@ -36,6 +36,7 @@
   "entity.colorprogress.gontaro_breath": "ゴンたろうのブレス",
   "entity.colorprogress.gontaro_breath_cloud": "ゴンたろうのブレス",
   "item.colorprogress.color_brush": "色彩の筆",
+  "itemGroup.colorprogress.main": "ColorProgress",
   "message.colorprogress.accepted_potion": "%sへの供物を受け取りました: %s/%s（%s）",
   "message.colorprogress.accepted_progress": "%sへの供物を受け取りました: %s/%s",
   "message.colorprogress.already_offered": "この種類は%sへの供物としてすでに捧げられています。",

@@ -26,6 +26,7 @@ internal val langEntries = listOf(
         "Unable to save color assignments. See the server log.",
         "色の設定を保存できませんでした。サーバーログを確認してください。",
     ),
+    LangEntry("itemGroup.colorprogress.main", "ColorProgress", "ColorProgress"),
     LangEntry("block.colorprogress.altar", "Color Shrine", "色彩の社"),
     LangEntry("block.colorprogress.torii_portal", "Torii Portal", "鳥居ポータル"),
     LangEntry("container.colorprogress.altar", "Color Shrine", "色彩の社"),
