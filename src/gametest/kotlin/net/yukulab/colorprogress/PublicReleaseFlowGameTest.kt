@@ -17,6 +17,7 @@ import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 import net.minecraft.world.level.GameType
 import net.minecraft.world.level.Level
+import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.dimension.DimensionType
 import net.minecraft.world.level.storage.LevelResource
@@ -262,6 +263,122 @@ class PublicReleaseFlowGameTest {
             level.setBlockAndUpdate(placed, Blocks.AIR.defaultBlockState())
             level.setBlockAndUpdate(floor, Blocks.AIR.defaultBlockState())
             level.setBlockAndUpdate(other, Blocks.AIR.defaultBlockState())
+        }
+        helper.succeed()
+    }
+
+    @GameTest
+    fun recoveredAltarCanBePlacedOfferedAtAndChased(helper: GameTestHelper) {
+        val server = helper.level.server
+        val level = helper.level
+        withFreshWorld(server) { progress, boss ->
+            val player = survivor(helper)
+            check(altars(player) == 1) { "The first player receives the starter altar" }
+            player.inventory.clearContent()
+            player.setPos(Vec3.atBottomCenterOf(helper.absolutePos(BlockPos(1, 2, 4))))
+            player.yRot = 0f
+            val floorA = helper.absolutePos(BlockPos(1, 1, 1))
+            val floorB = helper.absolutePos(BlockPos(3, 1, 1))
+            val spotA = floorA.above()
+            val spotB = floorB.above()
+            val before = level.allEntities.filterIsInstance<ItemEntity>().map { it.uuid }.toSet()
+            val volume = ToriiStructure.volumePositions(spotB, Direction.NORTH).filter(level::isInWorldBounds)
+            val previous = (volume + listOf(floorA, floorB, spotA, spotB)).distinct().associateWith(level::getBlockState)
+            fun place(floor: BlockPos): Boolean {
+                level.setBlockAndUpdate(floor, Blocks.STONE.defaultBlockState())
+                val stack = player.getItemInHand(InteractionHand.MAIN_HAND)
+                return player.gameMode.useItemOn(
+                    player,
+                    level,
+                    stack,
+                    InteractionHand.MAIN_HAND,
+                    BlockHitResult(Vec3.atCenterOf(floor), Direction.UP, floor, false),
+                ).consumesAction()
+            }
+
+            try {
+                // The starter altar goes down, receives an offering and is then picked up again by hand.
+                player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack(ModBlocks.ALTAR_ITEM))
+                check(place(floorA) && progress.altarPos == spotA)
+                val altarA = level.getBlockEntity(spotA) as AltarBlockEntity
+                altarA.container.setItem(
+                    0,
+                    ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace("white_wool"))),
+                )
+                check(AltarMenu(31, player.inventory, altarA).clickMenuButton(player, 0))
+                check(progress.offered.isNotEmpty())
+                val history = Triple(
+                    progress.offered.mapValues { it.value.toList() },
+                    progress.offeredNames.mapValues { (_, names) -> names.toMap() },
+                    progress.unlocked.toSet(),
+                )
+                val counts = progress.counts()
+
+                val mark = level.allEntities.filterIsInstance<ItemEntity>().map { it.uuid }.toSet()
+                check(player.gameMode.destroyBlock(spotA)) { "A bare hand must break the altar" }
+                check(level.getBlockState(spotA).isAir && progress.altarPos == null)
+                val drops = level.allEntities.filterIsInstance<ItemEntity>().filter { it.uuid !in mark }
+                check(drops.size == 1 && drops.single().item.`is`(ModBlocks.ALTAR_ITEM) && drops.single().item.count == 1) {
+                    "Exactly the one altar item drops: $drops"
+                }
+                val recovered = drops.single().item.copy()
+                drops.single().discard()
+                check(
+                    Triple(
+                        progress.offered.mapValues {
+                            it.value.toList()
+                        },
+                        progress.offeredNames.mapValues { (_, n) -> n.toMap() },
+                        progress.unlocked.toSet(),
+                    ) ==
+                        history,
+                ) {
+                    "Breaking the altar must not touch the offering history"
+                }
+                check(progress.counts() == counts && progress.starterAltarGranted)
+
+                // The recovered item is placed somewhere else; the world now has exactly that one altar.
+                player.setItemInHand(InteractionHand.MAIN_HAND, recovered)
+                check(place(floorB) && level.getBlockState(spotB).`is`(ModBlocks.ALTAR)) {
+                    "The recovered altar must be placeable elsewhere"
+                }
+                check(progress.altarPos == spotB && !level.getBlockState(spotA).`is`(ModBlocks.ALTAR))
+                check(history.first == progress.offered.mapValues { it.value.toList() } && counts == progress.counts())
+                ServerPlayConnectionEvents.JOIN.invoker().onPlayReady(player.connection, ServerPlayNetworking.getSender(player), server)
+                check(altars(player) == 0) { "Rejoining must not hand out another altar" }
+                val newcomer = survivor(helper)
+                check(altars(newcomer) == 0) { "A newcomer gets no second altar" }
+
+                // Offerings keep working at the new spot; the fox leaving does not unregister it.
+                val altarB = level.getBlockEntity(spotB) as AltarBlockEntity
+                altarB.container.setItem(0, ItemStack(Items.SNOW_BLOCK))
+                check(AltarMenu(32, player.inventory, altarB).clickMenuButton(player, 0))
+                check(progress.offered.values.sumOf { it.size } == 2) { "The second offering is recorded: ${progress.offered}" }
+                val altarState = level.getBlockState(spotB)
+                level.setBlock(spotB, altarState.setValue(AltarBlock.FOX, false), Block.UPDATE_ALL)
+                check(progress.altarPos == spotB && level.getBlockEntity(spotB) is AltarBlockEntity) { "A state update is not a removal" }
+
+                // Chasing from the new spot builds the gate there, for free, and ends altar placement.
+                boss.bossContentUnlocked = true
+                val facing = level.getBlockState(spotB).getValue(AltarBlock.FACING)
+                player.setPos(Vec3.atBottomCenterOf(spotB.relative(facing)))
+                player.openMenu(level.getBlockEntity(spotB) as AltarBlockEntity)
+                val menu = player.containerMenu as AltarMenu
+                val beforeChase = level.allEntities.filterIsInstance<ItemEntity>().map { it.uuid }.toSet()
+                check(menu.clickMenuButton(player, 1)) { "Chase must work from the relocated altar" }
+                check(ToriiStructure.hasPortal(level, spotB, facing)) { "Six portal blocks open in its facing" }
+                check(boss.entryPortalPos == spotB && progress.altarPos == null)
+                val gateDrops = level.allEntities.filterIsInstance<ItemEntity>().filter { it.uuid !in beforeChase }
+                check(gateDrops.none { it.item.`is`(ModBlocks.ALTAR_ITEM) }) { "The gate replaces the altar without leaving an altar item" }
+                check(AltarBlockItem.rejection(level, spotA, Direction.NORTH) == "already_placed") {
+                    "No altar can be placed once the gate stands"
+                }
+                println("Recovered altar evidence: 1 drop, relocated A=$spotA -> B=$spotB, history kept, gate at B")
+            } finally {
+                player.closeContainer()
+                previous.forEach { (pos, state) -> level.setBlock(pos, state, Block.UPDATE_ALL or Block.UPDATE_KNOWN_SHAPE) }
+                level.allEntities.filterIsInstance<ItemEntity>().filter { it.uuid !in before }.toList().forEach { it.discard() }
+            }
         }
         helper.succeed()
     }

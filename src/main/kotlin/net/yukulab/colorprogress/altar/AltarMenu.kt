@@ -14,6 +14,7 @@ import net.minecraft.world.entity.player.Player
 import net.minecraft.world.inventory.AbstractContainerMenu
 import net.minecraft.world.inventory.Slot
 import net.minecraft.world.item.ItemStack
+import net.minecraft.world.level.Level
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
@@ -51,8 +52,7 @@ class AltarMenu(containerId: Int, playerInventory: Inventory, private val blockE
 
     override fun stillValid(player: Player): Boolean {
         val altar = blockEntity ?: return player.level().isClientSide
-        return !altar.isRemoved && altar.level === player.level() && player.level().getBlockEntity(altar.blockPos) === altar &&
-            player.level().getBlockState(altar.blockPos).`is`(ModBlocks.ALTAR) && player.isWithinBlockInteractionRange(altar.blockPos, 4.0)
+        return isLive(altar, player.level()) && player.isWithinBlockInteractionRange(altar.blockPos, 4.0)
     }
 
     override fun removed(player: Player) {
@@ -64,6 +64,8 @@ class AltarMenu(containerId: Int, playerInventory: Inventory, private val blockE
         if (player !is ServerPlayer) return false
         if (buttonId == CHASE_BUTTON) return chase(player)
         if (buttonId != OFFER_BUTTON) return false
+        // A screen kept open past the altar's removal must not consume anything.
+        if (blockEntity?.let { isLive(it, player.level()) } == false) return false
         val stack = input.getItem(INPUT_SLOT)
         if (stack.isEmpty) return true
 
@@ -166,7 +168,7 @@ class AltarMenu(containerId: Int, playerInventory: Inventory, private val blockE
         val placement = ToriiStructure.prepare(level, anchor, facing) ?: return reject("blocked")
         val dropsBefore = level.allEntities.filterIsInstance<ItemEntity>().map { it.uuid }.toSet()
         // Closing each live menu returns its cursor stack; replacing the BE itself drops its input exactly once.
-        server.playerList.players.filter { (it.containerMenu as? AltarMenu)?.blockEntity === altar }.forEach { it.closeContainer() }
+        closeViewers(server, altar)
         if (!placement.place()) return reject("blocked")
         val volumePos = ToriiStructure.volumePositions(anchor, facing)
         val volume = AABB(
@@ -211,6 +213,14 @@ class AltarMenu(containerId: Int, playerInventory: Inventory, private val blockE
     }
 
     companion object {
+        private fun isLive(altar: AltarBlockEntity, level: Level): Boolean = !altar.isRemoved && altar.level === level &&
+            level.getBlockEntity(altar.blockPos) === altar && level.getBlockState(altar.blockPos).`is`(ModBlocks.ALTAR)
+
+        /** Closes every altar screen open on [altar]; each viewer's cursor stack goes back to that viewer. */
+        fun closeViewers(server: MinecraftServer, altar: AltarBlockEntity) {
+            server.playerList.players.filter { (it.containerMenu as? AltarMenu)?.blockEntity === altar }.forEach { it.closeContainer() }
+        }
+
         private const val INPUT_SLOT = 0
         private const val PLAYER_INVENTORY_START = 1
         private const val OFFER_BUTTON = 0

@@ -1,17 +1,18 @@
 package net.yukulab.colorprogress.registry
 
-import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents
 import net.minecraft.core.Registry
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.core.registries.Registries
 import net.minecraft.resources.Identifier
 import net.minecraft.resources.ResourceKey
 import net.minecraft.world.item.BlockItem
-import net.minecraft.world.item.CreativeModeTabs
 import net.minecraft.world.item.Item
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.block.state.BlockBehaviour
+import net.minecraft.world.level.block.state.properties.NoteBlockInstrument
+import net.minecraft.world.level.material.MapColor
+import net.minecraft.world.level.material.PushReaction
 import net.yukulab.colorprogress.MOD_ID
 import net.yukulab.colorprogress.altar.AltarBlock
 import net.yukulab.colorprogress.altar.AltarBlockItem
@@ -25,11 +26,15 @@ object ModBlocks {
     val ALTAR: Block = Blocks.register(
         altarKey,
         ::AltarBlock,
-        // Bedrock-like unbreakable; not craftable/lootable. One altar item is handed to the first player (StarterAltar);
-        // /colorprogress altar place remains for administrators.
-        BlockBehaviour.Properties.ofLegacyCopy(Blocks.OBSIDIAN)
-            .strength(-1.0F, 3600000.0F)
-            .noLootTable(),
+        // Gravel-hard (breakable by hand) and dropping itself through data/colorprogress/loot_table/blocks/altar.json;
+        // not craftable. One altar item is handed to the first player (StarterAltar);
+        // /colorprogress altar place remains for administrators. The map color, sound instrument and immovability keep
+        // the previous obsidian-derived look; pistons never move it.
+        BlockBehaviour.Properties.of()
+            .mapColor(MapColor.COLOR_BLACK)
+            .instrument(NoteBlockInstrument.BASEDRUM)
+            .pushReaction(PushReaction.IMMOVEABLE)
+            .strength(0.6F, 0.6F),
     )
 
     val ALTAR_ITEM: Item = Registry.register(
@@ -54,9 +59,6 @@ object ModBlocks {
         BlockItem(TORII_PORTAL, Item.Properties().setId(portalItemKey).useBlockDescriptionPrefix()),
     )
 
-    fun init() {
-        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS).register { entries ->
-            entries.accept(TORII_PORTAL_ITEM)
-        }
-    }
+    /** Forces the registrations above; the torii portal item is deliberately in no creative tab. */
+    fun init() = Unit
 }
