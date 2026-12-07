@@ -2,17 +2,20 @@ package net.yukulab.colorprogress.altar
 
 import net.minecraft.core.BlockPos
 import net.minecraft.network.chat.Component
+import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.Containers
 import net.minecraft.world.SimpleContainer
 import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.inventory.AbstractContainerMenu
 import net.minecraft.world.item.ItemStack
+import net.minecraft.world.level.Level
 import net.minecraft.world.level.block.entity.BlockEntity
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.level.storage.ValueInput
 import net.minecraft.world.level.storage.ValueOutput
 import net.yukulab.colorprogress.registry.ModBlockEntities
+import net.yukulab.colorprogress.state.ColorProgressState
 
 class AltarBlockEntity(position: BlockPos, state: BlockState) :
     BlockEntity(ModBlockEntities.ALTAR, position, state),
@@ -30,7 +33,15 @@ class AltarBlockEntity(position: BlockPos, state: BlockState) :
         AltarMenu(containerId, inventory, this)
 
     override fun preRemoveSideEffects(pos: BlockPos, state: BlockState) {
-        level?.let { currentLevel -> Containers.dropContents(currentLevel, pos, container) }
+        val currentLevel = level ?: return
+        if (currentLevel is ServerLevel) {
+            AltarMenu.closeViewers(currentLevel.server, this)
+            if (currentLevel.dimension() == Level.OVERWORLD) {
+                val progress = ColorProgressState.get(currentLevel.server)
+                if (progress.altarPos == pos) progress.setAltarPos(null)
+            }
+        }
+        Containers.dropContents(currentLevel, pos, container)
     }
 
     override fun loadAdditional(input: ValueInput) {

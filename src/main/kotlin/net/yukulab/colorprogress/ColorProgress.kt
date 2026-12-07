@@ -11,6 +11,7 @@ import net.yukulab.colorprogress.command.DevelopmentCommands
 import net.yukulab.colorprogress.network.PayloadRegistry
 import net.yukulab.colorprogress.registry.ModBlockEntities
 import net.yukulab.colorprogress.registry.ModBlocks
+import net.yukulab.colorprogress.registry.ModCreativeTabs
 import net.yukulab.colorprogress.registry.ModEntities
 import net.yukulab.colorprogress.registry.ModItems
 import net.yukulab.colorprogress.registry.ModMenus
@@ -27,6 +28,7 @@ object ColorProgress : ModInitializer {
         RestrictionHooks.touch()
         ModBlocks.init()
         ModItems.init()
+        ModCreativeTabs.init()
         ModBlockEntities.init()
         ModEntities.init()
         ModMenus.init()
