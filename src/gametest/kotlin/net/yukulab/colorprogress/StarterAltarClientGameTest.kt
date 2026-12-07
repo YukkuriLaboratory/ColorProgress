@@ -3,7 +3,10 @@ package net.yukulab.colorprogress
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext
+import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.TitleScreen
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
+import net.minecraft.client.gui.screens.inventory.InventoryScreen
 import net.minecraft.world.item.ItemStack
 import net.yukulab.colorprogress.registry.ModBlocks
 import net.yukulab.colorprogress.state.ColorProgressState
@@ -18,13 +21,19 @@ import java.awt.image.BufferedImage
 /**
  * The two things a person sees when they start a new singleplayer world: the one starter altar is in their inventory
  * the moment they are in the world (nothing is placed or given by the test), and the altar item is drawn with its real
- * model, in the hotbar and in the hand, instead of the purple-black missing model.
+ * model, in the hotbar, in the inventory screen and in the hand, instead of the purple-black missing model.
  *
  * The world is created the way a player does it (the default new world), the handout is the real JOIN handler, and the
  * pixels are judged with the Iris shaders off and on (every color unlocked, so the grayscale cannot hide a missing
  * texture).
  */
 class StarterAltarClientGameTest : FabricClientGameTest {
+    private companion object {
+        const val HOTBAR_SLOT_0_MENU_INDEX = 36
+        const val MIN_TORII_ICON_PIXELS = 8
+        const val MIN_TORII_HAND_PIXELS = 1000
+    }
+
     private val failures = mutableListOf<String>()
 
     override fun runTest(context: ClientGameTestContext) {
@@ -108,31 +117,62 @@ class StarterAltarClientGameTest : FabricClientGameTest {
 
     private fun isMissingTexture(color: Rgb) = color.red > 180 && color.blue > 180 && color.green < 70
 
+    // The red of the altar's torii: a reddish pixel that neither the missing model (magenta and black) nor a black icon has.
+    private fun isToriiRed(color: Rgb) = color.red >= 50 && color.red - color.green >= 25 && color.red - color.blue >= 25
+
+    private fun slotRect(context: ClientGameTestContext, slotIndex: Int): IntArray = context.computeOnClient(
+        FailableFunction { client ->
+            val screen = client.gui.screen() as InventoryScreen
+            var owner: Class<*> = screen.javaClass
+            while (owner != AbstractContainerScreen::class.java) owner = owner.superclass
+            val left = owner.getDeclaredField("leftPos").apply { isAccessible = true }.getInt(screen)
+            val top = owner.getDeclaredField("topPos").apply { isAccessible = true }.getInt(screen)
+            val slot = screen.menu.getSlot(slotIndex)
+            intArrayOf(left + slot.x, top + slot.y)
+        },
+    )
+
     private fun altarIsDrawn(context: ClientGameTestContext, world: TestSingleplayerContext, shadersOn: Boolean) {
         val label = if (shadersOn) "shaders-on" else "shaders-off"
         setShaderState(context, 0xFFFF, enableShaders = shadersOn)
         setAltarInHand(context, world, present = true)
         val with = readScreenshot(takeScreenshot(context, "starter-altar-$label-held"))
+
+        // The inventory screen with the altar in the first hotbar slot (menu slot 36), then the same screen without it.
+        context.setScreen { InventoryScreen(checkNotNull(Minecraft.getInstance().player)) }
+        context.waitForScreen(InventoryScreen::class.java)
+        context.waitTicks(5)
+        val (slotX, slotY) = slotRect(context, HOTBAR_SLOT_0_MENU_INDEX)
+        val inventoryWith = readScreenshot(takeScreenshot(context, "starter-altar-$label-inventory"))
         setAltarInHand(context, world, present = false)
+        val inventoryWithout = readScreenshot(takeScreenshot(context, "starter-altar-$label-inventory-empty"))
+        context.setScreen { null }
+        context.waitForScreen(null)
+        context.waitTicks(5)
         val without = readScreenshot(takeScreenshot(context, "starter-altar-$label-empty"))
 
         val iconLeft = with.width / 2 - 91 + 3
         val iconTop = with.height - 19
         val icon = changedPixels(with, without, iconLeft until iconLeft + 16, iconTop until iconTop + 16)
         val hand = changedPixels(with, without, with.width / 2 until with.width, with.height / 2 until with.height)
-        val evidence = "$label hotbar icon changed=${icon.changed}/256 missingColor=${icon.missing} sample=${icon.sample}; " +
-            "hand changed=${hand.changed} missingColor=${hand.missing} sample=${hand.sample} (window ${with.width}x${with.height})"
+        val slot = changedPixels(inventoryWith, inventoryWithout, slotX until slotX + 16, slotY until slotY + 16)
+        val evidence = "$label hotbar icon changed=${icon.changed}/256 missingColor=${icon.missing} toriiRed=${icon.torii} " +
+            "sample=${icon.sample}; hand changed=${hand.changed} missingColor=${hand.missing} toriiRed=${hand.torii} " +
+            "sample=${hand.sample}; inventory slot at ($slotX,$slotY) changed=${slot.changed}/256 missingColor=${slot.missing} " +
+            "toriiRed=${slot.torii} sample=${slot.sample} (window ${with.width}x${with.height})"
         println("ColorProgress starter altar pixel evidence: $evidence")
-        if (icon.changed < 50 || icon.missing > 0 || hand.changed < 2000 || hand.missing > 0) {
-            failures += "altar item pixels: $evidence"
-        }
+        val drawn = icon.changed >= 50 && icon.missing == 0 && icon.torii >= MIN_TORII_ICON_PIXELS &&
+            hand.changed >= 2000 && hand.missing == 0 && hand.torii >= MIN_TORII_HAND_PIXELS &&
+            slot.changed >= 50 && slot.missing == 0 && slot.torii >= MIN_TORII_ICON_PIXELS
+        if (!drawn) failures += "altar item pixels: $evidence"
     }
 
-    private class Pixels(val changed: Int, val missing: Int, val sample: String)
+    private class Pixels(val changed: Int, val missing: Int, val torii: Int, val sample: String)
 
     private fun changedPixels(with: BufferedImage, without: BufferedImage, xs: IntRange, ys: IntRange): Pixels {
         var changed = 0
         var missing = 0
+        var torii = 0
         val colors = mutableMapOf<Rgb, Int>()
         for (y in ys) {
             for (x in xs) {
@@ -140,11 +180,12 @@ class StarterAltarClientGameTest : FabricClientGameTest {
                 if (a.maxChannelDifference(Rgb.fromArgb(without.getRGB(x, y))) > 12) {
                     changed++
                     colors.merge(a, 1, Int::plus)
+                    if (isToriiRed(a)) torii++
                 }
                 if (isMissingTexture(a)) missing++
             }
         }
         val dominant = colors.maxByOrNull { it.value }
-        return Pixels(changed, missing, dominant?.let { "dominant ${it.key} x${it.value}" } ?: "none")
+        return Pixels(changed, missing, torii, dominant?.let { "dominant ${it.key} x${it.value}" } ?: "none")
     }
 }
