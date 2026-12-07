@@ -101,8 +101,4 @@ With a shader pack Iris draws an end portal / end gateway as one `end_portal.png
 - **Not reproduced**: the fog term of the vanilla shader, and the vanilla animation phase (it runs on the world time, the pack's on `frameTimeCounter / 1200`: the same speed, its own phase).
 - **Not covered**: the end sky, the gateway beam and the portal/gateway particles (they keep the HSV guess), and any renderer other than Iris 1.11.6 (Iris 1.11.7 and ImmediatelyFast are untested).
 
-See [translucent pixel evidence](../../translucent-compositing-report.md) for RED-to-GREEN water/glass sky cases and classified-object regression coverage.
-
-GUI item icons (inventory, hotbar, containers) do not go through this ID classification; they use a separate metadata path. See `../../gui-item-metadata.md`.
-
-See `../../b1-grayscale-research.md` for evidence, API details, and the per-part mob feasibility assessment.
+GUI item icons (inventory, hotbar, containers) do not go through this ID classification; they use a separate metadata path.

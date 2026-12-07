@@ -12,7 +12,6 @@ object GontaroBossBar {
 
     // The provided ornament is 39 rows tall, with rope and hanging tassels in rows 7..38.
     // The opaque gauge covers texture rows 10..14 at the rope's centre; no transparency edits are needed.
-    // See docs/dev/gontaro-boss-bar-art.md.
     private const val DECORATION_HEIGHT = 39
     private const val DECORATION_X_OFFSET = 37
     private const val DECORATION_Y_OFFSET = 2
