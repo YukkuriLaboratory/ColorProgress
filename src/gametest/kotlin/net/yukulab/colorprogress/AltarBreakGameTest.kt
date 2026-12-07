@@ -42,9 +42,14 @@ class AltarBreakGameTest {
         val boss = BossFightState()
         storage.set(ColorProgressState.TYPE, progress)
         storage.set(BossFightState.TYPE, boss)
+        val playersBefore = server.playerList.players.map { it.uuid }.toSet()
         try {
             return block(progress, boss)
         } finally {
+            server.playerList.players.toList().filter { it.uuid !in playersBefore }.forEach {
+                it.closeContainer()
+                server.playerList.remove(it)
+            }
             storage.set(ColorProgressState.TYPE, progress0)
             storage.set(BossFightState.TYPE, boss0)
             progress0.setDirty()

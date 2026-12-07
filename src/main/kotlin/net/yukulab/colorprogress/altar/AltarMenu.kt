@@ -65,7 +65,8 @@ class AltarMenu(containerId: Int, playerInventory: Inventory, private val blockE
         if (buttonId == CHASE_BUTTON) return chase(player)
         if (buttonId != OFFER_BUTTON) return false
         // A screen kept open past the altar's removal must not consume anything.
-        if (blockEntity?.let { isLive(it, player.level()) } == false) return false
+        val altar = blockEntity
+        if (altar == null || !isLive(altar, player.level())) return false
         val stack = input.getItem(INPUT_SLOT)
         if (stack.isEmpty) return true
 
