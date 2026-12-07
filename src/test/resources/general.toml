@@ -1,0 +1,62 @@
+bossColors = ["minecraft:evorker=gray", "minecraft:piglin_brute=yellow", "minecraft:elder_guardian=cyan", "minecraft:warden=green", "minecraft:wither=black", "minecraft:ender_dragon=purple"]
+craftingExemptRecipes = []
+autoDeployShaderpack = true
+
+[gontaro]
+forcedPhaseTicks = 24000
+breathIntervalTicks = 100
+breathStopTicks = 200
+breathStopCooldownTicks = 200
+maxHealth = 640
+summonCount = 4
+guardianSummonMultiplier = 1.0
+
+[gontaro.phaseSummonMultipliers]
+white = 4.0
+orange = 4.0
+magenta = 4.0
+light_blue = 4.0
+yellow = 4.0
+lime = 4.0
+pink = 4.0
+gray = 4.0
+light_gray = 4.0
+cyan = 4.0
+purple = 4.0
+blue = 4.0
+brown = 4.0
+green = 4.0
+black = 4.0
+
+[requiredTypesPerColor]
+white = 25
+orange = 45
+magenta = 18
+light_blue = 15
+yellow = 40
+lime = 20
+pink = 25
+gray = 25
+light_gray = 15
+cyan = 20
+purple = 15
+blue = 10
+brown = 25
+green = 40
+red = 35
+black = 25
+
+[restrictions]
+crafting = true
+blockInteraction = true
+tool = true
+attack = true
+consumeUse = true
+equip = true
+fuel = true
+enchant = true
+trade = true
+piglin = true
+bossDamage = true
+endPortal = false
+netherPortal = false

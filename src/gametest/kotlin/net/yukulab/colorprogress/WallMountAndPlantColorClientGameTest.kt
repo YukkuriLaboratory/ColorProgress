@@ -253,14 +253,14 @@ class WallMountAndPlantColorClientGameTest : FabricClientGameTest {
         for ((plant, color) in listOf(
             "kelp" to DyeColor.LIME,
             "weeping_vines" to DyeColor.RED,
-            "cave_vines" to DyeColor.LIME,
+            "cave_vines" to DyeColor.ORANGE,
             "twisting_vines" to DyeColor.CYAN,
             "big_dripleaf" to DyeColor.LIME,
         )) {
             add(Scene(plant, color, listOf(plant, "${plant}_${if (plant == "big_dripleaf") "stem" else "plant"}"), plant = true))
         }
-        // Fruiting glow-berry vines take the orange of glow berries, while bare ones (above) stay lime:
-        // unlocking LIME alone must leave the fruiting vine gray.
+        // Glow-berry vines are orange with or without berries (no berries split): fruiting vines too must stay gray
+        // when only the former bare-vine color LIME is unlocked.
         add(
             Scene(
                 "cave_vines_berries",

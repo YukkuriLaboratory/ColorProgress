@@ -21,6 +21,7 @@ import net.minecraft.world.level.storage.SavedDataStorage
 import net.yukulab.colorprogress.altar.AltarBlock
 import net.yukulab.colorprogress.altar.AltarBlockEntity
 import net.yukulab.colorprogress.altar.AltarMenu
+import net.yukulab.colorprogress.boss.BossFightState
 import net.yukulab.colorprogress.network.UnlockSync
 import net.yukulab.colorprogress.network.payload.UnlockStateS2CPayload
 import net.yukulab.colorprogress.registry.ModBlocks
@@ -78,7 +79,10 @@ class ProgressSyncGameTest {
         val offeredNames = state.offeredNames.mapValues { (_, names) -> names.toMap() }
         val forced = state.grayscaleForced
         val altarPos = state.altarPos
+        val boss = BossFightState.get(helper.level.server)
+        val bossUnlocked = boss.bossContentUnlocked
         try {
+            boss.bossContentUnlocked = false
             DyeColor.entries.forEach { color ->
                 state.removeUnlocked(color)
                 state.removeOffered(color)
@@ -106,6 +110,10 @@ class ProgressSyncGameTest {
             check(state.allColorsUnlocked())
             check(!helper.getBlockState(position).getValue(AltarBlock.FOX)) { "final unlock must remove the altar fox" }
             check(state.grayscaleForced) { "final altar unlock must force grayscale" }
+            check(boss.bossContentUnlocked) { "final altar unlock must open the boss content" }
+            check(state.unlockedMask() == (1 shl DyeColor.entries.size) - 1) {
+                "the true unlock mask stays complete while grayscale is forced"
+            }
         } finally {
             DyeColor.entries.forEach { color ->
                 state.removeUnlocked(color)
@@ -116,6 +124,7 @@ class ProgressSyncGameTest {
             state.setGrayscaleForced(forced)
             state.setAltarPos(altarPos)
             config.requiredTypesPerColor = requirements
+            boss.bossContentUnlocked = bossUnlocked
         }
         helper.succeed()
     }

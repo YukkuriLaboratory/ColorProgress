@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.core.particles.DustParticleOptions
 import net.minecraft.server.level.ServerLevel
+import net.minecraft.server.level.ServerPlayer
 import net.minecraft.util.RandomSource
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.InsideBlockEffectApplier
@@ -15,6 +16,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties
 import net.minecraft.world.level.block.state.properties.EnumProperty
 import net.minecraft.world.level.portal.TeleportTransition
 import net.minecraft.world.phys.Vec3
+import net.yukulab.colorprogress.boss.BossFightController
 import net.yukulab.colorprogress.boss.BossFightState
 import net.yukulab.colorprogress.bossdim.ModBossDimension
 
@@ -76,6 +78,11 @@ class ToriiPortalBlock(properties: Properties) : Block(properties) {
         ) ?: return
         if (entering && fight.entryPortalPos == null && transferred.level() === destination) {
             fight.entryPortalPos = pos
+        }
+        // Walking through the gate is what starts a fight: the first one and every rematch. Nothing but the gate matters
+        // (no brush, no earlier victory); a fight that is already running is left alone by start().
+        if (entering && transferred is ServerPlayer && transferred.level() === destination) {
+            BossFightController.start(level.server)
         }
     }
 

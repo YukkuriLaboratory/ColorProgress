@@ -74,14 +74,14 @@ class ColorLookupTest {
     }
 
     @Test
-    fun `glow berry vines take orange only while bearing berries unless overridden`() {
+    fun `glow berry vines are orange with or without berries unless overridden`() {
         val path = directory.resolve("color-assignments.toml")
         ColorOverrides.load(path) { true }
         try {
             for (block in listOf(Blocks.CAVE_VINES, Blocks.CAVE_VINES_PLANT)) {
                 val bare = block.defaultBlockState().setValue(CaveVines.BERRIES, false)
                 val fruiting = block.defaultBlockState().setValue(CaveVines.BERRIES, true)
-                assertEquals(DyeColor.LIME, ColorLookup.colorOf(bare), "$block bare")
+                assertEquals(DyeColor.ORANGE, ColorLookup.colorOf(bare), "$block bare")
                 assertEquals(DyeColor.ORANGE, ColorLookup.colorOf(fruiting), "$block fruiting")
                 ColorOverrides.set(BuiltInRegistries.BLOCK.getKey(block), DyeColor.PURPLE, path)
                 ColorLookup.invalidateCache()
@@ -266,8 +266,8 @@ class ColorLookupTest {
         assertEquals(DyeColor.PINK, ColorLookup.colorOf(Blocks.CHERRY_LEAVES.defaultBlockState()))
         assertEquals(DyeColor.PINK, ColorLookup.colorOf(Blocks.CHERRY_SAPLING.defaultBlockState()))
         assertEquals(DyeColor.PINK, ColorLookup.colorOf(Blocks.POTTED_CHERRY_SAPLING.defaultBlockState()))
-        assertEquals(DyeColor.BROWN, ColorLookup.colorOf(Items.CHERRY_LOG))
-        assertEquals(DyeColor.BROWN, ColorLookup.colorOf(Items.CHERRY_PLANKS))
+        assertEquals(DyeColor.PINK, ColorLookup.colorOf(Items.CHERRY_LOG))
+        assertEquals(DyeColor.PINK, ColorLookup.colorOf(Items.CHERRY_PLANKS))
     }
 
     @Test

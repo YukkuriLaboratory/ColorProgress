@@ -16,7 +16,7 @@ class ModConfigRequiredTypesTest {
         config.requiredTypesPerColor.light_blue = 3
 
         DyeColor.entries.forEach { color ->
-            assertEquals(if (color == DyeColor.LIGHT_BLUE) 3 else 16, config.requiredTypesFor(color))
+            assertEquals(if (color == DyeColor.LIGHT_BLUE) 3 else DEFAULT_REQUIRED.getValue(color), config.requiredTypesFor(color))
         }
     }
 
@@ -44,17 +44,22 @@ class ModConfigRequiredTypesTest {
             serializer.serialize(ModConfig())
             val toml = Files.readString(path)
             assertTrue(toml.contains("[requiredTypesPerColor]"))
-            assertTrue(toml.contains("white = 16"))
+            assertTrue(toml.contains("white = 25"))
             val defaults = serializer.deserialize()
-            DyeColor.entries.forEach { assertEquals(16, defaults.requiredTypesFor(it)) }
+            DyeColor.entries.forEach { assertEquals(DEFAULT_REQUIRED.getValue(it), defaults.requiredTypesFor(it)) }
 
             Files.writeString(path, "[requiredTypesPerColor]\nwhite = 2\n")
             val legacy = serializer.deserialize()
             DyeColor.entries.forEach { color ->
-                assertEquals(if (color == DyeColor.WHITE) 2 else 16, legacy.requiredTypesFor(color))
+                assertEquals(if (color == DyeColor.WHITE) 2 else DEFAULT_REQUIRED.getValue(color), legacy.requiredTypesFor(color))
             }
         } finally {
             if (previous == null) Files.deleteIfExists(path) else Files.write(path, previous)
         }
+    }
+
+    private companion object {
+        // white to black, the order of DyeColor
+        val DEFAULT_REQUIRED = DyeColor.entries.zip(listOf(25, 45, 18, 15, 40, 20, 25, 25, 15, 20, 15, 10, 25, 40, 35, 25)).toMap()
     }
 }

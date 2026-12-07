@@ -5,6 +5,9 @@
 	"name": "ColorProgress Test",
 	"environment": "*",
 	"entrypoints": {
+		"main": [
+			"net.yukulab.colorprogress.GameTestBaseline"
+		],
 		"fabric-gametest": [
 			"net.yukulab.colorprogress.BossFightGameTest",
 			"net.yukulab.colorprogress.BossTransitionSoundGameTest",
@@ -43,7 +46,8 @@
 			"net.yukulab.colorprogress.BossSummonTargetingGameTest",
 			"net.yukulab.colorprogress.ToriiStructureLoadGameTest",
 			"net.yukulab.colorprogress.ToriiStructureGameTest",
-			"net.yukulab.colorprogress.GontaroBrushGameTest"
+			"net.yukulab.colorprogress.GontaroBrushGameTest",
+			"net.yukulab.colorprogress.PublicReleaseFlowGameTest"
 		],
 		"fabric-client-gametest": [
 			"net.yukulab.colorprogress.EntityBlockColorClientGameTest",
@@ -64,6 +68,8 @@
 			"net.yukulab.colorprogress.ConfigScreenClientGameTest",
 			"net.yukulab.colorprogress.GontaroBreathClientGameTest",
 			"net.yukulab.colorprogress.BossSkyClientGameTest",
+			"net.yukulab.colorprogress.SkyColorClientGameTest",
+			"net.yukulab.colorprogress.MobColorClientGameTest",
 			"net.yukulab.colorprogress.BossTransitionClientGameTest",
 			"net.yukulab.colorprogress.LavaColorClientGameTest",
 			"net.yukulab.colorprogress.SoulFireColorClientGameTest",
@@ -97,7 +103,8 @@
 			"net.yukulab.colorprogress.GrayscaleFreezeClientGameTest",
 			"net.yukulab.colorprogress.BoatColorClientGameTest",
 			"net.yukulab.colorprogress.GuiPlayerEquipmentColorClientGameTest",
-			"net.yukulab.colorprogress.EntityColorBindingClientGameTest"
+			"net.yukulab.colorprogress.EntityColorBindingClientGameTest",
+			"net.yukulab.colorprogress.PublicReleaseFlowClientGameTest"
 		]
 	},
 	"depends": {

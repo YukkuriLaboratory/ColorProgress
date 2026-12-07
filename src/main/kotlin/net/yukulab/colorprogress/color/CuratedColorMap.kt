@@ -254,9 +254,6 @@ object CuratedColorMap {
         curated(DyeColor.LIME, "copper_wall_torch")
         curated(DyeColor.LIME, "kelp")
         curated(DyeColor.LIME, "kelp_plant")
-        // Bare glow-berry vines; fruiting ones take the orange of glow berries through CuratedStateColors.
-        curated(DyeColor.LIME, "cave_vines")
-        curated(DyeColor.LIME, "cave_vines_plant")
         // Seagrass and dripleaves read as the bright green of kelp, not the dark green of ferns.
         curated(DyeColor.LIME, "seagrass")
         curated(DyeColor.LIME, "tall_seagrass")
@@ -460,6 +457,9 @@ object CuratedColorMap {
         curated(DyeColor.YELLOW, "light_weighted_pressure_plate")
         curated(DyeColor.YELLOW, "scaffolding")
         curated(DyeColor.YELLOW, "ochre_froglight")
+
+        // The public-release assignments replace any base entry of the same id and add the rest.
+        putAll(PublicColorAssignments.entries)
     }
 
     operator fun get(id: Identifier): DyeColor? = colors[id]
@@ -475,21 +475,14 @@ object CuratedColorMap {
 
 /**
  * Curated colors that depend on a block state property, consulted before the block's plain curated color.
- * A fruiting glow-berry vine shows mostly berries and takes their orange, while a bare vine keeps the plant's lime.
- * An override of the block identifier replaces every state, and items never reach this table.
+ * No block needs one at present: `cave_vines` and `cave_vines_plant` take orange with or without berries, so
+ * trading, rendering and `color query` agree. The mechanism stays for a future split; an override of the block
+ * identifier replaces every state, and items never reach this table.
  */
 object CuratedStateColors {
     data class Variant(val property: String, val value: String, val color: DyeColor)
 
-    private val glowBerryVines = listOf(
-        Variant("berries", "true", DyeColor.ORANGE),
-        Variant("berries", "false", DyeColor.LIME),
-    )
-
-    val variants: Map<Identifier, List<Variant>> = mapOf(
-        Identifier.fromNamespaceAndPath("minecraft", "cave_vines") to glowBerryVines,
-        Identifier.fromNamespaceAndPath("minecraft", "cave_vines_plant") to glowBerryVines,
-    )
+    val variants: Map<Identifier, List<Variant>> = emptyMap()
 
     operator fun get(id: Identifier, state: BlockState): DyeColor? {
         val variants = variants[id] ?: return null

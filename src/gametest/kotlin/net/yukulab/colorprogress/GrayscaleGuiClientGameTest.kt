@@ -74,7 +74,7 @@ class GrayscaleGuiClientGameTest : FabricClientGameTest {
             Triple("pink", Items.WOOL.pick(DyeColor.PINK), DyeColor.PINK to DyeColor.RED),
             Triple("blue", Items.WOOL.pick(DyeColor.BLUE), DyeColor.BLUE to DyeColor.LIGHT_BLUE),
             Triple("light-blue", Items.WOOL.pick(DyeColor.LIGHT_BLUE), DyeColor.LIGHT_BLUE to DyeColor.BLUE),
-            Triple("pale-oak", Items.PALE_OAK_LEAVES, DyeColor.GRAY to DyeColor.GREEN),
+            Triple("pale-oak", Items.PALE_OAK_LEAVES, DyeColor.LIGHT_GRAY to DyeColor.GREEN),
         )
         val failures = mutableListOf<String>()
         for ((name, item, colors) in cases) {
@@ -99,7 +99,7 @@ class GrayscaleGuiClientGameTest : FabricClientGameTest {
             val restored = samples.count {
                 val after = Rgb.fromArgb(own.getRGB(it.x, it.y))
                 if (name == "pale-oak") {
-                    // Item pixels are decided by item category (GRAY unlocked -> passthrough).
+                    // Item pixels are decided by item category (LIGHT_GRAY unlocked -> passthrough).
                     maxOf(abs(after.red - it.before.red), abs(after.green - it.before.green), abs(after.blue - it.before.blue)) <= 2
                 } else {
                     after.channelSpread >= it.before.channelSpread * 0.8

@@ -26,6 +26,7 @@ import net.minecraft.world.level.block.Blocks
 import net.yukulab.colorprogress.color.ColorLookup
 import net.yukulab.colorprogress.color.ColorOverrides
 import net.yukulab.colorprogress.state.ColorProgressState
+import net.yukulab.colorprogress.support.BossContentGuard
 
 class ProcessingTakeGuardGameTest {
     @GameTest
@@ -279,6 +280,7 @@ class ProcessingTakeGuardGameTest {
 
     private fun withRestrictions(helper: GameTestHelper, test: (ColorProgressState, ModConfig.Restrictions) -> Unit) {
         val state = ColorProgressState.get(helper.level.server)
+        val bossGuard = BossContentGuard(helper.level.server)
         val previousUnlocked = state.unlocked.toSet()
         val restrictions = AutoConfig.getConfigHolder(ModConfig::class.java).config.restrictions
         val previousCrafting = restrictions.crafting
@@ -292,6 +294,7 @@ class ProcessingTakeGuardGameTest {
         } finally {
             DyeColor.entries.forEach(state::removeUnlocked)
             previousUnlocked.forEach(state::unlock)
+            bossGuard.restore()
             restrictions.crafting = previousCrafting
             restrictions.enchant = previousEnchant
         }

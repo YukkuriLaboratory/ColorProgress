@@ -165,7 +165,7 @@ class ColorBrushGameTest {
     }
 
     @GameTest
-    fun secondVictoryDoesNotRepeatRewards(helper: GameTestHelper) = encounter(helper) { arena, state ->
+    fun secondVictoryDropsAnotherBrushButNotAnotherPortal(helper: GameTestHelper) = encounter(helper) { arena, state ->
         win(arena, state)
         val first = brushes(arena)
         check(first.size == 1) { "First victory must establish one brush before replay" }
@@ -174,8 +174,10 @@ class ColorBrushGameTest {
         check(portals(arena) == gate)
         val structure = ToriiStructure.volumePositions(ToriiStructure.RETURN_ANCHOR).associateWith(arena::getBlockState)
         win(arena, state)
-        check(brushes(arena).map { it.uuid } == first.map { it.uuid }) { "Second victory must not drop another brush" }
-        check(brushes(arena).single().item.count == 1)
+        val both = brushes(arena)
+        check(both.size == 2 && both.all { it.item.count == 1 } && first.single().uuid in both.map { it.uuid }) {
+            "Every victory drops exactly one more brush and keeps the one nobody picked up: ${both.map { it.item.count }}"
+        }
         check(state.exitPortalPos == exit && portals(arena) == gate) { "Second victory must not place another portal" }
         check(structure.all { (pos, block) -> arena.getBlockState(pos) == block }) {
             "Second victory must preserve the entire return structure"
@@ -218,8 +220,9 @@ class ColorBrushGameTest {
             check(pig.isRemoved && returned.position() == Vec3.atBottomCenterOf(overworld.respawnData.pos()))
             check(returned.isOnPortalCooldown)
             win(arena, state)
-            check(brushes(arena).map { it.uuid } == rewards.map { it.uuid } && brushes(arena).single().item.count == 1) {
-                "A later victory must not duplicate the fallback reward"
+            val later = brushes(arena)
+            check(later.size == 2 && later.all { it.item.count == 1 } && rewards.single().uuid in later.map { it.uuid }) {
+                "A later victory adds exactly one brush and no second fallback portal: ${later.map { it.item.count }}"
             }
             check(state.exitPortalPos == anchor && portals(arena) == setOf(anchor))
         } finally {
@@ -265,9 +268,12 @@ class ColorBrushGameTest {
             check(result == InteractionResult.SUCCESS)
             val effect = helper.level.allEntities.filterIsInstance<ColorBrushEffectEntity>().single { it.uuid !in existing }
             check(effect.position() == player.position() && effect.getEffectAge() == 0)
-            check(progress.grayscaleForced && progress.unlockedMask() == maskBefore) {
-                "Using the brush must leave world color restoration under the host's control"
-            }
+            check(!progress.grayscaleForced) { "Using the brush must end the forced grayscale of the world" }
+            check(progress.unlockedMask() == maskBefore) { "Using the brush must not change the true unlock mask" }
+            // A second brush on a world that is already in color is still used up and changes nothing else.
+            val again = brush.use(helper.level, player, InteractionHand.MAIN_HAND)
+            check(again == InteractionResult.SUCCESS && stack.count == 0)
+            check(!progress.grayscaleForced && progress.unlockedMask() == maskBefore)
         } finally {
             progress.setGrayscaleForced(forcedBefore)
             helper.level.allEntities.filterIsInstance<ColorBrushEffectEntity>()

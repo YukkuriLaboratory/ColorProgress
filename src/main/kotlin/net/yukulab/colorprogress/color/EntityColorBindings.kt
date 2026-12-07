@@ -29,6 +29,16 @@ object EntityColorBindings {
     ).entries.associate { (entity, item) -> minecraft(entity) to minecraft(item) }
 
     /**
+     * Entity types drawn in one fixed dye whatever they look like (dyed shulkers, the sulfur cube): unlike the item-bound
+     * entities above, the color does not follow an item and no color assignment applies. Emitted into `entity.properties`.
+     * Blocks drawn inside such an entity keep their own judgement (see `SulfurCubeContainedBlockMixin`).
+     */
+    val fixedColorEntities: Map<Identifier, DyeColor> = linkedMapOf(
+        "shulker" to DyeColor.PURPLE,
+        "sulfur_cube" to DyeColor.YELLOW,
+    ).entries.associate { (entity, dye) -> minecraft(entity) to dye }
+
+    /**
      * Only the body model takes the bound item's color: the equipment, held items and framed contents render
      * with their own colors, so these entity ids are never put into `entity.properties`.
      */

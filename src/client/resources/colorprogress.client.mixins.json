@@ -26,7 +26,8 @@
 		"GuiEntityRendererMixin",
 		"EquipmentLayerRendererMixin",
 		"ArmorStandBodyColorMixin",
-		"ItemFrameBodyColorMixin"
+		"ItemFrameBodyColorMixin",
+		"SulfurCubeContainedBlockMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

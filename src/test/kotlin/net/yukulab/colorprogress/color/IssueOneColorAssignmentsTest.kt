@@ -75,7 +75,7 @@ class IssueOneColorAssignmentsTest {
             }
 
             plant("kelp", DyeColor.LIME)
-            plant("cave_vines", DyeColor.LIME)
+            plant("cave_vines", DyeColor.ORANGE)
             plant("weeping_vines", DyeColor.RED)
             plant("twisting_vines", DyeColor.CYAN)
             add(Assignment("seagrass", DyeColor.LIME, curated = true))

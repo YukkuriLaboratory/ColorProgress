@@ -72,7 +72,7 @@ class BossSummonSpawnerGroupSizeTest {
             val expected = when (phase) {
                 BossPhase.GREEN -> 2.0
                 BossPhase.ORANGE -> 3.0
-                else -> 1.0
+                else -> if (phase == BossPhase.RED) 1.0 else 4.0
             }
             assertEquals(expected, multipliers.multiplierFor(phase.dye), "$phase")
         }
