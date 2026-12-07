@@ -91,8 +91,4 @@ The source defines have the `COLORPROGRESS_` prefix in GLSL. Framed block items 
 
 All three shared gbuffer fragments classify before compositing: IDs take precedence, and fragments without IDs use `lib/colorprogress_hsv_classify.glsl`. The HSV anchors and weights, including muted/warm red and blonde skin anchors, are unchanged. `final.fsh` only presents the composed color; it never classifies a mixture. `colortex1.r` retains the altar flag and `.g` records processed fragments, but final color no longer depends on blended flags. No third flag or extra render target is required. The flag buffer remains cleared to zero each frame.
 
-See [translucent pixel evidence](../../translucent-compositing-report.md) for RED-to-GREEN water/glass sky cases and classified-object regression coverage.
-
-GUI item icons (inventory, hotbar, containers) do not go through this ID classification; they use a separate metadata path. See `../../gui-item-metadata.md`.
-
-See `../../b1-grayscale-research.md` for evidence, API details, and the per-part mob feasibility assessment.
+GUI item icons (inventory, hotbar, containers) do not go through this ID classification; they use a separate metadata path.

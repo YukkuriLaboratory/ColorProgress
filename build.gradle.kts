@@ -234,7 +234,11 @@ java {
 tasks.jar {
     inputs.property("archivesName", project.base.archivesName)
 
+    // MIT for the code, CC BY-SA 4.0 for the images (textures and the mod icon).
     from("LICENSE") {
+        rename { "${it}_${inputs.properties["archivesName"]}" }
+    }
+    from("LICENSE-ASSETS") {
         rename { "${it}_${inputs.properties["archivesName"]}" }
     }
 }
