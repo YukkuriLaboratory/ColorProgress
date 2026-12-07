@@ -105,6 +105,7 @@
 			"net.yukulab.colorprogress.GuiPlayerEquipmentColorClientGameTest",
 			"net.yukulab.colorprogress.EntityColorBindingClientGameTest",
 			"net.yukulab.colorprogress.PublicReleaseFlowClientGameTest",
+			"net.yukulab.colorprogress.StarterAltarClientGameTest",
 			"net.yukulab.colorprogress.EndPortalColorClientGameTest"
 		]
 	},
