@@ -103,7 +103,8 @@
 			"net.yukulab.colorprogress.GrayscaleFreezeClientGameTest",
 			"net.yukulab.colorprogress.BoatColorClientGameTest",
 			"net.yukulab.colorprogress.GuiPlayerEquipmentColorClientGameTest",
-			"net.yukulab.colorprogress.EntityColorBindingClientGameTest"
+			"net.yukulab.colorprogress.EntityColorBindingClientGameTest",
+			"net.yukulab.colorprogress.PublicReleaseFlowClientGameTest"
 		]
 	},
 	"depends": {
