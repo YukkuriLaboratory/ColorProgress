@@ -104,7 +104,8 @@
 			"net.yukulab.colorprogress.BoatColorClientGameTest",
 			"net.yukulab.colorprogress.GuiPlayerEquipmentColorClientGameTest",
 			"net.yukulab.colorprogress.EntityColorBindingClientGameTest",
-			"net.yukulab.colorprogress.PublicReleaseFlowClientGameTest"
+			"net.yukulab.colorprogress.PublicReleaseFlowClientGameTest",
+			"net.yukulab.colorprogress.StarterAltarClientGameTest"
 		]
 	},
 	"depends": {
