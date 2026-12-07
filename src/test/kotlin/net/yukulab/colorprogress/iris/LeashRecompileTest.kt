@@ -68,7 +68,7 @@ class LeashRecompileTest {
     @Test
     fun `no compiled leash or an unchanged color never requests a reload`() {
         // Given
-        assign(DyeColor.BROWN)
+        assign(DyeColor.LIME)
         assertFalse(ShaderPropertiesHook.leashIsStale(), "nothing compiled yet")
         compileLeash()
         // Then

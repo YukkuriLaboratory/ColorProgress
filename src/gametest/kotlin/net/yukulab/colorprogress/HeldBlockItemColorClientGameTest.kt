@@ -82,7 +82,7 @@ class HeldBlockItemColorClientGameTest : FabricClientGameTest {
                 val brushSanity = capture(context, singleplayer, ModItems.COLOR_BRUSH, "held-brush-sanity")
 
                 setShaderState(context, 0, enableShaders = true)
-                setOverride(context, singleplayer) { ColorOverrides.set(seedsId, DyeColor.LIME) }
+                setOverride(context, singleplayer) { ColorOverrides.set(seedsId, DyeColor.PINK) }
                 val resolved = context.computeOnClient(
                     FailableFunction {
                         "wheat_seeds=${ColorLookup.colorOf(Items.WHEAT_SEEDS)}, " +
@@ -97,11 +97,11 @@ class HeldBlockItemColorClientGameTest : FabricClientGameTest {
                 val seedsLocked = shot(context, "held-seeds-locked")
                 applyMask(context, 1 shl DyeColor.YELLOW.ordinal)
                 val seedsYellow = shot(context, "held-seeds-yellow")
-                applyMask(context, 1 shl DyeColor.LIME.ordinal)
-                val seedsLime = shot(context, "held-seeds-lime")
+                applyMask(context, 1 shl DyeColor.PINK.ordinal)
+                val seedsPink = shot(context, "held-seeds-pink")
                 failures += evaluate("seeds-locked", seedsSanity, seedsLocked, expectColored = false)
                 failures += evaluate("seeds-yellow(block color)", seedsSanity, seedsYellow, expectColored = false)
-                failures += evaluate("seeds-lime(item override)", seedsSanity, seedsLime, expectColored = true)
+                failures += evaluate("seeds-pink(item override)", seedsSanity, seedsPink, expectColored = true)
 
                 equip(context, singleplayer, Items.SWEET_BERRIES)
                 applyMask(context, 1 shl DyeColor.GREEN.ordinal)

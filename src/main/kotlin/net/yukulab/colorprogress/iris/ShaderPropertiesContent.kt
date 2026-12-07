@@ -37,9 +37,13 @@ fun boatEntityPropertyEntries(): Map<Identifier, DyeColor> = BuiltInRegistries.I
     .filter { BuiltInRegistries.ITEM.getValue(it) is BoatItem && BuiltInRegistries.ENTITY_TYPE.containsKey(it) }
     .associateWith { ColorLookup.resolveSource(it).color }
 
-/** Boats plus every whole-entity binding: each takes the resolved color of its bound item, gray default included. */
+/**
+ * Boats plus every whole-entity binding (each takes the resolved color of its bound item, gray default included) and the
+ * entity types fixed to one dye.
+ */
 fun entityPropertyEntries(): Map<Identifier, DyeColor> = boatEntityPropertyEntries() +
-    EntityColorBindings.wholeEntity.mapValues { (_, item) -> ColorLookup.resolveSource(item).color }
+    EntityColorBindings.wholeEntity.mapValues { (_, item) -> ColorLookup.resolveSource(item).color } +
+    EntityColorBindings.fixedColorEntities
 
 /**
  * Blocks whose curated color depends on a state property, as Iris block-state entries keyed by their block.

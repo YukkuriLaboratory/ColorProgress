@@ -28,6 +28,26 @@ class ColorProgressStateTest {
     }
 
     @Test
+    fun `the starter altar flag is saved and a save without it reads as not granted`() {
+        val state = ColorProgressState()
+        assertFalse(state.starterAltarGranted)
+        val untouched = ColorProgressState.CODEC.encodeStart(NbtOps.INSTANCE, state).getOrThrow()
+        assertFalse(ColorProgressState.CODEC.parse(NbtOps.INSTANCE, untouched).getOrThrow().starterAltarGranted)
+        val legacy = (untouched as CompoundTag).copy().also { it.remove("starter_altar_granted") }
+        assertFalse(ColorProgressState.CODEC.parse(NbtOps.INSTANCE, legacy).getOrThrow().starterAltarGranted)
+
+        state.setDirty(false)
+        state.markStarterAltarGranted()
+        assertTrue(state.isDirty)
+        state.setDirty(false)
+        state.markStarterAltarGranted()
+        assertFalse(state.isDirty, "marking again changes nothing")
+
+        val encoded = ColorProgressState.CODEC.encodeStart(NbtOps.INSTANCE, state).getOrThrow()
+        assertTrue(ColorProgressState.CODEC.parse(NbtOps.INSTANCE, encoded).getOrThrow().starterAltarGranted)
+    }
+
+    @Test
     fun `offered insertion order survives codec round trip`() {
         val state = ColorProgressState()
         val ids = listOf("snow_block", "white_wool", "quartz_block").map { Identifier.parse("minecraft:$it") }

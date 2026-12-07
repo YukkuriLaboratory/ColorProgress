@@ -12,9 +12,9 @@ import java.nio.file.Files
 
 class ModConfigPhaseSummonMultipliersTest {
     @Test
-    fun `every non-red color defaults to 1_0 and red has no field`() {
+    fun `every non-red color defaults to 4_0 and red has no field`() {
         val multipliers = ModConfig().gontaro.phaseSummonMultipliers
-        DyeColor.entries.forEach { assertEquals(1.0, multipliers.multiplierFor(it)) }
+        DyeColor.entries.forEach { assertEquals(defaultFor(it), multipliers.multiplierFor(it), "$it") }
         val fieldNames = ModConfig.GontaroBoss.PhaseSummonMultipliers::class.java.declaredFields.map { it.name }.toSet()
         assertEquals(DyeColor.entries.filter { it != DyeColor.RED }.map { it.getName() }.toSet(), fieldNames)
         assertFalse("red" in fieldNames)
@@ -27,7 +27,7 @@ class ModConfigPhaseSummonMultipliersTest {
             val field = ModConfig.GontaroBoss.PhaseSummonMultipliers::class.java.getDeclaredField(color.getName())
             field.isAccessible = true
             field.setDouble(multipliers, 2.5)
-            DyeColor.entries.forEach { assertEquals(if (it == color) 2.5 else 1.0, multipliers.multiplierFor(it), "$color/$it") }
+            DyeColor.entries.forEach { assertEquals(if (it == color) 2.5 else defaultFor(it), multipliers.multiplierFor(it), "$color/$it") }
         }
     }
 
@@ -55,7 +55,7 @@ class ModConfigPhaseSummonMultipliersTest {
             config.validatePostLoad()
             assertEquals(expected, config.gontaro.phaseSummonMultipliers.orange)
             assertEquals(expected, config.gontaro.phaseSummonMultipliers.black)
-            assertEquals(1.0, config.gontaro.phaseSummonMultipliers.white)
+            assertEquals(4.0, config.gontaro.phaseSummonMultipliers.white)
             assertEquals(7, config.gontaro.summonCount)
         }
     }
@@ -79,19 +79,21 @@ class ModConfigPhaseSummonMultipliersTest {
             assertTrue(section.none { it.startsWith("red") }, section.toString())
             val loaded = serializer.deserialize()
             assertEquals(2.5, loaded.gontaro.phaseSummonMultipliers.cyan)
-            assertEquals(1.0, loaded.gontaro.phaseSummonMultipliers.white)
+            assertEquals(4.0, loaded.gontaro.phaseSummonMultipliers.white)
 
             Files.writeString(path, "[gontaro]\nsummonCount = 9\n")
             val legacy = serializer.deserialize()
             assertEquals(9, legacy.gontaro.summonCount)
-            DyeColor.entries.forEach { assertEquals(1.0, legacy.gontaro.phaseSummonMultipliers.multiplierFor(it)) }
+            DyeColor.entries.forEach { assertEquals(defaultFor(it), legacy.gontaro.phaseSummonMultipliers.multiplierFor(it)) }
 
-            Files.writeString(path, "[gontaro.phaseSummonMultipliers]\nlime = 4.0\n")
+            Files.writeString(path, "[gontaro.phaseSummonMultipliers]\nlime = 2.0\n")
             val partial = serializer.deserialize()
-            assertEquals(4.0, partial.gontaro.phaseSummonMultipliers.lime)
-            assertEquals(1.0, partial.gontaro.phaseSummonMultipliers.pink)
+            assertEquals(2.0, partial.gontaro.phaseSummonMultipliers.lime)
+            assertEquals(4.0, partial.gontaro.phaseSummonMultipliers.pink)
         } finally {
             if (previous != null) Files.write(path, previous) else Files.deleteIfExists(path)
         }
     }
+
+    private fun defaultFor(color: DyeColor) = if (color == DyeColor.RED) 1.0 else 4.0
 }

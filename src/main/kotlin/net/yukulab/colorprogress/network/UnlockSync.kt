@@ -16,34 +16,22 @@ import net.yukulab.colorprogress.state.ColorProgressState
 object UnlockSync {
     fun send(player: ServerPlayer, mask: Int, counts: List<Int>) {
         val server = player.level().server
-        val state = ColorProgressState.get(server)
-        ServerPlayNetworking.send(
-            player,
-            UnlockStateS2CPayload(
-                mask,
-                counts,
-                requiredCounts(),
-                offered(state),
-                BossFightState.get(server).bossContentUnlocked,
-                state.grayscaleForced,
-                offeredNames(state),
-                offeredTints(state),
-            ),
-        )
+        ServerPlayNetworking.send(player, payload(server, ColorProgressState.get(server), mask, counts))
     }
 
+    private fun payload(server: MinecraftServer, state: ColorProgressState, mask: Int, counts: List<Int>) = UnlockStateS2CPayload(
+        mask,
+        counts,
+        requiredCounts(),
+        offered(state),
+        BossFightState.get(server).bossContentUnlocked,
+        state.grayscaleForced,
+        offeredNames(state),
+        offeredTints(state),
+    )
+
     fun broadcast(server: MinecraftServer, mask: Int, counts: List<Int>) {
-        val state = ColorProgressState.get(server)
-        val payload = UnlockStateS2CPayload(
-            mask,
-            counts,
-            requiredCounts(),
-            offered(state),
-            BossFightState.get(server).bossContentUnlocked,
-            state.grayscaleForced,
-            offeredNames(state),
-            offeredTints(state),
-        )
+        val payload = payload(server, ColorProgressState.get(server), mask, counts)
         for (player in server.playerList.players) {
             ServerPlayNetworking.send(player, payload)
         }
@@ -52,9 +40,25 @@ object UnlockSync {
     fun init() {
         ServerPlayConnectionEvents.JOIN.register { handler, _, server ->
             ColorAssignmentSync.send(handler.player)
-            val state = ColorProgressState.get(server)
-            send(handler.player, state.unlockedMask(), state.counts())
+            ServerPlayNetworking.send(handler.player, joinPayload(server))
         }
+    }
+
+    /** The first state a joining client receives; an older save is completed before it is built. */
+    fun joinPayload(server: MinecraftServer): UnlockStateS2CPayload {
+        val state = ColorProgressState.get(server)
+        // An older save may hold every color without the boss content: open it before the first state reaches a client.
+        completeLegacyBossUnlock(server, state)
+        return payload(server, state, state.unlockedMask(), state.counts())
+    }
+
+    /**
+     * Saves written before the last offering opened the boss content itself can have all sixteen colors and a locked
+     * boss. Only the boss content is completed; the saved grayscale setting is left as it is.
+     */
+    fun completeLegacyBossUnlock(server: MinecraftServer, state: ColorProgressState) {
+        val boss = BossFightState.get(server)
+        if (state.allColorsUnlocked() && !boss.bossContentUnlocked) boss.bossContentUnlocked = true
     }
 
     private fun requiredCounts(): List<Int> {

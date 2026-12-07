@@ -37,12 +37,12 @@ class ModConfigBossColorsTest {
     fun `default boss colors cover all six spec bosses`() {
         assertEquals(
             listOf(
-                Identifier.parse("minecraft:wither") to DyeColor.BLACK,
-                Identifier.parse("minecraft:ender_dragon") to DyeColor.PURPLE,
                 Identifier.parse("minecraft:evoker") to DyeColor.GRAY,
                 Identifier.parse("minecraft:piglin_brute") to DyeColor.YELLOW,
                 Identifier.parse("minecraft:elder_guardian") to DyeColor.CYAN,
                 Identifier.parse("minecraft:warden") to DyeColor.GREEN,
+                Identifier.parse("minecraft:wither") to DyeColor.BLACK,
+                Identifier.parse("minecraft:ender_dragon") to DyeColor.PURPLE,
             ),
             ModConfig().bossColorEntries(),
         )

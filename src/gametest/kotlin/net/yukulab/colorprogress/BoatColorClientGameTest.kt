@@ -127,6 +127,9 @@ class BoatColorClientGameTest : FabricClientGameTest {
                         for (case in listOf(
                             Case("yellow", bit(DyeColor.YELLOW), overrideDye == DyeColor.YELLOW),
                             Case("brown", bit(DyeColor.BROWN), false),
+                            *listOfNotNull(
+                                overrideDye.takeIf { it != DyeColor.YELLOW }?.let { Case(it.getName(), bit(it), true) },
+                            ).toTypedArray(),
                         )) {
                             applyMask(context, case.mask)
                             failures += evaluate(
@@ -245,11 +248,11 @@ class BoatColorClientGameTest : FabricClientGameTest {
         fun bit(vararg dyes: DyeColor) = dyes.fold(0) { acc, dye -> acc or (1 shl dye.ordinal) }
 
         val FIXTURES = listOf(
-            Fixture("birch_boat", DyeColor.BROWN),
-            Fixture("bamboo_raft", DyeColor.GREEN),
-            // poplar_boat has no curated or classified color, so it only gets one through the gray default.
+            Fixture("birch_boat", DyeColor.YELLOW),
+            Fixture("bamboo_raft", DyeColor.YELLOW),
+            // poplar_boat is curated gray; the other boats follow the yellow of the owner's assignments.
             Fixture("poplar_boat", DyeColor.GRAY),
-            Fixture("birch_chest_boat", DyeColor.BROWN),
+            Fixture("birch_chest_boat", DyeColor.YELLOW),
         )
     }
 }

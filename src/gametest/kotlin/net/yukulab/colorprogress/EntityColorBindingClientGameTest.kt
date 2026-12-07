@@ -22,6 +22,7 @@ import net.minecraft.world.item.DyeColor
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.GameType
 import net.minecraft.world.level.block.Blocks
+import net.yukulab.colorprogress.color.ColorLookup
 import net.yukulab.colorprogress.color.ColorOverrides
 import net.yukulab.colorprogress.network.ColorAssignmentSync
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.Rgb
@@ -198,34 +199,46 @@ class EntityColorBindingClientGameTest : FabricClientGameTest {
                 }
             }
 
-            // Defaults: every bound item resolves to the gray default.
-            val defaults = view.targets.associateWith { DyeColor.GRAY }
-            for (mask in listOf(bit(DyeColor.GRAY), ALL_UNLOCKED and bit(DyeColor.GRAY).inv())) {
-                failures += evaluate(context, view, "default", mask, parts, defaults, shot)
+            // Defaults: every bound item resolves to its own curated color (no assignment is in place yet).
+            val defaults = view.targets.associateWith { ColorLookup.resolveSource(it.itemId).color }
+            // The assignments must differ from the default, or nothing would change and no reload would follow.
+            val dyeA = view.targets.associateWith { t -> listOf(t.dyeA, t.dyeB, DyeColor.PURPLE).first { it != defaults.getValue(t) } }
+            val dyeB = view.targets.associateWith { t ->
+                listOf(t.dyeB, t.dyeA, DyeColor.PURPLE, DyeColor.PINK).first { it != defaults.getValue(t) && it != dyeA.getValue(t) }
+            }
+            for (target in view.targets) {
+                val own = defaults.getValue(target)
+                for (mask in listOf(bit(own), ALL_UNLOCKED and bit(own).inv())) {
+                    failures += evaluate(context, view, "default", mask, parts, defaults, shot)
+                }
             }
 
             // Assignment A.
-            val assignmentA = view.targets.associateWith { it.dyeA }
+            val assignmentA = dyeA
             setOverrides(context, world, assignmentA.mapKeys { it.key.itemId }, setFrozen)
             for (target in view.targets) {
-                for (mask in listOf(bit(target.dyeA), ALL_UNLOCKED and bit(target.dyeA).inv())) {
+                for (mask in listOf(bit(dyeA.getValue(target)), ALL_UNLOCKED and bit(dyeA.getValue(target)).inv())) {
                     failures += evaluate(context, view, "A", mask, parts, assignmentA, shot)
                 }
             }
 
             // Assignment B replaces A: the old color must no longer restore the target.
-            val assignmentB = view.targets.associateWith { it.dyeB }
+            val assignmentB = dyeB
             setOverrides(context, world, assignmentB.mapKeys { it.key.itemId }, setFrozen)
             for (target in view.targets) {
-                for (mask in listOf(bit(target.dyeB), bit(target.dyeA))) {
+                for (mask in listOf(bit(dyeB.getValue(target)), bit(dyeA.getValue(target)))) {
                     failures += evaluate(context, view, "B", mask, parts, assignmentB, shot)
                 }
             }
 
-            // Removing the assignments hands the targets back to the gray default.
+            // Removing the assignments hands the targets back to their own default color.
             setOverrides(context, world, emptyMap(), setFrozen, view.targets.map { it.itemId })
-            failures += evaluate(context, view, "removed", bit(DyeColor.GRAY), parts, defaults, shot)
-            failures += evaluate(context, view, "removed", ALL_UNLOCKED and bit(DyeColor.GRAY).inv(), parts, defaults, shot)
+            for (target in view.targets) {
+                val own = defaults.getValue(target)
+                for (mask in listOf(bit(own), ALL_UNLOCKED and bit(own).inv())) {
+                    failures += evaluate(context, view, "removed", mask, parts, defaults, shot)
+                }
+            }
         } finally {
             setOverrides(context, world, emptyMap(), setFrozen, view.targets.map { it.itemId })
             setTicksFrozen(context, false, setFrozen)

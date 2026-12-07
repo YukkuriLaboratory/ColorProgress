@@ -27,6 +27,7 @@ import net.minecraft.world.level.block.entity.HopperBlockEntity
 import net.yukulab.colorprogress.color.ColorLookup
 import net.yukulab.colorprogress.color.ColorOverrides
 import net.yukulab.colorprogress.state.ColorProgressState
+import net.yukulab.colorprogress.support.BossContentGuard
 
 class ProcessingBlockRestrictionGameTest {
     @GameTest
@@ -297,6 +298,7 @@ class ProcessingBlockRestrictionGameTest {
 
     private fun withRestrictions(helper: GameTestHelper, action: (ColorProgressState, ModConfig) -> Unit) {
         val state = ColorProgressState.get(helper.level.server)
+        val bossGuard = BossContentGuard(helper.level.server)
         val unlocked = state.unlocked.toSet()
         val config = AutoConfig.getConfigHolder(ModConfig::class.java).config
         val crafting = config.restrictions.crafting
@@ -325,6 +327,7 @@ class ProcessingBlockRestrictionGameTest {
         } finally {
             DyeColor.entries.forEach(state::removeUnlocked)
             unlocked.forEach(state::unlock)
+            bossGuard.restore()
             config.restrictions.crafting = crafting
             config.restrictions.fuel = fuel
             config.craftingExemptRecipes = exemptions

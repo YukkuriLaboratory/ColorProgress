@@ -19,6 +19,7 @@ import net.minecraft.world.phys.Vec3
 import net.yukulab.colorprogress.altar.AltarBlock
 import net.yukulab.colorprogress.altar.AltarBlockEntity
 import net.yukulab.colorprogress.altar.AltarMenu
+import net.yukulab.colorprogress.boss.BossFightState
 import net.yukulab.colorprogress.color.ColorLookup
 import net.yukulab.colorprogress.registry.ModBlocks
 import net.yukulab.colorprogress.state.ColorProgressState
@@ -115,7 +116,12 @@ class AltarGameTest {
         val previousPos = state.altarPos
         val config = AutoConfig.getConfigHolder(ModConfig::class.java).config
         val saved = config.requiredTypesPerColor.copy()
+        val boss = BossFightState.get(server)
+        val previousBossUnlocked = boss.bossContentUnlocked
+        val previousForced = state.grayscaleForced
         try {
+            boss.bossContentUnlocked = false
+            state.setGrayscaleForced(false)
             DyeColor.entries.forEach {
                 state.removeUnlocked(it)
                 state.removeOffered(it)
@@ -142,6 +148,7 @@ class AltarGameTest {
                     "FOX must remain until the final color, then become false (color=$color)"
                 }
             }
+            check(boss.bossContentUnlocked && state.grayscaleForced) { "The final offering opens the boss content and forces grayscale" }
             val source = server.createCommandSourceStack().withLevel(helper.level)
             fun command(action: String, pos: BlockPos) = server.commands.performPrefixedCommand(
                 source,
@@ -168,6 +175,8 @@ class AltarGameTest {
             }
             previousUnlocked.forEach(state::unlock)
             previousOffered.forEach { (color, ids) -> ids.forEach { state.addOffered(color, it, previousOfferedNames[color]?.get(it)) } }
+            boss.bossContentUnlocked = previousBossUnlocked
+            state.setGrayscaleForced(previousForced)
             state.setAltarPos(previousPos)
             config.requiredTypesPerColor = saved
         }

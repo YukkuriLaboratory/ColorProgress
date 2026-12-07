@@ -103,6 +103,31 @@ public final class IrisEntityColorCompat {
 		}
 	}
 
+	/**
+	 * Clears the Iris entity id while a block model is submitted inside an entity of a fixed dye (the block a sulfur
+	 * cube swallowed): the block is then judged as if it stood alone, by its own color id or the HSV guess, and does
+	 * not take the dye of its carrier. The ids are handed back by {@link #end}.
+	 */
+	public static Saved beginStandaloneBlock() {
+		if (!isActive()) {
+			return null;
+		}
+		IrisAccess current = access;
+		Saved saved = null;
+		try {
+			saved = new Saved(new IdSnapshot(current.entity(), current.blockEntity(), current.item()), current, null);
+			saved.changed = true;
+			current.setEntity(0);
+			return saved;
+		} catch (Throwable throwable) {
+			disable("Unable to set the Iris entity id", throwable);
+			if (saved != null) {
+				restore(saved);
+			}
+			return null;
+		}
+	}
+
 	public static void end(Saved saved) {
 		if (saved != null) {
 			restore(saved);

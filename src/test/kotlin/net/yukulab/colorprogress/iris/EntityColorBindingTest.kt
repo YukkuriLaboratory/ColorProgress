@@ -61,15 +61,20 @@ class EntityColorBindingTest {
     }
 
     @Test
-    fun `every whole entity binding is written with the gray default and without duplicates`() {
+    fun `every whole entity binding is written with its item color and without duplicates`() {
         // Given
         assertTrue(ColorOverrides.entries().isEmpty())
         // When
         val content = renderEntityPropertiesFile()
         // Then
-        for (entity in EntityColorBindings.wholeEntity.keys) {
-            assertEquals(DyeColor.GRAY, dyeOfEntity(content, entity), "$entity defaults to gray")
+        for ((entity, item) in EntityColorBindings.wholeEntity) {
+            assertEquals(ColorLookup.colorOf(BuiltInRegistries.ITEM.getValue(item)), dyeOfEntity(content, entity), "$entity follows $item")
         }
+        for ((entity, dye) in EntityColorBindings.fixedColorEntities) {
+            assertEquals(dye, dyeOfEntity(content, entity), "$entity is drawn in one fixed dye")
+        }
+        assertEquals(DyeColor.PURPLE, dyeOfEntity(content, id("shulker")))
+        assertEquals(DyeColor.YELLOW, dyeOfEntity(content, id("sulfur_cube")))
         assertTrue(content.lines().contains("entity.30003=minecraft:chicken"))
         val identifiers = entityIdentifiers(content)
         assertEquals(identifiers.size, identifiers.toSet().size)
@@ -85,10 +90,10 @@ class EntityColorBindingTest {
         val entries = entityPropertyEntries()
         // Then
         assertEquals(DyeColor.RED, entries[id("cod")])
-        assertEquals(DyeColor.GRAY, entries[id("salmon")])
+        assertEquals(DyeColor.RED, entries[id("salmon")])
         ColorOverrides.set(id("cod_bucket"), DyeColor.GREEN, directory.resolve("overrides.toml"))
         assertEquals(DyeColor.RED, entityPropertyEntries()[id("cod")])
-        assertEquals(DyeColor.GRAY, ColorLookup.resolveSource(id("salmon")).color)
+        assertEquals(DyeColor.RED, ColorLookup.resolveSource(id("salmon")).color)
     }
 
     @Test
@@ -104,7 +109,7 @@ class EntityColorBindingTest {
         assertEquals(DyeColor.PINK, dyeOfEntity(content, id("end_crystal")))
         assertEquals(DyeColor.PINK, dyeOfEntity(content, EntityColorBindings.END_CRYSTAL_BEAM))
         ColorOverrides.remove(trident, directory.resolve("overrides.toml"))
-        assertEquals(DyeColor.GRAY, dyeOfEntity(renderEntityPropertiesFile(), trident))
+        assertEquals(DyeColor.CYAN, dyeOfEntity(renderEntityPropertiesFile(), trident))
     }
 
     @Test
@@ -113,11 +118,11 @@ class EntityColorBindingTest {
         assertEquals(EntityColorBindings.LEASH_ITEM, EntityColorBindings.wholeEntity.getValue(id("leash_knot")))
         val before = renderEntityPropertiesFile()
         // When
-        ColorOverrides.set(EntityColorBindings.LEASH_ITEM, DyeColor.BROWN, directory.resolve("overrides.toml"))
+        ColorOverrides.set(EntityColorBindings.LEASH_ITEM, DyeColor.LIME, directory.resolve("overrides.toml"))
         val after = renderEntityPropertiesFile()
         // Then
-        assertEquals(DyeColor.GRAY, dyeOfEntity(before, id("leash_knot")))
-        assertEquals(DyeColor.BROWN, dyeOfEntity(after, id("leash_knot")))
+        assertEquals(DyeColor.BROWN, dyeOfEntity(before, id("leash_knot")))
+        assertEquals(DyeColor.LIME, dyeOfEntity(after, id("leash_knot")))
         assertNotEquals(before, after)
     }
 

@@ -4,6 +4,7 @@ import me.shedaniel.autoconfig.AutoConfig
 import net.minecraft.core.component.DataComponents
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.network.chat.Component
+import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.Container
 import net.minecraft.world.SimpleContainer
@@ -118,16 +119,7 @@ class AltarMenu(containerId: Int, playerInventory: Inventory, private val blockE
                         ),
                     )
                 }
-                if (state.allColorsUnlocked()) {
-                    state.setGrayscaleForced(true)
-                    state.altarPos?.let { pos ->
-                        val level = player.level()
-                        val altarState = level.getBlockState(pos)
-                        if (altarState.`is`(ModBlocks.ALTAR)) {
-                            level.setBlock(pos, altarState.setValue(AltarBlock.FOX, false), Block.UPDATE_ALL)
-                        }
-                    }
-                }
+                if (state.allColorsUnlocked()) completeAllColors(server, state)
                 UnlockSync.broadcast(server, state.unlockedMask(), state.counts())
             }
 
@@ -138,6 +130,24 @@ class AltarMenu(containerId: Int, playerInventory: Inventory, private val blockE
                 player.sendOverlayMessage(Component.translatable("message.colorprogress.already_offered", colorName))
         }
         return true
+    }
+
+    /**
+     * The last color was offered: the world turns grayscale and the boss content opens, once. A world that already
+     * opened the boss content (for example by the admin command) keeps its current grayscale setting.
+     */
+    private fun completeAllColors(server: MinecraftServer, state: ColorProgressState) {
+        val boss = BossFightState.get(server)
+        if (!boss.bossContentUnlocked) {
+            state.setGrayscaleForced(true)
+            boss.bossContentUnlocked = true
+        }
+        // The altar stands in the Overworld whichever dimension the last offering came from.
+        val level = server.overworld()
+        state.altarPos?.takeIf(level::hasChunkAt)?.let { pos ->
+            val altarState = level.getBlockState(pos)
+            if (altarState.`is`(ModBlocks.ALTAR)) level.setBlock(pos, altarState.setValue(AltarBlock.FOX, false), Block.UPDATE_ALL)
+        }
     }
 
     private fun chase(player: ServerPlayer): Boolean {

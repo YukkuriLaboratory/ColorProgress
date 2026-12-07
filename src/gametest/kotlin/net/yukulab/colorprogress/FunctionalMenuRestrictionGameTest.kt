@@ -29,6 +29,7 @@ import net.yukulab.colorprogress.color.ColorLookup
 import net.yukulab.colorprogress.color.ColorOverrides
 import net.yukulab.colorprogress.restriction.RestrictionHooks
 import net.yukulab.colorprogress.state.ColorProgressState
+import net.yukulab.colorprogress.support.BossContentGuard
 
 class FunctionalMenuRestrictionGameTest {
     @GameTest
@@ -223,6 +224,7 @@ class FunctionalMenuRestrictionGameTest {
     private inline fun withState(helper: GameTestHelper, action: () -> Unit) {
         val state = ColorProgressState.get(helper.level.server)
         val previousUnlocked = state.unlocked.toSet()
+        val bossGuard = BossContentGuard(helper.level.server)
         val previousAssignments = ColorOverrides.entries()
         val restrictions = AutoConfig.getConfigHolder(ModConfig::class.java).config.restrictions
         val previousCrafting = restrictions.crafting
@@ -237,6 +239,7 @@ class FunctionalMenuRestrictionGameTest {
         } finally {
             DyeColor.entries.forEach(state::removeUnlocked)
             previousUnlocked.forEach(state::unlock)
+            bossGuard.restore()
             ColorOverrides.applySynced(previousAssignments)
             restrictions.crafting = previousCrafting
             restrictions.enchant = previousEnchant

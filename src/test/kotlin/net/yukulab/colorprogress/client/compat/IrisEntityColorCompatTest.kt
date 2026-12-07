@@ -3,6 +3,8 @@ package net.yukulab.colorprogress.client.compat
 import net.minecraft.SharedConstants
 import net.minecraft.server.Bootstrap
 import net.minecraft.world.item.Items
+import net.yukulab.colorprogress.color.ColorLookup
+import net.yukulab.colorprogress.iris.entityColorId
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -65,7 +67,7 @@ class IrisEntityColorCompatTest {
         val saved = IrisEntityColorCompat.begin(Items.ARMOR_STAND)
         // Then
         assertNotNull(saved)
-        assertEquals(Triple(40007, 3, 0), iris.ids)
+        assertEquals(Triple(entityColorId(ColorLookup.colorOf(Items.ARMOR_STAND)), 3, 0), iris.ids)
         IrisEntityColorCompat.end(saved)
         assertEquals(Triple(-1, 3, 5), iris.ids)
     }
@@ -250,6 +252,29 @@ class IrisEntityColorCompatTest {
         val saved = IrisEntityColorCompat.begin(Items.ARMOR_STAND)
         assertNull(saved)
         assertEquals(Triple(-1, 3, 5), iris.ids)
+    }
+
+    @Test
+    fun `a block inside an entity of a fixed dye is judged without the entity id and the ids come back`() {
+        iris.entityId = 40004
+        val saved = IrisEntityColorCompat.beginStandaloneBlock()
+        assertNotNull(saved)
+        assertEquals(Triple(0, 3, 5), iris.ids)
+        IrisEntityColorCompat.end(saved)
+        assertEquals(Triple(40004, 3, 5), iris.ids)
+    }
+
+    @Test
+    fun `the standalone block scope leaves other packs and a failing Iris alone`() {
+        iris.packActive = false
+        assertNull(IrisEntityColorCompat.beginStandaloneBlock())
+        assertEquals(emptyList<String>(), iris.writes)
+
+        iris.packActive = true
+        iris.entityId = 40004
+        iris.failAfterSet = setOf("entity")
+        assertNull(IrisEntityColorCompat.beginStandaloneBlock())
+        assertEquals(Triple(40004, 3, 5), iris.ids)
     }
 
     companion object {

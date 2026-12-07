@@ -29,6 +29,9 @@ class GontaroColorsClientGameTest : FabricClientGameTest {
                     val state = BossFightState.get(server)
                     state.bossContentUnlocked = true
                     BossFightController.tick(server)
+                    // The bar is shown only during an active fight; waiting for reentry keeps the controller inert.
+                    state.fightActive = true
+                    state.awaitingReentry = true
                     boss = arena.allEntities.filterIsInstance<GontaroEntity>().single()
                     boss.setYRot(180f)
                     boss.setYHeadRot(180f)

@@ -139,6 +139,43 @@ tasks.named("runClientGameTest") {
     dependsOn(prepareGrayscaleShaderClientGameTest)
 }
 
+// Narrow the registered client game tests with -Pcolorprogress.clientTests=<A>,<B>.
+// Each comma-separated name is matched as a substring of the fully qualified class
+// name in the "fabric-client-gametest" entrypoint (so a simple name such as
+// HeldMagentaGlassPaneClientGameTest, a prefix such as HeldMagenta or an FQCN works).
+// Only the copy in build/resources/gametest is rewritten; src/gametest/resources stays
+// untouched. When the property is absent, every test stays registered.
+val clientTestFilter = providers.gradleProperty("colorprogress.clientTests").orElse("")
+tasks.named<Copy>("processGametestResources") {
+    // Part of the up-to-date key so a previous narrowing never leaks into the next run.
+    inputs.property("colorprogressClientTests", clientTestFilter)
+    val filter = clientTestFilter
+    doLast {
+        val tokens = filter.get().split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        if (tokens.isEmpty()) return@doLast
+
+        val modJson = destinationDir.resolve("fabric.mod.json")
+        val text = modJson.readText()
+        val entrypoint = Regex("""("fabric-client-gametest"\s*:\s*\[)([^\]]*)(\])""").find(text)
+            ?: throw GradleException("fabric-client-gametest entrypoint not found in $modJson")
+        val registered = Regex(""""([^"]+)"""").findAll(entrypoint.groupValues[2]).map { it.groupValues[1] }.toList()
+
+        val unmatched = tokens.filter { token -> registered.none { it.contains(token) } }
+        if (unmatched.isNotEmpty()) {
+            throw GradleException(
+                "-Pcolorprogress.clientTests matched no client game test for: ${unmatched.joinToString(", ")}\n" +
+                    "Available tests:\n" + registered.joinToString("\n") { "  ${it.substringAfterLast('.')}" },
+            )
+        }
+
+        val selected = registered.filter { entry -> tokens.any { entry.contains(it) } }
+        val replacement = entrypoint.groupValues[1] +
+            selected.joinToString(",") { "\n\t\t\t\"$it\"" } + "\n\t\t" + entrypoint.groupValues[3]
+        modJson.writeText(text.replaceRange(entrypoint.range, replacement))
+        logger.lifecycle("colorprogress.clientTests: ${selected.size}/${registered.size} client game tests selected")
+    }
+}
+
 // Automated client game tests must run silently: route OpenAL Soft to its null
 // backend via ALSOFT_CONF so no sound reaches the machine's audio device.
 loom.runs.named("clientGameTest") {

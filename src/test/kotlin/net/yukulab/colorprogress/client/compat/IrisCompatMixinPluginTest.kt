@@ -204,6 +204,65 @@ class IrisCompatMixinPluginTest {
         )
     }
 
+    private val phase = "net/minecraft/client/renderer/feature/phase/FeatureRenderPhase"
+    private val submitNode = "(Lnet/minecraft/client/renderer/feature/submit/SubmitNode;)V"
+
+    private fun submitNodeCollection(
+        name: String = "submitItem",
+        owner: String = phase,
+        call: String = submitNode,
+        opcode: Int = Opcodes.INVOKEINTERFACE,
+        access: Int = Opcodes.ACC_PUBLIC,
+    ): ClassNode {
+        val node = ClassNode()
+        val method = MethodNode(access, name, "()V", null, null)
+        method.instructions.add(MethodInsnNode(opcode, owner, "submit", call, true))
+        node.methods.add(method)
+        return node
+    }
+
+    private fun modelStorage(
+        name: String = "iris\$capture",
+        desc: String = "()V",
+        access: Int = Opcodes.ACC_PUBLIC or Opcodes.ACC_ABSTRACT,
+        classAccess: Int = Opcodes.ACC_PUBLIC or Opcodes.ACC_INTERFACE or Opcodes.ACC_ABSTRACT,
+    ): ClassNode {
+        val node = ClassNode()
+        node.access = classAccess
+        node.methods.add(MethodNode(access, name, desc, null, null))
+        return node
+    }
+
+    @Test
+    fun `the known item submit and Iris model storage are supported`() {
+        assertTrue(IrisCompatMixinPlugin.supportsTranslucentItemSubmit(submitNodeCollection()))
+        assertTrue(IrisCompatMixinPlugin.supportsModelStorage(modelStorage()))
+    }
+
+    @Test
+    fun `a changed item submit or model storage disables the translucent item capture`() {
+        assertFalse(IrisCompatMixinPlugin.supportsTranslucentItemSubmit(ClassNode()))
+        assertFalse(IrisCompatMixinPlugin.supportsTranslucentItemSubmit(submitNodeCollection(name = "submitModel")))
+        assertFalse(IrisCompatMixinPlugin.supportsTranslucentItemSubmit(submitNodeCollection(owner = "other/Phase")))
+        assertFalse(IrisCompatMixinPlugin.supportsTranslucentItemSubmit(submitNodeCollection(call = "()V")))
+        // A concrete phase class is the call Iris already hooks, not the interface one it misses
+        assertFalse(IrisCompatMixinPlugin.supportsTranslucentItemSubmit(submitNodeCollection(opcode = Opcodes.INVOKEVIRTUAL)))
+        assertFalse(IrisCompatMixinPlugin.supportsTranslucentItemSubmit(submitNodeCollection(access = Opcodes.ACC_STATIC)))
+        assertFalse(IrisCompatMixinPlugin.supportsModelStorage(ClassNode()))
+        assertFalse(IrisCompatMixinPlugin.supportsModelStorage(modelStorage(name = "iris\$set")))
+        assertFalse(IrisCompatMixinPlugin.supportsModelStorage(modelStorage(desc = "(I)V")))
+        assertFalse(IrisCompatMixinPlugin.supportsModelStorage(modelStorage(access = Opcodes.ACC_PUBLIC or Opcodes.ACC_STATIC)))
+        assertFalse(IrisCompatMixinPlugin.supportsModelStorage(modelStorage(classAccess = Opcodes.ACC_PUBLIC)))
+    }
+
+    @Test
+    fun `the submit collection of the current Minecraft is supported by the translucent item capture`() {
+        // Read from the class resources: a changed Minecraft fails here instead of silently disabling the hook.
+        assertTrue(
+            IrisCompatMixinPlugin.supportsTranslucentItemSubmit(readClass("net/minecraft/client/renderer/SubmitNodeCollection")),
+        )
+    }
+
     private fun readClass(name: String): ClassNode = javaClass.classLoader.getResourceAsStream("$name.class")?.use { input ->
         ClassNode().also { ClassReader(input).accept(it, 0) }
     } ?: error("Missing Minecraft class $name")

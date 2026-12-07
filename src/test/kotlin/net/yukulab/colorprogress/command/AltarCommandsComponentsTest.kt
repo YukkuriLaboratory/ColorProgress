@@ -64,7 +64,7 @@ class AltarCommandsComponentsTest {
     }
 
     @Test
-    fun `block-only ids can be overridden and queried with the berries split`() {
+    fun `block-only ids can be overridden and queried`() {
         val tallSeagrass = Identifier.withDefaultNamespace("tall_seagrass")
         execute("colorprogress color override minecraft:tall_seagrass red")
         assertEquals(DyeColor.RED, ColorOverrides.colorFor(tallSeagrass))
@@ -74,11 +74,12 @@ class AltarCommandsComponentsTest {
 
         execute("colorprogress color query minecraft:cave_vines")
 
-        val states = messages.flatMap(::translatableContents).filter { it.key == "commands.colorprogress.color.query.state" }
+        val queries = messages.flatMap(::translatableContents)
         assertEquals(
-            listOf(listOf("minecraft:cave_vines", "berries", "true", "orange"), listOf("minecraft:cave_vines", "berries", "false", "lime")),
-            states.map { contents -> contents.args.map(Any::toString) },
+            listOf(listOf("minecraft:cave_vines", "orange")),
+            queries.filter { it.key == "commands.colorprogress.color.query" }.map { contents -> contents.args.take(2).map(Any::toString) },
         )
+        assertEquals(0, queries.count { it.key == "commands.colorprogress.color.query.state" }, "no berries split any more")
         assertAllowedArguments()
     }
 

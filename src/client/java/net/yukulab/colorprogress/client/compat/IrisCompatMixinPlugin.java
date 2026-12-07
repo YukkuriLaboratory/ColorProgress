@@ -36,6 +36,8 @@ public final class IrisCompatMixinPlugin implements IMixinConfigPlugin {
 	private static final String BUILD_GROUP = "(Lnet/minecraft/client/renderer/feature/FeatureFrameContext;Ljava/util/List;)V";
 	private static final String MOVING_BLOCK_STATE = "()Lnet/minecraft/client/renderer/block/MovingBlockRenderState;";
 	private static final String GET_VERTEX_BUILDER = "(Lnet/minecraft/client/renderer/rendertype/RenderType;)Lcom/mojang/blaze3d/vertex/VertexConsumer;";
+	private static final String FEATURE_RENDER_PHASE = "net/minecraft/client/renderer/feature/phase/FeatureRenderPhase";
+	private static final String SUBMIT_NODE = "(Lnet/minecraft/client/renderer/feature/submit/SubmitNode;)V";
 	private final Map<String, Boolean> enabled = new HashMap<>();
 
 	@Override
@@ -61,6 +63,10 @@ public final class IrisCompatMixinPlugin implements IMixinConfigPlugin {
 		boolean sodium = capture && check("net.caffeinemc.mods.sodium.client.render.frapi.render.ExtendedBlockModelFeatureRenderer",
 			IrisCompatMixinPlugin::supportsBuildGroup, "block models keep the HSV guess", SODIUM_CACHE);
 		enabled.putAll(blockModelMixins(capture, indigo, sodium));
+		enabled.put("TranslucentItemSubmitCaptureMixin", check("net.irisshaders.iris.mixinterface.ModelStorage",
+			IrisCompatMixinPlugin::supportsModelStorage, "translucent held items keep the HSV guess")
+			&& check("net.minecraft.client.renderer.SubmitNodeCollection",
+			IrisCompatMixinPlugin::supportsTranslucentItemSubmit, "translucent held items keep the HSV guess"));
 	}
 
 	/**
@@ -132,6 +138,30 @@ public final class IrisCompatMixinPlugin implements IMixinConfigPlugin {
 			if (method.name.equals("buildGroup") && method.desc.equals(BUILD_GROUP) && (method.access & Opcodes.ACC_STATIC) == 0
 				&& hasCast(method, BLOCK_MODEL_SUBMIT)
 				&& hasCall(method, Opcodes.INVOKEVIRTUAL, cache, "prepare", PREPARE)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** The Iris interface the capture is called through. */
+	public static boolean supportsModelStorage(ClassNode target) {
+		if ((target.access & Opcodes.ACC_INTERFACE) == 0) {
+			return false;
+		}
+		for (MethodNode method : target.methods) {
+			if (method.name.equals("iris$capture") && method.desc.equals("()V") && (method.access & Opcodes.ACC_STATIC) == 0) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** A {@code submitItem} that queues its translucent submit through the phase interface, where Iris has no capture. */
+	public static boolean supportsTranslucentItemSubmit(ClassNode target) {
+		for (MethodNode method : target.methods) {
+			if (method.name.equals("submitItem") && (method.access & Opcodes.ACC_STATIC) == 0
+				&& hasCall(method, Opcodes.INVOKEINTERFACE, FEATURE_RENDER_PHASE, "submit", SUBMIT_NODE)) {
 				return true;
 			}
 		}

@@ -48,6 +48,17 @@ class DevelopmentBossCommandsGameTest {
         }
 
     @GameTest
+    fun devStartShowsBossBarAndStopHidesIt(helper: GameTestHelper) = encounter(helper, BossPhase.LIGHT_BLUE) { arena, state, player ->
+        val boss = arena.allEntities.filterIsInstance<GontaroEntity>().single()
+        boss.tick()
+        check(player in boss.bossEvent!!.players) { "A dev start must show the boss bar to arena players" }
+        check(command(player, "boss stop") == 1)
+        check(!state.fightActive && boss.bossEvent!!.players.isEmpty())
+        boss.tick()
+        check(boss.bossEvent!!.players.isEmpty() && boss.getSyncedPhase() == BossPhase.BLACK.number)
+    }
+
+    @GameTest
     fun redPhaseBeginsWithFirstTntWave(helper: GameTestHelper) = encounter(helper, BossPhase.RED) { arena, state, _ ->
         check(state.tntWavesSpawned == 1)
         check(state.summonAliveIds.size == BossTntWaves.positions(0).size)
