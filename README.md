@@ -193,11 +193,10 @@ ModMenu の設定ボタン（Cloth Config）または `config/colorprogress/gene
 | 7 | 橙色 | 15 | 紫 |
 | 8 | 薄灰色 | 16 | 黒 |
 
-### B1 研究（グレースケール描画）
+### グレースケール描画（シェーダーパック）
 
-- グレースケール表示の描画統合は B1 研究課題として調査し、[docs/dev/b1-grayscale-research.md](docs/dev/b1-grayscale-research.md) にまとめています
-- Iris 用プロトタイプシェーダーパックは `docs/dev/b1/shaderpack/` に同梱し、Mod jar にもバンドルして実行時に自動デプロイします。`runClientGameTest` で実描画の自動検証（全ロック時はグレースケール、赤解放時は赤のみ復元、色彩の社は常時カラー）まで通過済みです
-- 実装の詳細（シェーダー構成、Iris/Sodium の接続ポイント、フック一覧）は研究ノートと [docs/dev/](docs/dev/) 配下のノートを参照してください
+- Iris 用シェーダーパックは `docs/dev/b1/shaderpack/` に同梱し、Mod jar にもバンドルして実行時に自動デプロイします。`runClientGameTest` で実描画の自動検証（全ロック時はグレースケール、赤解放時は赤のみ復元、色彩の社は常時カラー）まで通過済みです
+- 実装の詳細（シェーダー構成、色 ID の判定方法、Iris/Sodium の接続ポイント）は [docs/dev/b1/shaderpack/README.md](docs/dev/b1/shaderpack/README.md) を参照してください
 
 ### 開発環境のセットアップ
 
