@@ -11,7 +11,10 @@
 		"homepage": "https://github.com/YukkuriLaboratory/ColorProgress",
 		"sources": "https://github.com/YukkuriLaboratory/ColorProgress"
 	},
-	"license": "CC0-1.0",
+	"license": [
+		"MIT",
+		"CC-BY-SA-4.0"
+	],
 	"icon": "assets/colorprogress/icon.png",
 	"environment": "*",
 	"entrypoints": {
