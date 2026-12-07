@@ -32,7 +32,11 @@ class SkyColorClientGameTest : FabricClientGameTest {
                 setIrisShadersEnabled(context, false)
                 context.waitTicks(5)
                 val vanilla = readScreenshot(takeScreenshot(context, "sky-${scene.name}-vanilla"))
-                println("ColorProgress sky evidence: ${scene.name}/vanilla(shader off) mean=${meanRgb(vanilla)} sampleTop=${sampleTop(vanilla)}")
+                println(
+                    "ColorProgress sky evidence: ${scene.name}/vanilla(shader off) mean=${meanRgb(
+                        vanilla,
+                    )} sampleTop=${sampleTop(vanilla)}",
+                )
                 setIrisShadersEnabled(context, true)
                 setShaderState(context, ALL)
                 context.waitTicks(3)
@@ -74,7 +78,10 @@ class SkyColorClientGameTest : FabricClientGameTest {
                     setShaderState(context, case.mask)
                     context.waitTicks(3)
                     val image = readScreenshot(takeScreenshot(context, "sky-${scene.name}-${case.name}"))
-                    val skyRetained = sky.count { (x, y) -> Rgb.fromArgb(image.getRGB(x, y)).maxChannelDifference(Rgb.fromArgb(clear.getRGB(x, y))) <= RETAIN_TOLERANCE }
+                    val skyRetained = sky.count { (x, y) ->
+                        Rgb.fromArgb(image.getRGB(x, y)).maxChannelDifference(Rgb.fromArgb(clear.getRGB(x, y))) <=
+                            RETAIN_TOLERANCE
+                    }
                     val skyGray = sky.count { (x, y) -> Rgb.fromArgb(image.getRGB(x, y)).channelSpread <= GRAY_SPREAD }
                     val woolColored = wool.count { (x, y) -> Rgb.fromArgb(image.getRGB(x, y)).channelSpread >= WOOL_COLORED_SPREAD }
                     val woolGray = wool.count { (x, y) -> Rgb.fromArgb(image.getRGB(x, y)).channelSpread <= GRAY_SPREAD }

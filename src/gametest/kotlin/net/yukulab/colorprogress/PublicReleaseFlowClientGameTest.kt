@@ -111,7 +111,9 @@ class PublicReleaseFlowClientGameTest : FabricClientGameTest {
             FailableFunction { server ->
                 val player = world.connection.serverPlayer
                 val inventory = (0 until player.inventory.containerSize).map { player.inventory.getItem(it) }
-                "altars=${inventory.sumOf(::altarCount)} slot0=${altarCount(inventory[0])} granted=${ColorProgressState.get(server).starterAltarGranted}"
+                "altars=${inventory.sumOf(
+                    ::altarCount,
+                )} slot0=${altarCount(inventory[0])} granted=${ColorProgressState.get(server).starterAltarGranted}"
             },
         )
         println("ColorProgress starter altar evidence: server $server")
@@ -241,7 +243,9 @@ class PublicReleaseFlowClientGameTest : FabricClientGameTest {
 
         // 2. A second altar is refused: the client gets the item back and the predicted block disappears.
         val second = place(context, world, BlockPos(-2, 63, 3))
-        println("ColorProgress altar placement evidence: second altar hand=${second.hand} clientBlock=${second.block} server=${second.server}")
+        println(
+            "ColorProgress altar placement evidence: second altar hand=${second.hand} clientBlock=${second.block} server=${second.server}",
+        )
         if (second.hand != 1 || second.block == altarBlock || !second.server.contains("hand=1")) {
             failures += "second altar: client hand=${second.hand} block=${second.block} server=${second.server}"
         }
@@ -362,8 +366,14 @@ class PublicReleaseFlowClientGameTest : FabricClientGameTest {
                     "fox=${server.overworld().getBlockState(altarPos).getValue(net.yukulab.colorprogress.altar.AltarBlock.FOX)}"
             },
         )
-        println("ColorProgress last offering evidence: chase button rect=${rect.toList()} changedPixels=$changed first=$sample server[$state]")
-        if (changed < 300 || state != "allUnlocked=true forced=true boss=true fox=false") failures += "last offering: changed=$changed $state"
+        println(
+            "ColorProgress last offering evidence: chase button rect=${rect.toList()} changedPixels=$changed first=$sample server[$state]",
+        )
+        if (changed < 300 ||
+            state != "allUnlocked=true forced=true boss=true fox=false"
+        ) {
+            failures += "last offering: changed=$changed $state"
+        }
 
         // The button builds the gate and the altar is gone.
         // Aim at the part of the button that no pedestal hitbox covers (the pedestals take clicks first).
@@ -371,8 +381,13 @@ class PublicReleaseFlowClientGameTest : FabricClientGameTest {
         val free = (0 until button.width).flatMap { dx -> (0 until button.height).map { dy -> dx to dy } }.filter { (dx, dy) ->
             AltarLayout.pedestalIndexAt(button.x + dx, button.y + dy) == null
         }
-        val aim = free.minBy { (dx, dy) -> (dx - button.width / 2) * (dx - button.width / 2) + (dy - button.height / 2) * (dy - button.height / 2) }
-        println("ColorProgress chase button evidence: ${free.size}/${button.width * button.height} pixels are free of pedestal hitboxes, clicking offset=$aim")
+        val aim = free.minBy { (dx, dy) ->
+            (dx - button.width / 2) * (dx - button.width / 2) +
+                (dy - button.height / 2) * (dy - button.height / 2)
+        }
+        println(
+            "ColorProgress chase button evidence: ${free.size}/${button.width * button.height} pixels are free of pedestal hitboxes, clicking offset=$aim",
+        )
         context.input.setCursorPos((rect[0] + aim.first).toDouble(), (rect[1] + aim.second).toDouble())
         context.waitTicks(3)
         // 26.3 の AbstractWidget.isValidClickButton は MouseButtonInfo.button()==1 だけを受理する（javap で確認）。
@@ -418,7 +433,9 @@ class PublicReleaseFlowClientGameTest : FabricClientGameTest {
         context.waitTicks(30)
         val bare = readScreenshot(takeScreenshot(context, "public-flow-brush-bare"))
         world.server.runOnServer(
-            FailableConsumer { server -> wool.forEach { server.overworld().setBlockAndUpdate(it, Blocks.WOOL.pick(DyeColor.RED).defaultBlockState()) } },
+            FailableConsumer { server ->
+                wool.forEach { server.overworld().setBlockAndUpdate(it, Blocks.WOOL.pick(DyeColor.RED).defaultBlockState()) }
+            },
         )
         context.waitTick()
         world.connection.waitForClientboundPackets()
@@ -462,7 +479,9 @@ class PublicReleaseFlowClientGameTest : FabricClientGameTest {
         val evidence = "wool region=${region.size} gray before=$grayBefore colored after=$coloredAfter " +
             "sample($px,$py)=${Rgb.fromArgb(forced.getRGB(px, py))}->${Rgb.fromArgb(restored.getRGB(px, py))} server[$state]"
         println("ColorProgress brush restores color evidence: $evidence")
-        if (region.size < 2000 || grayBefore < region.size * 0.95 || coloredAfter < region.size * 0.85 || !state.startsWith("forced=false mask=65535")) {
+        if (region.size < 2000 || grayBefore < region.size * 0.95 || coloredAfter < region.size * 0.85 ||
+            !state.startsWith("forced=false mask=65535")
+        ) {
             failures += "brush: $evidence"
         }
     }

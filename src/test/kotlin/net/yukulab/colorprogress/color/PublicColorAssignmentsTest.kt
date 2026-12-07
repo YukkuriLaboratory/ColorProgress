@@ -81,9 +81,18 @@ class PublicColorAssignmentsTest {
         val counts = DyeColor.entries.associateWith { color ->
             BuiltInRegistries.ITEM.keySet().count { ColorLookup.colorOf(BuiltInRegistries.ITEM.getValue(it)) == color }
         }
-        println("distinct ITEM ids per color: " + counts.entries.joinToString { "${it.key.getName()}=${it.value}/${config.requiredTypesFor(it.key)}" })
+        println(
+            "distinct ITEM ids per color: " +
+                counts.entries.joinToString { "${it.key.getName()}=${it.value}/${config.requiredTypesFor(it.key)}" },
+        )
         val short = DyeColor.entries.filter { counts.getValue(it) < config.requiredTypesFor(it) }
-        assertEquals(emptyList<DyeColor>(), short, "colors that cannot be completed: ${short.map { "${it.getName()} ${counts[it]}<${config.requiredTypesFor(it)}" }}")
+        assertEquals(
+            emptyList<DyeColor>(),
+            short,
+            "colors that cannot be completed: ${short.map {
+                "${it.getName()} ${counts[it]}<${config.requiredTypesFor(it)}"
+            }}",
+        )
     }
 
     private fun known(id: Identifier) = BuiltInRegistries.ITEM.containsKey(id) || BuiltInRegistries.BLOCK.containsKey(id)
@@ -94,7 +103,13 @@ class PublicColorAssignmentsTest {
 
         /** Unknown ids without an unambiguous intent, plus the potion (its color comes from its contents). */
         private val excluded = listOf(
-            "bamboo_log", "bamboo_wood", "crimson_boat", "crimson_chest_boat", "warped_boat", "warped_chest_boat", "potion",
+            "bamboo_log",
+            "bamboo_wood",
+            "crimson_boat",
+            "crimson_chest_boat",
+            "warped_boat",
+            "warped_chest_boat",
+            "potion",
         )
 
         private val unknownIds = correctedAway + excluded.filter { it != "potion" }

@@ -111,7 +111,9 @@ class ProgressSyncGameTest {
             check(!helper.getBlockState(position).getValue(AltarBlock.FOX)) { "final unlock must remove the altar fox" }
             check(state.grayscaleForced) { "final altar unlock must force grayscale" }
             check(boss.bossContentUnlocked) { "final altar unlock must open the boss content" }
-            check(state.unlockedMask() == (1 shl DyeColor.entries.size) - 1) { "the true unlock mask stays complete while grayscale is forced" }
+            check(state.unlockedMask() == (1 shl DyeColor.entries.size) - 1) {
+                "the true unlock mask stays complete while grayscale is forced"
+            }
         } finally {
             DyeColor.entries.forEach { color ->
                 state.removeUnlocked(color)

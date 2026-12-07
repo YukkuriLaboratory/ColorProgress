@@ -343,7 +343,9 @@ class PublicReleaseFlowGameTest {
             val first = survivor(helper).also(players::add)
             walkIn(first)
             check(first.level() === arena) { "The player must be in the arena" }
-            check(fight.fightActive && fight.currentPhase == 1) { "Walking in starts the fight: ${fight.fightActive} ${fight.currentPhase}" }
+            check(fight.fightActive && fight.currentPhase == 1) {
+                "Walking in starts the fight: ${fight.fightActive} ${fight.currentPhase}"
+            }
 
             // A second player joining the running fight changes nothing about it.
             fight.phaseCumulativeDamage = 12f
@@ -367,7 +369,10 @@ class PublicReleaseFlowGameTest {
 
             // A mob passing through is not a challenger.
             BossFightController.stop(server)
-            val pig = checkNotNull(net.minecraft.world.entity.EntityTypes.PIG.create(overworld, net.minecraft.world.entity.EntitySpawnReason.EVENT))
+            val pig =
+                checkNotNull(
+                    net.minecraft.world.entity.EntityTypes.PIG.create(overworld, net.minecraft.world.entity.EntitySpawnReason.EVENT),
+                )
             pig.setPos(Vec3.atBottomCenterOf(entry.north()))
             overworld.addFreshEntity(pig)
             overworld.getBlockState(entry).entityInside(overworld, entry, pig, InsideBlockEffectApplier.NOOP, true)

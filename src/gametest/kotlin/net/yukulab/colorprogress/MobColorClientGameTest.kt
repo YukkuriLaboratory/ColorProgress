@@ -85,15 +85,25 @@ class MobColorClientGameTest : FabricClientGameTest {
         context.waitForScreen(TitleScreen::class.java)
     }
 
-    private fun capture(context: ClientGameTestContext, name: String): BufferedImage =
-        readScreenshot(takeScreenshot(context, "mob-$name"))
+    private fun capture(context: ClientGameTestContext, name: String): BufferedImage = readScreenshot(takeScreenshot(context, "mob-$name"))
 
-    private fun spawn(world: net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext, specimen: Specimen, withBlock: Boolean) {
+    private fun spawn(
+        world: net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext,
+        specimen: Specimen,
+        withBlock: Boolean,
+    ) {
         world.server.runOnServer(
             FailableConsumer { server ->
                 val source = server.createCommandSourceStack()
                 server.commands.performPrefixedCommand(source, "kill @e[type=!player]")
-                val nbt = if (withBlock && specimen.block != null) specimen.nbt.removeSuffix("}") + ",equipment:{body:{id:\"minecraft:${specimen.block}\",count:1}}}" else specimen.nbt
+                val nbt = if (withBlock &&
+                    specimen.block != null
+                ) {
+                    specimen.nbt.removeSuffix("}") +
+                        ",equipment:{body:{id:\"minecraft:${specimen.block}\",count:1}}}"
+                } else {
+                    specimen.nbt
+                }
                 server.commands.performPrefixedCommand(source, "summon minecraft:${specimen.entity} 0.5 65.0 0.5 $nbt")
             },
         )
@@ -182,9 +192,12 @@ class MobColorClientGameTest : FabricClientGameTest {
                     val maskSpread = reference.sumOf { (x, y) -> spread(image, x, y) }.toDouble() / reference.size
                     (maskSpread / allSpread).coerceIn(0.0, 1.5)
                 }
-                val evidence = "${specimen.name}/$maskName inner spread=${"%.1f".format(delta)} allSpread=${"%.1f".format(allDelta)} bareSpread=${"%.1f".format(bareSpread)} " +
-                    "innerRatio=${"%.2f".format(innerRatio)} referenceRatio=${"%.2f".format(referenceRatio)} " +
-                    "innerPixels=${inner.size} referencePixels=${reference.size}"
+                val evidence =
+                    "${specimen.name}/$maskName inner spread=${"%.1f".format(
+                        delta,
+                    )} allSpread=${"%.1f".format(allDelta)} bareSpread=${"%.1f".format(bareSpread)} " +
+                        "innerRatio=${"%.2f".format(innerRatio)} referenceRatio=${"%.2f".format(referenceRatio)} " +
+                        "innerPixels=${inner.size} referencePixels=${reference.size}"
                 println("ColorProgress mob evidence: $evidence")
                 val expected = specimen.innerFollows[maskName]
                 if (expected != null && !innerRatio.isNaN()) {

@@ -272,7 +272,8 @@ class ColorBrushGameTest {
             check(progress.unlockedMask() == maskBefore) { "Using the brush must not change the true unlock mask" }
             // A second brush on a world that is already in color is still used up and changes nothing else.
             val again = brush.use(helper.level, player, InteractionHand.MAIN_HAND)
-            check(again == InteractionResult.SUCCESS && stack.count == 0 && !progress.grayscaleForced && progress.unlockedMask() == maskBefore)
+            check(again == InteractionResult.SUCCESS && stack.count == 0)
+            check(!progress.grayscaleForced && progress.unlockedMask() == maskBefore)
         } finally {
             progress.setGrayscaleForced(forcedBefore)
             helper.level.allEntities.filterIsInstance<ColorBrushEffectEntity>()

@@ -22,7 +22,10 @@ class SulfurCubeSwallowableTest {
     fun `swallowable blocks without a color id exist and are rendered standalone`() {
         val swallowable = swallowable("sulfur_cube_swallowable", mutableSetOf())
         assertTrue(swallowable.size > 300, "swallowable items: ${swallowable.size}")
-        val withoutColorId = swallowable.filter { ColorLookup.resolveSource(Identifier.withDefaultNamespace(it)).kind == ColorSource.Kind.DEFAULT }
+        val withoutColorId = swallowable.filter {
+            ColorLookup.resolveSource(Identifier.withDefaultNamespace(it)).kind ==
+                ColorSource.Kind.DEFAULT
+        }
         assertTrue(withoutColorId.containsAll(listOf("clay", "tuff", "basalt", "observer")), "without color id: $withoutColorId")
         assertEquals(DyeColor.GRAY, ColorLookup.colorOf(BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace("clay"))))
     }
