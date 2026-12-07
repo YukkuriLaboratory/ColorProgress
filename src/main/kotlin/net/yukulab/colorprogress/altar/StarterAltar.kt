@@ -28,7 +28,10 @@ object StarterAltar {
         progress.markStarterAltarGranted()
         if (alreadyBuilt) return false
         val altar = ItemStack(ModBlocks.ALTAR_ITEM)
-        player.inventory.add(altar)
+        // Inventory.add empties the stack of a player with infinite materials (creative) even when nothing fits, so a full
+        // inventory must be detected beforehand and never reach add.
+        val fits = player.inventory.getSlotWithRemainingSpace(altar) >= 0 || player.inventory.freeSlot >= 0
+        if (fits) player.inventory.add(altar)
         if (!altar.isEmpty) player.spawnAtLocation(player.level(), altar)
         return true
     }

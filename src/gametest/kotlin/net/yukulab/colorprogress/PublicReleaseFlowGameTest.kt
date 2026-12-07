@@ -137,6 +137,30 @@ class PublicReleaseFlowGameTest {
     }
 
     @GameTest
+    fun aFullCreativeInventoryStillDropsExactlyOneAltar(helper: GameTestHelper) {
+        val server = helper.level.server
+        withFreshWorld(server) { _, _ ->
+            @Suppress("DEPRECATION")
+            val player = helper.makeMockServerPlayerInLevel()
+            player.setGameMode(GameType.CREATIVE)
+            check(player.hasInfiniteMaterials())
+            player.inventory.clearContent()
+            for (slot in 0 until player.inventory.nonEquipmentItems.size) {
+                player.inventory.setItem(slot, ItemStack(Items.DIAMOND_SWORD))
+            }
+            server.overworld().dataStorage.set(ColorProgressState.TYPE, ColorProgressState())
+            check(StarterAltar.grantIfFirst(player, server))
+            check(altars(player) == 0)
+            val dropped = helper.level.getEntitiesOfClass(ItemEntity::class.java, player.boundingBox.inflate(3.0)).filter {
+                it.item.`is`(ModBlocks.ALTAR_ITEM)
+            }
+            check(dropped.size == 1 && dropped.single().item.count == 1) { "The altar must be dropped once: $dropped" }
+            dropped.forEach { it.discard() }
+        }
+        helper.succeed()
+    }
+
+    @GameTest
     fun olderSavesWithARecordedAltarOrGateGetNone(helper: GameTestHelper) {
         val server = helper.level.server
         val spots = listOf<(ColorProgressState, BossFightState) -> Unit>(
