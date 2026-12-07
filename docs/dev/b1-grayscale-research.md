@@ -173,7 +173,7 @@ Files:
 - 24 explicit gbuffers programs using three shared minimal stages (untextured, textured, and textured plus lightmap): `basic`, `textured`, `textured_lit`, `skybasic`, `skytextured`, `clouds`, `terrain`, `terrain_solid`, `terrain_cutout`, `damagedblock`, `block`, `block_translucent`, `beaconbeam`, `entities`, `entities_translucent`, `armor_glint`, `spidereyes`, `hand`, `hand_water`, `weather`, `water`, `particles`, `particles_translucent`, and `lightning`;
 - `shaders/lib/colorprogress_unlocked.glsl`: generated mask include, initially zero;
 - `shaders/shaders.properties`: selects Iris's mixed opaque/translucent particle ordering;
-- `LICENSE`: CC0 declaration for prototype code;
+- `LICENSE`: MIT license (same as the mod);
 - parent `README.md`: install and real-machine smoke-test instructions.
 
 Validation performed in this environment:
