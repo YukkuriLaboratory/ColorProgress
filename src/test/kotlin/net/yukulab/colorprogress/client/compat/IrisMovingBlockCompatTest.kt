@@ -98,6 +98,11 @@ class IrisMovingBlockCompatTest {
             1 to -1,
             -1 to -1,
             40007 to -1,
+            // The end portal and gateway ids are read from the block entity id only; mc_Entity cannot carry them.
+            50000 to -1,
+            50015 to -1,
+            50100 to -1,
+            50115 to -1,
         )) {
             assertEquals(expected, IrisMovingBlockCompat.normalize(rawId), "raw id $rawId")
         }

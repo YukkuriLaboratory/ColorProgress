@@ -33,6 +33,8 @@ import net.yukulab.colorprogress.iris.ALTAR_ID
 import net.yukulab.colorprogress.iris.blockPropertyEntries
 import net.yukulab.colorprogress.iris.blockStatePropertyEntries
 import net.yukulab.colorprogress.iris.colorId
+import net.yukulab.colorprogress.iris.endSurfaceId
+import net.yukulab.colorprogress.iris.endSurfacePropertyEntries
 import net.yukulab.colorprogress.network.ColorAssignmentSync
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.Rgb
 import net.yukulab.colorprogress.support.ClientShaderTestSupport.SHADER_STATE_TIMEOUT_TICKS
@@ -364,6 +366,7 @@ class EntityBlockColorClientGameTest : FabricClientGameTest {
     private fun verifyIdTable(context: ClientGameTestContext, when_: String): List<String> {
         val entries = blockPropertyEntries()
         val stateSplit = blockStatePropertyEntries().keys
+        val endSurfaces = endSurfacePropertyEntries()
         val report = context.computeOnClient(
             FailableFunction<Minecraft, String, RuntimeException> {
                 val table = irisIdTable() ?: return@FailableFunction "NO TABLE"
@@ -380,8 +383,14 @@ class EntityBlockColorClientGameTest : FabricClientGameTest {
                     }
                     for (state in block.stateDefinition.possibleStates) {
                         states++
-                        val expectedForState = if (key in stateSplit) colorId(CuratedStateColors[key, state]!!) else expected
-                        val actual = IrisMovingBlockCompat.normalize(ids.rawId(state))
+                        val endSurface = endSurfaces[key]
+                        val expectedForState = when {
+                            endSurface != null -> endSurfaceId(key, endSurface)
+                            key in stateSplit -> colorId(CuratedStateColors[key, state]!!)
+                            else -> expected
+                        }
+                        // The end portal and gateway ids are not moving block ids: compare the raw table value.
+                        val actual = if (endSurface != null) ids.rawId(state) else IrisMovingBlockCompat.normalize(ids.rawId(state))
                         if (actual != IrisMovingBlockCompat.NO_ID) colored++
                         if (actual != expectedForState && mismatches.size < 10) {
                             mismatches += "$state expected=$expectedForState actual=$actual"

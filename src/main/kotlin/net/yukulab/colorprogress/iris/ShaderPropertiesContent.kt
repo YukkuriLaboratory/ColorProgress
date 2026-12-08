@@ -14,8 +14,16 @@ import net.yukulab.colorprogress.color.EntityColorBindings
  * Placed heads follow their item's color, so every head block is emitted even when it resolves to the gray default:
  * omitting it would leave the head to the HSV guess. Wall heads resolve through the head item.
  */
-fun blockPropertyEntries(): Map<Identifier, DyeColor> = propertyEntries(BuiltInRegistries.BLOCK.keySet()) +
+fun blockPropertyEntries(): Map<Identifier, DyeColor> = propertyEntries(BuiltInRegistries.BLOCK.keySet() - END_SURFACE_BLOCK_IDS) +
     EntityColorBindings.headBlocks.associateWith { ColorLookup.resolveSource(it).color }
+
+/**
+ * End portals and gateways always get their own id (see [END_PORTAL_ID_BASE]) with the color they resolve to,
+ * override or curated, the gray default included: the pack draws their starfield and needs the id to do so.
+ */
+fun endSurfacePropertyEntries(): Map<Identifier, DyeColor> = END_SURFACE_BLOCK_IDS
+    .filter { BuiltInRegistries.BLOCK.containsKey(it) }
+    .associateWith { ColorLookup.resolveSource(it).color }
 
 fun itemPropertyEntries(): Map<Identifier, DyeColor> = propertyEntries(BuiltInRegistries.ITEM.keySet())
 
@@ -47,7 +55,11 @@ fun blockStatePropertyEntries(): Map<Identifier, Map<String, DyeColor>> = Curate
 
 fun renderBlockPropertiesFile(): String {
     val states = blockStatePropertyEntries()
-    return renderBlockProperties(blockPropertyEntries() - states.keys, states.values.flatMap { it.entries }.associate { it.toPair() })
+    return renderBlockProperties(
+        blockPropertyEntries() - states.keys,
+        states.values.flatMap { it.entries }.associate { it.toPair() },
+        endSurfacePropertyEntries(),
+    )
 }
 
 fun renderItemPropertiesFile(): String = renderItemProperties(itemPropertyEntries())

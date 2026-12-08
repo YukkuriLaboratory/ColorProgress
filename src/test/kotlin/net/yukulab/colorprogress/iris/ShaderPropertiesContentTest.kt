@@ -37,6 +37,9 @@ class ShaderPropertiesContentTest {
         assertEquals(DyeColor.ORANGE, actual[Identifier.withDefaultNamespace("copper_block")])
         assertEquals(DyeColor.BROWN, actual[Identifier.withDefaultNamespace("dirt")])
         assertEquals(DyeColor.BROWN, actual[Identifier.withDefaultNamespace("oak_planks")])
+        // The end portal and gateway are curated BLACK but live on ids of their own.
+        assertTrue(actual.keys.none { it in END_SURFACE_BLOCK_IDS })
+        assertEquals(END_SURFACE_BLOCK_IDS.associateWith { DyeColor.BLACK }, endSurfacePropertyEntries())
     }
 
     @Test
@@ -54,7 +57,8 @@ class ShaderPropertiesContentTest {
     @Test
     fun `block file partitions identifiers when rendered from the registry`() {
         // Given
-        val expected = expectedBlockEntries().keys.map(Identifier::toString).toSet() + "colorprogress:altar"
+        val expected = expectedBlockEntries().keys.map(Identifier::toString).toSet() + "colorprogress:altar" +
+            END_SURFACE_BLOCK_IDS.map(Identifier::toString)
         // When
         val content = renderBlockPropertiesFile()
         // Then
@@ -62,9 +66,43 @@ class ShaderPropertiesContentTest {
         assertTrue(content.lines().contains("layer.cutout=colorprogress:altar"))
         val lines = content.lines().filter { it.startsWith("block.") }
         val identifiers = lines.flatMap { it.substringAfter('=').split(' ') }
-        assertEquals(17, lines.size)
+        // The altar, the 16 colors and one line each for the end portal and the end gateway.
+        assertEquals(19, lines.size)
         assertEquals(expected, identifiers.toSet())
         assertEquals(identifiers.size, identifiers.toSet().size)
+    }
+
+    @Test
+    fun `end portal and gateway are written on their own ids and follow an override`() {
+        // Given
+        val portal = Identifier.withDefaultNamespace("end_portal")
+        val gateway = Identifier.withDefaultNamespace("end_gateway")
+        assertTrue(ColorOverrides.entries().isEmpty())
+        fun lineOf(content: String, block: Identifier) =
+            content.lines().single { it.startsWith("block.") && block.toString() in it.substringAfter('=').split(' ') }
+
+        // When
+        val curated = renderBlockPropertiesFile()
+        ColorOverrides.set(portal, DyeColor.RED, directory.resolve("overrides.toml"))
+        ColorOverrides.set(gateway, DyeColor.WHITE, directory.resolve("overrides.toml"))
+        val overridden = try {
+            renderBlockPropertiesFile()
+        } finally {
+            ColorOverrides.applySynced(emptyMap())
+            ColorLookup.invalidateCache()
+        }
+
+        // Then
+        assertEquals("block.50015=minecraft:end_portal", lineOf(curated, portal))
+        assertEquals("block.50115=minecraft:end_gateway", lineOf(curated, gateway))
+        assertEquals("block.50014=minecraft:end_portal", lineOf(overridden, portal))
+        assertEquals("block.50100=minecraft:end_gateway", lineOf(overridden, gateway))
+        assertTrue(
+            overridden.lines().none {
+                val identifiers = it.substringAfter('=').split(' ')
+                it.startsWith("block.2") && ("minecraft:end_portal" in identifiers || "minecraft:end_gateway" in identifiers)
+            },
+        )
     }
 
     @Test
@@ -266,8 +304,9 @@ class ShaderPropertiesContentTest {
     }
 
     // Placed heads are always emitted, with the gray default when nothing classifies them.
-    private fun expectedBlockEntries(): Map<Identifier, DyeColor> = expectedEntries(BuiltInRegistries.BLOCK.keySet()) +
-        EntityColorBindings.headBlocks.associateWith { ColorLookup.resolveSource(it).color }
+    private fun expectedBlockEntries(): Map<Identifier, DyeColor> =
+        expectedEntries(BuiltInRegistries.BLOCK.keySet() - END_SURFACE_BLOCK_IDS) +
+            EntityColorBindings.headBlocks.associateWith { ColorLookup.resolveSource(it).color }
 
     private fun expectedEntries(ids: Set<Identifier>): Map<Identifier, DyeColor> = ids
         .filter { it.namespace == "minecraft" }

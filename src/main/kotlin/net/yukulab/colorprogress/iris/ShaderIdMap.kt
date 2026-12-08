@@ -9,6 +9,26 @@ const val COLOR_COUNT = 16
 
 fun colorId(color: DyeColor): Int = COLOR_ID_BASE + color.ordinal
 
+/**
+ * The starfield of end portals and end gateways is not drawn from a texture the pack can classify, so the pack
+ * recomputes it and needs to know which of the two it draws. Each block gets its own id range, base + the ordinal
+ * of the resolved color (override or curated), read from `blockEntityId` only: the shader maps it back to
+ * [COLOR_ID_BASE] + ordinal to apply the unlock state. They never appear as a moving block id and `mc_Entity`
+ * (a signed 16 bit attribute) could not carry them.
+ */
+const val END_PORTAL_ID_BASE = 50000
+const val END_GATEWAY_ID_BASE = 50100
+
+private val END_SURFACE_ID_BASES: Map<Identifier, Int> = mapOf(
+    Identifier.withDefaultNamespace("end_portal") to END_PORTAL_ID_BASE,
+    Identifier.withDefaultNamespace("end_gateway") to END_GATEWAY_ID_BASE,
+)
+
+/** Blocks drawn by the recomputed starfield; they are emitted apart from the plain color ids. */
+val END_SURFACE_BLOCK_IDS: Set<Identifier> = END_SURFACE_ID_BASES.keys
+
+fun endSurfaceId(block: Identifier, color: DyeColor): Int = END_SURFACE_ID_BASES.getValue(block) + color.ordinal
+
 fun dyeColorOf(id: Int): DyeColor? = if (id in COLOR_ID_BASE until COLOR_ID_BASE + COLOR_COUNT) {
     DyeColor.entries[id - COLOR_ID_BASE]
 } else {
@@ -17,13 +37,21 @@ fun dyeColorOf(id: Int): DyeColor? = if (id in COLOR_ID_BASE until COLOR_ID_BASE
 
 /**
  * [stateEntries] are Iris block-state entries (`namespace:block:property=value`); their block must not also appear
- * in [entries], or the plain entry would compete with the states for the same block.
+ * in [entries], or the plain entry would compete with the states for the same block. [endSurfaces] (blocks of
+ * [END_SURFACE_BLOCK_IDS]) are written as ranges of their own, after the plain color ids, and must not be in
+ * [entries] either.
  */
-fun renderBlockProperties(entries: Map<Identifier, DyeColor>, stateEntries: Map<String, DyeColor> = emptyMap()): String = renderProperties(
+fun renderBlockProperties(
+    entries: Map<Identifier, DyeColor>,
+    stateEntries: Map<String, DyeColor> = emptyMap(),
+    endSurfaces: Map<Identifier, DyeColor> = emptyMap(),
+): String = renderProperties(
     entries.mapKeys { it.key.toString() } + stateEntries,
     "block.",
     "block.$ALTAR_ID=colorprogress:altar\nlayer.cutout=colorprogress:altar\n",
-)
+) + endSurfaces.entries
+    .sortedBy { endSurfaceId(it.key, it.value) }
+    .joinToString("") { "block.${endSurfaceId(it.key, it.value)}=${it.key}\n" }
 
 fun renderItemProperties(entries: Map<Identifier, DyeColor>): String = renderProperties(entries.mapKeys { it.key.toString() }, "item.", "")
 

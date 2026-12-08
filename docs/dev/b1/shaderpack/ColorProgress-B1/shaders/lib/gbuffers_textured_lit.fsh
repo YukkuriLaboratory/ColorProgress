@@ -1,6 +1,9 @@
 /* DRAWBUFFERS:01 */
 
 #include "/lib/colorprogress_classify.glsl"
+#ifdef COLORPROGRESS_SOURCE_BLOCK_ENTITY
+#include "/lib/colorprogress_end_surface.glsl"
+#endif
 
 #ifdef COLORPROGRESS_SOURCE_FARM_ANIMAL
 #include "/lib/colorprogress_entity_classify.glsl"
@@ -30,6 +33,21 @@ layout(location = 0) out vec4 color;
 layout(location = 1) out vec4 colorprogressData;
 
 void main() {
+#ifdef COLORPROGRESS_SOURCE_BLOCK_ENTITY
+    // Only a block id of a moving block (falling and piston blocks) is explicit; anything else is no block id
+    // and the block entity id applies as before.
+    int blockId = (colorprogressId == COLORPROGRESS_ALTAR_ID || colorprogressIsColorId(colorprogressId)) ? colorprogressId : blockEntityId;
+    // An end portal / gateway has no texture to classify: draw its starfield and judge it by the color its id stands for.
+    // This runs before the texture, lightmap and discard below and before the grayscale-disabled shortcut of
+    // colorprogressApply, so the surface looks the same with the grayscale off.
+    int endLayers = colorprogressEndSurfaceLayers(blockId);
+    if (endLayers > 0) {
+        color = vec4(colorprogressEndSurface(gtexture, endLayers), 1.0);
+        vec2 endFlags = colorprogressApply(colorprogressEndSurfaceColorId(blockId), color, color);
+        colorprogressData = vec4(endFlags.x, endFlags.y, 0.0, 1.0);
+        return;
+    }
+#endif
     // Keep the pre-lightmap color for HSV classification: dark lightmaps must
     // not strip unlocked colors (GH#44).
     vec4 unlit = texture(gtexture, texcoord) * glcolor;
@@ -43,9 +61,7 @@ void main() {
 #endif
     if (color.a < 0.1) discard;
 #ifdef COLORPROGRESS_SOURCE_BLOCK_ENTITY
-    // Only a block id of a moving block (falling and piston blocks) is explicit; anything else is no block id
-    // and the block entity id applies as before.
-    int id = (colorprogressId == COLORPROGRESS_ALTAR_ID || colorprogressIsColorId(colorprogressId)) ? colorprogressId : blockEntityId;
+    int id = blockId;
 #elif defined(COLORPROGRESS_SOURCE_ITEM)
     int id = colorprogressId >= 0 ? colorprogressId : currentRenderedItemId;
 #else
