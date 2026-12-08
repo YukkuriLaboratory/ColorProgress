@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "colorprogress:altar"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "colorprogress:blocks/altar"
+}

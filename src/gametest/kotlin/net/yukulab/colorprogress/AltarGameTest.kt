@@ -14,6 +14,8 @@ import net.minecraft.world.item.DyeColor
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 import net.minecraft.world.item.alchemy.PotionContents
+import net.minecraft.world.level.GameType
+import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.Vec3
 import net.yukulab.colorprogress.altar.AltarBlock
@@ -265,17 +267,29 @@ class AltarGameTest {
     }
 
     @GameTest(maxTicks = 100)
-    fun altarCannotBeMined(helper: GameTestHelper) {
+    fun altarMinesLikeGravelByHand(helper: GameTestHelper) {
         val position = BlockPos(1, 1, 1)
         helper.setBlock(position, ModBlocks.ALTAR)
 
         @Suppress("DEPRECATION")
         val player = helper.makeMockServerPlayerInLevel()
+        player.setGameMode(GameType.SURVIVAL)
+        val absolute = helper.absolutePos(position)
         val state = helper.getBlockState(position)
+        val gravel = Blocks.GRAVEL.defaultBlockState()
 
-        val destroySpeed = state.getDestroySpeed(helper.level, position)
-        check(destroySpeed == -1.0F) { "Altar is not configured as unbreakable (destroySpeed=$destroySpeed)" }
-        check(state.getDestroyProgress(player, helper.level, position) == 0.0F) { "Mining progress advanced on the altar" }
+        val destroySpeed = state.getDestroySpeed(helper.level, absolute)
+        check(destroySpeed == gravel.getDestroySpeed(helper.level, absolute)) { "Altar hardness differs from gravel: $destroySpeed" }
+        check(ModBlocks.ALTAR.explosionResistance == Blocks.GRAVEL.explosionResistance) {
+            "Altar blast resistance differs from gravel: ${ModBlocks.ALTAR.explosionResistance}"
+        }
+        check(!state.requiresCorrectToolForDrops()) { "A bare hand must be the right tool for the altar" }
+        val progress = state.getDestroyProgress(player, helper.level, absolute)
+        check(progress > 0.0F) { "Mining progress did not advance on the altar" }
+        check(progress == gravel.getDestroyProgress(player, helper.level, absolute)) {
+            "Bare-hand mining progress differs from gravel: $progress"
+        }
+        println("Altar mining evidence: speed=$destroySpeed blast=${ModBlocks.ALTAR.explosionResistance} bareHandProgress=$progress")
         helper.succeed()
     }
 

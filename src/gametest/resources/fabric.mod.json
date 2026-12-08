@@ -47,6 +47,7 @@
 			"net.yukulab.colorprogress.ToriiStructureLoadGameTest",
 			"net.yukulab.colorprogress.ToriiStructureGameTest",
 			"net.yukulab.colorprogress.GontaroBrushGameTest",
+			"net.yukulab.colorprogress.AltarBreakGameTest",
 			"net.yukulab.colorprogress.PublicReleaseFlowGameTest"
 		],
 		"fabric-client-gametest": [
@@ -105,6 +106,7 @@
 			"net.yukulab.colorprogress.GuiPlayerEquipmentColorClientGameTest",
 			"net.yukulab.colorprogress.EntityColorBindingClientGameTest",
 			"net.yukulab.colorprogress.PublicReleaseFlowClientGameTest",
+			"net.yukulab.colorprogress.ColorProgressCreativeTabClientGameTest",
 			"net.yukulab.colorprogress.StarterAltarClientGameTest",
 			"net.yukulab.colorprogress.EndPortalColorClientGameTest"
 		]
