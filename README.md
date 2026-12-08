@@ -28,14 +28,15 @@ ColorProgress は、動画「[色を取り戻すマインクラフト！](https:
 - Minecraft 26.3 / Java 25 以上
 
 ### 必須 MOD
-- [Fabric Loader](https://fabricmc.net/use/)
-- [Fabric API](https://modrinth.com/mod/fabric-api)
-- [Fabric Language Kotlin](https://modrinth.com/mod/fabric-language-kotlin)
-- [Cloth Config](https://modrinth.com/mod/cloth-config)
+- [Fabric Loader](https://fabricmc.net/use/) 0.19.5 以上
+- [Fabric API](https://modrinth.com/mod/fabric-api) 0.161.0+26.3 以上
+- [Fabric Language Kotlin](https://modrinth.com/mod/fabric-language-kotlin) 1.14.1+kotlin.2.4.20 以上
+- [Cloth Config](https://modrinth.com/mod/cloth-config) 26.3.158 以上
+- [Iris](https://modrinth.com/mod/iris) 1.11.6+26.3-fabric（クライアント必須）
+- [Sodium](https://modrinth.com/mod/sodium) mc26.3-0.9.2-fabric（クライアント必須）
 
 ### 推奨 MOD（任意）
-- [Iris](https://modrinth.com/mod/iris) と [Sodium](https://modrinth.com/mod/sodium)（グレースケール表現の本体）
-- [ModMenu](https://modrinth.com/mod/modmenu)（設定画面）
+- [ModMenu](https://modrinth.com/mod/modmenu) 21.0.0-beta.1（設定画面）
 
 動作確認済みのバージョンや詳しい遊び方・設定・コマンドは、以下の「プレイヤーガイド」を参照してください。
 
@@ -50,15 +51,14 @@ ColorProgress は、動画「[色を取り戻すマインクラフト！](https:
 
 - [Fabric Loader](https://fabricmc.net/use/) 0.19.5 以上（インストーラーはリンク先から）
 - [Fabric API](https://modrinth.com/mod/fabric-api) 0.161.0+26.3 以上
-- [Fabric Language Kotlin](https://modrinth.com/mod/fabric-language-kotlin)
+- [Fabric Language Kotlin](https://modrinth.com/mod/fabric-language-kotlin) 1.14.1+kotlin.2.4.20 以上
 - [Cloth Config](https://modrinth.com/mod/cloth-config) 26.3.158 以上
+- [Iris](https://modrinth.com/mod/iris) 1.11.6+26.3-fabric ＋ [Sodium](https://modrinth.com/mod/sodium) mc26.3-0.9.2-fabric（クライアント必須）
+    - グレースケール表現の本体です。26.3 では Iris 1.11.6+26.3-fabric と Sodium mc26.3-0.9.2-fabric のペアを使ってください
+    - Iris 導入時は、起動のたびに同梱のシェーダーパックを `shaderpacks/ColorProgress-B1` へ配置（既存の同名フォルダは削除して上書き）し、Iris でシェーダーパックが未選択のときだけそれを選択して有効化します。別のシェーダーパックを選択済みの場合は選択を変更せず、`ColorProgress-B1` を選択済みの場合はシェーダーの ON/OFF の設定を尊重します（`autoDeployShaderpack` を `false` にすると、配置も選択も行いません）
 
 ### 推奨MOD（任意）
 
-- [Iris](https://modrinth.com/mod/iris) 1.11.6+26.3-fabric ＋ [Sodium](https://modrinth.com/mod/sodium) mc26.3-0.9.2-fabric
-    - グレースケール表現の本体です。Iris 導入時は、起動のたびに同梱のシェーダーパックを `shaderpacks/ColorProgress-B1` へ配置（既存の同名フォルダは削除して上書き）し、Iris でシェーダーパックが未選択のときだけそれを選択して有効化します。別のシェーダーパックを選択済みの場合は選択を変更せず、`ColorProgress-B1` を選択済みの場合はシェーダーの ON/OFF の設定を尊重します（`autoDeployShaderpack` を `false` にすると、配置も選択も行いません）
-    - 無くても起動・進行は可能ですが、世界はカラーのまま表示されます
-    - 26.3 では Iris 1.11.6+26.3-fabric と Sodium mc26.3-0.9.2-fabric のペアを使ってください
 - [ModMenu](https://modrinth.com/mod/modmenu) (26.3 対応版は現在 21.0.0-beta.1)
     - ModMenu の設定ボタンから設定画面を開くために使用します
 
