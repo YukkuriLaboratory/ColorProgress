@@ -1,8 +1,11 @@
+import me.modmuss50.mpp.ReleaseType.STABLE
+
 plugins {
     alias(libs.plugins.fabric.loom)
     id("maven-publish")
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.ktlint)
+    alias(libs.plugins.mod.publish)
 }
 
 version = project.property("mod_version") as String
@@ -263,4 +266,38 @@ publishing {
 
 ktlint {
     version.set(libs.versions.ktlint.asProvider())
+}
+
+// Publish to Modrinth and CurseForge with `./gradlew publishMods` (run from CI on a `v*` tag, see
+// .github/workflows/publish.yml). Project IDs and tokens come from environment variables.
+// Locally, `-Pcolorprogress.publishDryRun=true` validates the configuration without uploading.
+publishMods {
+    // Minecraft 26.x is unobfuscated, so the plain jar task output is the distributable jar.
+    file.set(tasks.jar.flatMap { it.archiveFile })
+    additionalFiles.from(tasks.named<Jar>("sourcesJar").flatMap { it.archiveFile })
+    changelog.set(providers.environmentVariable("CHANGELOG").orElse(""))
+    type.set(STABLE)
+    modLoaders.add("fabric")
+    dryRun.set(providers.gradleProperty("colorprogress.publishDryRun").map { it.toBoolean() }.orElse(false))
+
+    val minecraftVersion = libs.versions.minecraft.get()
+
+    modrinth {
+        projectId.set(providers.environmentVariable("MODRINTH_ID"))
+        accessToken.set(providers.environmentVariable("MODRINTH_TOKEN"))
+        minecraftVersions.add(minecraftVersion)
+        requires("fabric-api", "fabric-language-kotlin", "cloth-config", "iris", "sodium")
+        optional("modmenu")
+    }
+    curseforge {
+        projectId.set(providers.environmentVariable("CURSEFORGE_ID"))
+        accessToken.set(providers.environmentVariable("CURSEFORGE_TOKEN"))
+        minecraftVersions.add(minecraftVersion)
+        // CurseForge requires at least one supported environment to be declared.
+        clientRequired.set(true)
+        serverRequired.set(true)
+        javaVersions.add(JavaVersion.VERSION_25)
+        requires("fabric-api", "fabric-language-kotlin", "cloth-config", "irisshaders", "sodium")
+        optional("modmenu")
+    }
 }
